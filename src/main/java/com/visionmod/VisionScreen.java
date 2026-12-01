@@ -228,7 +228,7 @@ public final class VisionScreen extends Screen {
         "Heart FX mode", "Ambient density", "Smooth Free Look"
     };
     private static final String[] PERFORMANCE_VALUES = {
-        "Ore radius", "Checks / tick", "Max outlines", "FPS target", "Busy threshold"
+        "Ore radius", "Checks / tick", "Ore sections / tick", "FPS target", "Busy threshold"
     };
     private static final String[] PERFORMANCE_SWITCHES = {
         "Adaptive budgets", "Reduce HUD at spawn", "Limit ambient rate"

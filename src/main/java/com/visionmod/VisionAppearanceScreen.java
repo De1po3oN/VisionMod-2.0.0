@@ -10,6 +10,7 @@ public final class VisionAppearanceScreen extends VisionOptionsScreen {
         option("Плавный хотбар",()->VisionAppearance.smoothHotbar?"ВКЛ":"ВЫКЛ",()->{VisionAppearance.smoothHotbar=!VisionAppearance.smoothHotbar;VisionAppearance.save();});
         option("Метка VisionMod у ника",VisionPresenceClient::status,()->{VisionAppearance.playerBadge=!VisionAppearance.playerBadge;VisionAppearance.save();});
         option("Яркость FullBright",()->Integer.toString(VisionAppearance.brightness),VisionAppearance::cycleBrightness);
+        option("Положение рук",()->"X / Y / Z",()->minecraft.setScreen(new VisionHandPositionScreen(this)));
         option("Масштаб предметов в руке",()->Math.round(VisionAppearance.handScale*100)+"%",VisionAppearance::cycleHandScale);
         option("Позиции HUD",()->"Сбросить · двигать можно через чат",VisionHudLayout::reset);
     }

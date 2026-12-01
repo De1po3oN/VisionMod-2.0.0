@@ -48,6 +48,17 @@ public final class VisionProfiles {
         return names;
     }
 
+    private static void writeHand(JsonObject data, String key, HandOffset hand) {
+        data.addProperty(key+"X", hand.x());
+        data.addProperty(key+"Y", hand.y());
+        data.addProperty(key+"Z", hand.z());
+    }
+    private static HandOffset readHand(JsonObject data, String key, HandOffset fallback) {
+        return new HandOffset(optionalRange(data, key+"X", fallback.x(), -100, 100),
+            optionalRange(data, key+"Y", fallback.y(), -100, 100),
+            optionalRange(data, key+"Z", fallback.z(), -100, 100));
+    }
+
     public static void save(String name) throws Exception {
         Files.createDirectories(DIRECTORY);
         Path target = path(name);
@@ -76,6 +87,8 @@ public final class VisionProfiles {
         data.addProperty("petColor",String.format("#%06X",VisionExtendedFeatures.petColor()&0xFFFFFF));
         data.addProperty("worldColor",VisionExtendedFeatures.worldColor());
         data.addProperty("fullBrightLevel",VisionAppearance.brightness);
+        writeHand(data, "mainHand", VisionAppearance.mainHand);
+        writeHand(data, "offHand", VisionAppearance.offHand);
         data.addProperty("handScale",VisionAppearance.handScale);
         data.addProperty("appearanceDetail",VisionAppearance.detail);
         data.addProperty("appearanceOpacity",VisionAppearance.opacity);
@@ -188,6 +201,8 @@ public final class VisionProfiles {
         int petColor=optionalHex(data,"petColor",VisionExtendedFeatures.petColor());
         int worldColor=optionalChoice(data,"worldColor",VisionExtendedFeatures.worldColor(),0,1,2);
         int brightness=optionalRange(data,"fullBrightLevel",VisionAppearance.brightness,3,16);
+        HandOffset mainHand = readHand(data, "mainHand", VisionAppearance.mainHand);
+        HandOffset offHand = readHand(data, "offHand", VisionAppearance.offHand);
         float handScale=optionalFloat(data,"handScale",VisionAppearance.handScale,.5f,.9f);
         // Validate every field before changing any mod settings.
         boolean[] switches = new boolean[] {
@@ -276,6 +291,8 @@ public final class VisionProfiles {
         VisionMotionEffects.setSpearSettings(spearDuration,spearSize,spearColor);
         VisionExtras.ambientStyle=ambientStyle;VisionExtras.ambientDensity=ambientDensity;
         VisionExtendedFeatures.setPetColor(petColor);VisionExtendedFeatures.setWorldColor(worldColor);
+        VisionAppearance.mainHand = mainHand;
+        VisionAppearance.offHand = offHand;
         VisionAppearance.brightness=brightness;VisionAppearance.handScale=handScale;
         VisionAppearance.detail=appearanceDetail;VisionAppearance.opacity=appearanceOpacity;VisionAppearance.animations=appearanceAnimations;VisionAppearance.smoothHotbar=smoothHotbar;VisionAppearance.playerBadge=playerBadge;
         VisionAppearance.hideEntityNames=hideEntityNames;

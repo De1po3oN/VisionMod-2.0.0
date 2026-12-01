@@ -1,5 +1,6 @@
 package com.visionmod.mixin;
 
+import com.visionmod.VisionAppearance;
 import com.visionmod.VisionExtras;
 import com.visionmod.VisionModClient;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -16,31 +17,28 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Optional first-person held-item shrink. Uses balanced push/pop per render invocation. */
+/** Apply both local transforms inside the vanilla per-hand pose scope. */
 @Mixin(ItemInHandRenderer.class)
 public abstract class CompactHandMixin {
     private static boolean shouldShrink(ItemStack stack) {
-        if (!VisionModClient.enabled || stack.isEmpty()) return false;
+        if (stack.isEmpty()) return false;
         if (VisionExtras.smallSword && stack.is(ItemTags.SWORDS)) return true;
         if (VisionExtras.smallShield && stack.getItem() instanceof ShieldItem) return true;
         return VisionExtras.smallTotem && stack.is(Items.TOTEM_OF_UNDYING);
     }
 
-    @Inject(method = "renderArmWithItem", at = @At("HEAD"), require = 0)
-    private void visionmod$compactHandStart(AbstractClientPlayer player, float partial, float pitch,
+    @Inject(method = "renderArmWithItem", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", ordinal = 0,
+        shift = At.Shift.AFTER), require = 1)
+    private void visionmod$positionHand(AbstractClientPlayer player, float partial, float pitch,
             InteractionHand hand, float swing, ItemStack stack, float equip, PoseStack pose,
             SubmitNodeCollector queue, int light, CallbackInfo ci) {
-        if (!shouldShrink(stack)) return;
-        pose.pushPose();
-        pose.translate(0.0f, -0.10f, 0.0f);
-        float scale=com.visionmod.VisionAppearance.handScale;
-        pose.scale(scale,scale,scale);
-    }
-
-    @Inject(method = "renderArmWithItem", at = @At("RETURN"), require = 0)
-    private void visionmod$compactHandEnd(AbstractClientPlayer player, float partial, float pitch,
-            InteractionHand hand, float swing, ItemStack stack, float equip, PoseStack pose,
-            SubmitNodeCollector queue, int light, CallbackInfo ci) {
-        if (shouldShrink(stack)) pose.popPose();
+        if (!VisionModClient.enabled) return;
+        (hand == InteractionHand.MAIN_HAND ? VisionAppearance.mainHand : VisionAppearance.offHand).apply(pose);
+        if (shouldShrink(stack)) {
+            pose.translate(0.0f, -0.10f, 0.0f);
+            float scale = VisionAppearance.handScale;
+            pose.scale(scale, scale, scale);
+        }
     }
 }

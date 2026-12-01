@@ -13,6 +13,7 @@
     "ParticleEngineMixin",
     "VisionSignRendererMixin",
     "ClientLevelParticlesMixin",
+    "OreBlockUpdateMixin",
     "SprintParticleMixin",
     "FreeLookMouseMixin",
     "FreeLookCameraMixin",

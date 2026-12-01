@@ -22,9 +22,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
+import java.util.BitSet;
 
-/** Cache ore positions per loaded section and draw the closest exposed blocks. */
+/** Incrementally index exposed ore. Scanning is budgeted independently from coverage. */
 public final class OreHighlight {
     private static final VoxelShape OUTLINE = Shapes.box(-.012, -.012, -.012, 1.012, 1.012, 1.012);
     private static final Direction[] FACES = Direction.values();
@@ -34,7 +34,8 @@ public final class OreHighlight {
     private static final int SECTION_READS_PER_CHECK = 64;
     private static final Map<Long, SectionScan> SECTIONS = new HashMap<>();
     private static final List<SectionScan> PENDING = new ArrayList<>();
-    private static List<BlockPos> outlines = List.of();
+    private static final BlockPos.MutableBlockPos POSITION = new BlockPos.MutableBlockPos();
+    private static final BlockPos.MutableBlockPos NEIGHBOR = new BlockPos.MutableBlockPos();
     private static ClientLevel level;
     private static int tick;
 
@@ -44,23 +45,33 @@ public final class OreHighlight {
         ClientTickEvents.END_CLIENT_TICK.register(OreHighlight::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             VisionPerformance.observeFrame();
-            if (!VisionModClient.isOreEnabled() || outlines.isEmpty() ||
+            if (!VisionModClient.isOreEnabled() || SECTIONS.isEmpty() ||
                 context.consumers() == null || context.matrices() == null) return;
             Minecraft client = Minecraft.getInstance();
             if (client.level == null || client.level != level || client.player == null) return;
 
             BlockPos center = client.player.blockPosition();
             int radius = VisionPerformance.oreRadius;
-            Vec3 camera = client.gameRenderer.getMainCamera().position();
+            var view = client.gameRenderer.getMainCamera();
+            Vec3 camera = view.position();
+            Vec3 forward = Vec3.directionFromRotation(view.xRot(), view.yRot());
             VertexConsumer lines = context.consumers().getBuffer(RenderTypes.lines());
-            var neighbor = new BlockPos.MutableBlockPos();
-            for (BlockPos pos : outlines) {
-                if (!inRange(center, pos, radius) || !level.hasChunkAt(pos)) continue;
-                Block block = level.getBlockState(pos).getBlock();
-                if (!OreSelection.enabled(block) || !exposed(level, pos, neighbor)) continue;
-                ShapeRenderer.renderShape(context.matrices(), lines, OUTLINE,
-                    pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z,
-                    OreColors.colorFor(block), 2.75F);
+            for (SectionScan scan : SECTIONS.values()) {
+                if (scan.exposedOres.isEmpty()) continue;
+                // A section fits inside a sphere of radius 8*sqrt(3). Cull only wholly behind the eye.
+                double ahead = (scan.x + 8 - camera.x) * forward.x + (scan.y + 8 - camera.y) * forward.y
+                    + (scan.z + 8 - camera.z) * forward.z;
+                if (ahead < -14 || !level.hasChunkAt(POSITION.set(scan.x, scan.y, scan.z))) continue;
+                for (int bit = scan.exposedOres.nextSetBit(0); bit >= 0; bit = scan.exposedOres.nextSetBit(bit+1)) {
+                    scan.position(bit, POSITION);
+                    if (!inRange(center, POSITION, radius)) continue;
+                    Block block = scan.section.getBlockState(bit & 15, bit >> 8, (bit >> 4) & 15).getBlock();
+                    if (OreSelection.enabled(block)) {
+                        ShapeRenderer.renderShape(context.matrices(), lines, OUTLINE,
+                            POSITION.getX() - camera.x, POSITION.getY() - camera.y, POSITION.getZ() - camera.z,
+                            OreColors.colorFor(block), 2.75F);
+                    }
+                }
             }
         });
     }
@@ -77,11 +88,11 @@ public final class OreHighlight {
         PENDING.sort(Comparator.comparingInt((SectionScan scan) -> scan.refreshAt)
             .thenComparingInt(scan -> scan.distanceTo(center)));
         int budget = VisionPerformance.effectiveChecksPerTick() * SECTION_READS_PER_CHECK;
+        int remainingSections = VisionPerformance.effectiveSectionBudget();
         for (SectionScan scan : PENDING) {
-            if (budget <= 0) break;
+            if (budget <= 0 || remainingSections-- <= 0) break;
             budget -= scan.read(budget);
         }
-        if (tick % 3 == 1) updateOutlines(center, radius);
     }
 
     private static void collectSections(BlockPos center, int radius) {
@@ -90,9 +101,8 @@ public final class OreHighlight {
         int maxSectionX = SectionPos.blockToSectionCoord(center.getX() + radius);
         int minSectionZ = SectionPos.blockToSectionCoord(center.getZ() - radius);
         int maxSectionZ = SectionPos.blockToSectionCoord(center.getZ() + radius);
-        int vertical = Math.min(radius, 6);
-        int minSectionY = SectionPos.blockToSectionCoord(center.getY() - vertical);
-        int maxSectionY = SectionPos.blockToSectionCoord(center.getY() + vertical);
+        int minSectionY = SectionPos.blockToSectionCoord(center.getY() - radius);
+        int maxSectionY = SectionPos.blockToSectionCoord(center.getY() + radius);
 
         for (int x = minSectionX; x <= maxSectionX; x++) {
             for (int z = minSectionZ; z <= maxSectionZ; z++) {
@@ -105,6 +115,7 @@ public final class OreHighlight {
 
                     long key = SectionPos.asLong(x, y, z);
                     LevelChunkSection section = chunkSections[index];
+                    if (section.hasOnlyAir()) continue;
                     SectionScan scan = SECTIONS.get(key);
                     if (scan == null || scan.section != section) {
                         scan = new SectionScan(x * 16, y * 16, z * 16, section);
@@ -118,31 +129,34 @@ public final class OreHighlight {
         SECTIONS.values().removeIf(scan -> scan.seenAt != tick);
     }
 
-    private static void updateOutlines(BlockPos center, int radius) {
-        int limit = VisionPerformance.effectiveOutlineLimit();
-        var closest = new PriorityQueue<Outline>(limit, Comparator.comparingDouble(Outline::distance).reversed());
-        var neighbor = new BlockPos.MutableBlockPos();
-        for (SectionScan scan : SECTIONS.values()) {
-            for (BlockPos pos : scan.ores) {
-                if (!inRange(center, pos, radius)) continue;
-                double distance = pos.distSqr(center);
-                if (closest.size() == limit && distance >= closest.element().distance()) continue;
-                if (!OreSelection.enabled(level.getBlockState(pos).getBlock()) || !exposed(level, pos, neighbor)) continue;
-                if (closest.size() == limit) closest.remove();
-                closest.add(new Outline(pos, distance));
-            }
+    /** New ore and newly uncovered neighbors can be drawn before the next background scan. */
+    public static void blockChanged(ClientLevel changedLevel, BlockPos pos) {
+        if (level != changedLevel || !VisionModClient.isOreEnabled()) return;
+        refreshBlock(pos);
+        for (Direction face : FACES) refreshBlock(POSITION.setWithOffset(pos, face));
+    }
+
+    private static void refreshBlock(BlockPos pos) {
+        SectionScan scan = SECTIONS.get(SectionPos.asLong(pos));
+        if (scan != null) {
+            int bit = (pos.getX() & 15) | ((pos.getZ() & 15) << 4) | ((pos.getY() & 15) << 8);
+            scan.refresh(bit, pos);
         }
-        outlines = closest.stream().map(Outline::pos).toList();
     }
 
     static boolean outlined(BlockPos pos) {
-        return outlines.contains(pos);
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || level == null || !VisionModClient.isOreEnabled()
+            || !inRange(client.player.blockPosition(), pos, VisionPerformance.oreRadius)) return false;
+        SectionScan scan = SECTIONS.get(SectionPos.asLong(pos));
+        int bit = (pos.getX() & 15) | ((pos.getZ() & 15) << 4) | ((pos.getY() & 15) << 8);
+        return scan != null && scan.exposedOres.get(bit) && OreSelection.enabled(level.getBlockState(pos).getBlock());
     }
 
     private static boolean inRange(BlockPos center, BlockPos pos, int radius) {
         return Math.abs(pos.getX() - center.getX()) <= radius &&
             Math.abs(pos.getZ() - center.getZ()) <= radius &&
-            Math.abs(pos.getY() - center.getY()) <= Math.min(radius, 6);
+            Math.abs(pos.getY() - center.getY()) <= radius;
     }
 
     private static boolean exposed(ClientLevel level, BlockPos pos, BlockPos.MutableBlockPos neighbor) {
@@ -157,16 +171,12 @@ public final class OreHighlight {
         tick = 0;
         SECTIONS.clear();
         PENDING.clear();
-        outlines = List.of();
     }
-
-    private record Outline(BlockPos pos, double distance) {}
 
     private static final class SectionScan {
         private final int x, y, z;
         private final LevelChunkSection section;
-        private List<BlockPos> ores = List.of();
-        private final List<BlockPos> building = new ArrayList<>();
+        private final BitSet exposedOres = new BitSet();
         private int cursor;
         private int refreshAt;
         private int seenAt;
@@ -185,9 +195,18 @@ public final class OreHighlight {
             return dx * dx + dy * dy + dz * dz;
         }
 
+        private void position(int bit, BlockPos.MutableBlockPos pos) {
+            pos.set(x + (bit & 15), y + (bit >> 8), z + ((bit >> 4) & 15));
+        }
+
+        private void refresh(int bit, BlockPos pos) {
+            Block block = section.getBlockState(bit & 15, bit >> 8, (bit >> 4) & 15).getBlock();
+            exposedOres.set(bit, OreSelection.index(block) >= 0 && exposed(level, pos, NEIGHBOR));
+        }
+
         private int read(int budget) {
             if (cursor == 0 && !section.maybeHas(state -> OreSelection.index(state.getBlock()) >= 0)) {
-                ores = List.of();
+                exposedOres.clear();
                 refreshAt = tick + RESCAN_TICKS;
                 return 1;
             }
@@ -195,17 +214,11 @@ public final class OreHighlight {
             int reads = Math.min(budget, SECTION_SIZE - cursor);
             int end = cursor + reads;
             for (; cursor < end; cursor++) {
-                int localX = cursor & 15;
-                int localZ = (cursor >> 4) & 15;
-                int localY = cursor >> 8;
-                if (OreSelection.index(section.getBlockState(localX, localY, localZ).getBlock()) >= 0) {
-                    building.add(new BlockPos(x + localX, y + localY, z + localZ));
-                }
+                position(cursor, POSITION);
+                refresh(cursor, POSITION);
             }
 
             if (cursor == SECTION_SIZE) {
-                ores = List.copyOf(building);
-                building.clear();
                 cursor = 0;
                 refreshAt = tick + RESCAN_TICKS;
             }

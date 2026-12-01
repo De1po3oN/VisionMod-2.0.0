@@ -9,6 +9,7 @@ public final class VisionAppearance {
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("visionmod/appearance.properties");
     public static int detail=1,opacity=190,brightness=6;
     public static float handScale=.72f;
+    public static HandOffset mainHand = HandOffset.ZERO, offHand = HandOffset.ZERO;
     public static boolean animations=true;
     public static boolean smoothHotbar=true;
     public static boolean playerBadge=true;
@@ -36,17 +37,33 @@ public final class VisionAppearance {
             opacity=Math.clamp(Integer.parseInt(p.getProperty("opacity","190")),100,240);
             brightness=Math.clamp(Integer.parseInt(p.getProperty("brightness","6")),3,16);
             float scale=Float.parseFloat(p.getProperty("handScale",".72"));handScale=Float.isFinite(scale)?Math.clamp(scale,.5f,.9f):.72f;
+            mainHand = readHand(p, "mainHand");
+            offHand = readHand(p, "offHand");
             animations=Boolean.parseBoolean(p.getProperty("animations","true"));
             smoothHotbar=Boolean.parseBoolean(p.getProperty("smoothHotbar","true"));
             playerBadge=Boolean.parseBoolean(p.getProperty("playerBadge","true"));
             hideEntityNames=Boolean.parseBoolean(p.getProperty("hideEntityNames","false"));
         }catch(Exception e){System.err.println("[VisionMod] Appearance config: "+e.getMessage());}
     }
+    private static HandOffset readHand(Properties p, String key) {
+        return new HandOffset(axis(p, key+"X"), axis(p, key+"Y"), axis(p, key+"Z"));
+    }
+    private static int axis(Properties p, String key) {
+        try { return Integer.parseInt(p.getProperty(key, "0")); }
+        catch (NumberFormatException ignored) { return 0; }
+    }
+    private static void writeHand(Properties p, String key, HandOffset offset) {
+        p.setProperty(key+"X", Integer.toString(offset.x()));
+        p.setProperty(key+"Y", Integer.toString(offset.y()));
+        p.setProperty(key+"Z", Integer.toString(offset.z()));
+    }
     public static void save(){
         try{
             Files.createDirectories(FILE.getParent());Properties p=new Properties();
             p.setProperty("detail",Integer.toString(detail));p.setProperty("opacity",Integer.toString(opacity));
             p.setProperty("brightness",Integer.toString(brightness));p.setProperty("handScale",Float.toString(handScale));
+            writeHand(p, "mainHand", mainHand);
+            writeHand(p, "offHand", offHand);
             p.setProperty("animations",Boolean.toString(animations));
             p.setProperty("smoothHotbar",Boolean.toString(smoothHotbar));
             p.setProperty("playerBadge",Boolean.toString(playerBadge));

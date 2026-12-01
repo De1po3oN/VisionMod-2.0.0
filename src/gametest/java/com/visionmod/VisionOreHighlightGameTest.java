@@ -58,6 +58,28 @@ final class VisionOreHighlightGameTest {
             check(hasMagentaOutline(Path.of("vision-world-captures", "40-ore-highlight-64-blocks.png")),
                 "The far ore was indexed but its colored outline was missing from the framebuffer");
 
+            // More nearby blocks than even the highest old outline cap. All faces of the more
+            // distant test ore are initially buried, then a single changed neighbor reveals it.
+            world.getServer().runCommand("fill -16 -59 -18 15 -59 -10 minecraft:diamond_ore");
+            BlockPos overhead = new BlockPos(0, -49, 24);
+            world.getServer().runCommand("fill -1 -50 23 1 -48 25 minecraft:stone");
+            world.getServer().runCommand("setblock 0 -49 24 minecraft:diamond_ore");
+            context.waitFor(mc -> OreHighlight.outlined(new BlockPos(-16, -59, -18))
+                && OreHighlight.outlined(new BlockPos(15, -59, -10)), 100);
+            context.runOnClient(mc -> {
+                check(!OreHighlight.outlined(overhead), "Buried ore was selected");
+                for (int x = -16; x <= 15; x++)
+                    for (int z = -18; z <= -10; z++)
+                        check(OreHighlight.outlined(new BlockPos(x, -59, z)), "Exposed ore lost in a dense cluster");
+                check(OreHighlight.outlined(FAR_Z) && OreHighlight.outlined(FAR_X),
+                    "Nearby ore crowded distant ore out of the highlights");
+            });
+            world.getServer().runCommand("setblock 0 -49 23 air");
+            context.waitFor(mc -> OreHighlight.outlined(overhead), 12);
+            world.getServer().runCommand("setblock 0 -49 23 minecraft:stone");
+            context.waitFor(mc -> !OreHighlight.outlined(overhead), 12);
+            System.out.println("[VisionMod][ORE_COVERAGE] PASS: 288 near ores plus distant ore, overhead exposure and re-covering");
+
             context.runOnClient(mc -> OreSelection.setEnabled(0, false));
             context.waitFor(mc -> !OreHighlight.outlined(FAR_Z) && !OreHighlight.outlined(FAR_X), 10);
             System.out.println("[VisionMod][ORE] PASS: selected radius, 64 blocks on both axes, bounds, block changes, ore switch and distant framebuffer outline");

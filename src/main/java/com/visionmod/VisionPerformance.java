@@ -50,7 +50,7 @@ public final class VisionPerformance {
     public static int estimatedFps() { return (int)Math.round(1000.0 / Math.max(1, frameTimeMillis)); }
     public static boolean busy() { return adaptive && (nearbyPlayers >= busyPlayerThreshold || frameTimeMillis >= 40.0); }
     public static int effectiveChecksPerTick() { return busy() ? Math.max(24, checksPerTick / (frameTimeMillis > 50 ? 4 : 2)) : checksPerTick; }
-    public static int effectiveOutlineLimit() { return busy() ? Math.max(16, outlineLimit / 2) : outlineLimit; }
+    public static int effectiveSectionBudget() { return busy() ? Math.max(16, outlineLimit / 2) : outlineLimit; }
     public static boolean drawHearts() { return !busy() || !limitHudOnBusySpawn; }
     /** User-enabled local particles stay visible even at spawn; only frequency is reduced. */
     public static int ambientInterval() { return busy() && reduceAmbientOnBusySpawn ? 10 : 4; }
