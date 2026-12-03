@@ -23,6 +23,7 @@
     "ZoomFovMixin",
     "MouseExtrasMixin",
     "ContainerScreenAccess",
+    "VaultSharedAccess",
     "SmoothHotbarMixin",
     "SpearLungeMixin",
     "SpearDamageMixin",

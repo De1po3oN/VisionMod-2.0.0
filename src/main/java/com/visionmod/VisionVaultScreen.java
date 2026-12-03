@@ -18,18 +18,22 @@ public final class VisionVaultScreen extends VisionPanelScreen {
     @Override protected void build() { page = Math.min(page, lastPage()); }
 
     @Override protected void draw(GuiGraphics g, int mx, int my, float delta) {
-        VisionFonts.fit(g,font,"Наведи прицел с ключом в руке.",x+16,layout.bodyTop(),w-32,VisionGuiTheme.WHITE);
+        String hint = "Наведи прицел с ключом в руке.";
         VisionFonts.fit(g,font,"Итоговую добычу разыгрывает сервер.",x+16,layout.bodyTop()+13,w-32,VisionGuiTheme.MUTED);
         for (int i=0; i<capacity() && page*capacity()+i<REWARDS.length; i++) {
             VaultReward reward=REWARDS[page*capacity()+i];
             int bx=left(i), by=top(i), bw=layout.rowWidth();
             boolean on=VisionVault.selected(reward);
-            VisionGuiTheme.button(g,bx,by,bw,ROW-4,on,hit(mx,my,bx,by,bw,ROW-4));
+            boolean hover = hit(mx,my,bx,by,bw,ROW-4);
+            String label = reward.label();
+            if (hover) hint = label;
+            VisionGuiTheme.button(g,bx,by,bw,ROW-4,on,hover);
             g.renderItem(reward.icon(),bx+5,by+5);
-            VisionFonts.fit(g,font,reward.label(),bx+26,by+10,bw-57,VisionGuiTheme.WHITE);
+            VisionFonts.fit(g,font,label,bx+26,by+10,bw-57,VisionGuiTheme.WHITE);
             VisionGuiTheme.round(g,bx+bw-24,by+9,18,9,4,on?VisionGuiTheme.accent():VisionGuiTheme.BORDER);
             VisionGuiTheme.round(g,bx+bw-(on?14:23),by+10,7,7,3,VisionGuiTheme.WHITE);
         }
+        VisionFonts.fit(g,font,hint,x+16,layout.bodyTop(),w-32,VisionGuiTheme.WHITE);
         int bottom=y+h-29;
         button(g,x+16,bottom,28,20,"<",page>0,mx,my);
         button(g,x+48,bottom,28,20,">",page<lastPage(),mx,my);

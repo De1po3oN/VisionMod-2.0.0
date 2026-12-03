@@ -1,5 +1,6 @@
 package com.visionmod;
 
+import com.visionmod.mixin.VaultSharedAccess;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -95,7 +96,9 @@ final class VisionVault {
 
         BlockPos pos = hit.getBlockPos();
         if (!pos.equals(attempted)) attempted = null;
-        if (attempted != null || level.getGameTime() < nextUse || !mc.player.canInteractWithBlock(pos, 0)) return;
+        double reach = mc.player.blockInteractionRange();
+        if (attempted != null || level.getGameTime() < nextUse
+            || mc.player.getEyePosition().distanceToSqr(hit.getLocation()) > reach*reach) return;
         var state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof VaultBlock) || !state.getValue(VaultBlock.OMINOUS)
             || state.getValue(VaultBlock.STATE) != VaultState.ACTIVE
@@ -105,8 +108,10 @@ final class VisionVault {
         if (mc.player.getMainHandItem().is(Items.OMINOUS_TRIAL_KEY)) hand = InteractionHand.MAIN_HAND;
         else if (mc.player.getOffhandItem().is(Items.OMINOUS_TRIAL_KEY)) hand = InteractionHand.OFF_HAND;
         else return;
+        if (mc.player.getCooldowns().isOnCooldown(mc.player.getItemInHand(hand)) || mc.player.isSecondaryUseActive()) return;
         var shared = vault.getSharedData();
-        if (!shared.getConnectedPlayers().contains(mc.player.getUUID())) return;
+        if (!((Object)shared instanceof VaultSharedAccess access)
+            || !access.visionmod$connectedPlayers().contains(mc.player.getUUID())) return;
         var display = shared.getDisplayItem();
         if (display.isEmpty() || rewards.stream().noneMatch(reward -> reward.matches(display))) return;
 
