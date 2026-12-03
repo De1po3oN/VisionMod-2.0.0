@@ -44,6 +44,7 @@ public final class VisionModClient implements ClientModInitializer {
         VisionMotionEffects.init();
         VisionCustomModels.init();
         VisionTools2.init();
+        VisionVault.init();
         if ("1".equals(System.getenv("VISIONMOD_SELFTEST"))) VisionSelfTest.run();
         TargetOutline.init();
         VisionVisualCapture.init();

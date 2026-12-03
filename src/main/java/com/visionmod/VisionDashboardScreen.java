@@ -113,6 +113,9 @@ public final class VisionDashboardScreen extends Screen {
         extras(m,TOOLS,"Fast Scroller","Shift + колесо или Shift + ЛКМ по слотам",5);
         tools(m,TOOLS,0); tools(m,TOOLS,1);
         extended(m,TOOLS,5);
+        m.add(new Module(TOOLS,"Зловещее хранилище","Автоключ при показе выбранной награды",
+            VisionVault::enabled,VisionVault::toggle,
+            ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionVaultScreen())));
         extras(m,TOOLS,"Arrow Hit Sound","Звук попадания стрелой",10);
         extras(m,TOOLS,"Small Sword","Компактный меч в руке",11);
         extras(m,TOOLS,"Small Shield","Компактный щит в руке",12);

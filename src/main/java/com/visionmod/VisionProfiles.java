@@ -70,6 +70,8 @@ public final class VisionProfiles {
         saveFlags(data,"extended2",VisionExtendedFeatures.count(),VisionExtendedFeatures::enabled);
         saveFlags(data,"motion2",VisionMotionEffects.count(),VisionMotionEffects::selected);
         saveFlags(data,"tools2",VisionTools2.count(),VisionTools2::selected);
+        data.addProperty("vaultEnabled", VisionVault.enabled());
+        data.addProperty("vaultRewards", VisionVault.selection());
         data.addProperty("tabHeads",VisionTabHeads.enabled);
         data.addProperty("freeLookSmooth",FreeLook.smooth);
         data.addProperty("ownLyric",VisionExtendedFeatures.customText());
@@ -177,6 +179,8 @@ public final class VisionProfiles {
         boolean[] extended2=readFlags(data,"extended2",VisionExtendedFeatures.count());
         boolean[] motion2=readFlags(data,"motion2",VisionMotionEffects.count());
         boolean[] tools2=readFlags(data,"tools2",VisionTools2.count());
+        boolean vaultEnabled = optionalFlag(data,"vaultEnabled",VisionVault.enabled());
+        var vaultRewards = VisionVault.parse(optionalText(data,"vaultRewards",VisionVault.selection(),1024));
         boolean tabHeads=optionalFlag(data,"tabHeads",VisionTabHeads.enabled);
         boolean smooth=optionalFlag(data,"freeLookSmooth",FreeLook.smooth);
         boolean smoothHotbar=optionalFlag(data,"smoothHotbar",VisionAppearance.smoothHotbar);
@@ -291,6 +295,7 @@ public final class VisionProfiles {
         VisionMotionEffects.setSpearSettings(spearDuration,spearSize,spearColor);
         VisionExtras.ambientStyle=ambientStyle;VisionExtras.ambientDensity=ambientDensity;
         VisionExtendedFeatures.setPetColor(petColor);VisionExtendedFeatures.setWorldColor(worldColor);
+        VisionVault.configure(vaultEnabled, vaultRewards);
         VisionAppearance.mainHand = mainHand;
         VisionAppearance.offHand = offHand;
         VisionAppearance.brightness=brightness;VisionAppearance.handScale=handScale;
