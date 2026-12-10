@@ -24,7 +24,9 @@ while ($true) {
                 $status = $candidate.GetPlaybackInfo().PlaybackStatus.ToString()
                 if ($status -notin @('Playing', 'Paused')) { continue }
                 $score = if ($status -eq 'Playing') { 100 } else { 0 }
-                if ($candidate.GetTimelineProperties().LastUpdatedTime.Year -ge 2000) { $score += 40 }
+                try {
+                    if ($candidate.GetTimelineProperties().LastUpdatedTime.Year -ge 2000) { $score += 40 }
+                } catch { } # A player can publish the track without a timeline.
                 if ($source -match '(?i)(yandex.*music|music.*yandex)') { $score += 20 }
                 if ($source -eq $currentSource) { $score += 1 }
                 [PSCustomObject]@{ Session=$candidate; Score=$score }
@@ -43,13 +45,22 @@ while ($true) {
                 $paused = $status -eq 'Paused'
                 $rate = $playback.PlaybackRate
                 if ($null -eq $rate -or $rate -le 0) { $rate = 1.0 }
-                $timeline = $session.GetTimelineProperties()
-                $position = [Math]::Max(0, ($timeline.Position - $timeline.StartTime).TotalMilliseconds)
-                # WinRT supplies a stamped position, which can be reused between updates.
-                $positionKnown = $timeline.LastUpdatedTime.Year -ge 2000
-                if (-not $paused -and $positionKnown) { $position += [Math]::Max(0, ([DateTimeOffset]::Now - $timeline.LastUpdatedTime).TotalMilliseconds) * $rate }
-                $duration = ($timeline.EndTime - $timeline.StartTime).TotalMilliseconds
-                if ($duration -gt 0) { $position = [Math]::Min($position, $duration) }
+                $position = 0
+                $duration = 0
+                $positionKnown = $false
+                try {
+                    $timeline = $session.GetTimelineProperties()
+                    if ($null -ne $timeline) {
+                        $duration = ($timeline.EndTime - $timeline.StartTime).TotalMilliseconds
+                        $position = [Math]::Max(0, ($timeline.Position - $timeline.StartTime).TotalMilliseconds)
+                        $stamp = [DateTimeOffset]$timeline.LastUpdatedTime
+                        $positionKnown = $stamp.Year -ge 2000
+                        if (-not $paused -and $positionKnown) {
+                            $position += [Math]::Max(0, ([DateTimeOffset]::Now - $stamp).TotalMilliseconds) * $rate
+                        }
+                        if ($duration -gt 0) { $position = [Math]::Min($position, $duration) }
+                    }
+                } catch { $positionKnown = $false; $position = 0 }
                 $artist = $media.Artist
                 if ([string]::IsNullOrWhiteSpace($artist)) { $artist = $media.AlbumArtist }
                 $payload = @{ provider=$session.SourceAppUserModelId; title=$title; artist=[string]$artist; positionMs=[long]$position; paused=$paused; durationMs=[long][Math]::Max(0,$duration); rate=[double]$rate; positionKnown=$positionKnown }

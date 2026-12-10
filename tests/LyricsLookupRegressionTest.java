@@ -17,6 +17,9 @@ public final class LyricsLookupRegressionTest {
             var sparse=LyricsSearch.query("","Artist"+separator+"Song [Official Music Video 4K]");
             check(sparse.artist().equals("Artist")&&sparse.title().equals("Song"),"sparse browser separator "+separator);
         }
+        var soundcloud = LyricsSearch.query("", "Stream Lean On by Major Lazer | Listen online for free on SoundCloud");
+        check(soundcloud.artist().equals("Major Lazer") && soundcloud.title().equals("Lean On"), "SoundCloud page fallback yields artist and song");
+        check(LyricsSearch.query("Исполнитель", "Песня — Исполнитель | Яндекс Музыка").title().equals("Песня"), "service title with separately confirmed trailing artist");
         check(LyricsSearch.query("Artist - Topic","Song").artist().equals("Artist"),"YouTube Topic channel normalized");
         check(LyricsSearch.query("ArtistVEVO","Artist — Song").title().equals("Song"),"duplicated artist prefix removed");
         check(LyricsSearch.query("Artist","Song — Яндекс Музыка").title().equals("Song"),"Yandex presentation suffix removed");
@@ -49,6 +52,8 @@ public final class LyricsLookupRegressionTest {
             String catalogEntry=mode.get()==2&&!queryString.equals("q=Part I — Part II")?"":correct;
             if(mode.get()==2)catalogEntry=catalogEntry.replace("Song","Part I — Part II");
             if(mode.get()==3&&(!queryString.contains("artist_name=Artist")||queryString.contains("Guest")))catalogEntry="";
+            if (mode.get()==4) catalogEntry="{\"plainLyrics\":\""+"p".repeat(110000)+"\"},"+
+                "{\"plainLyrics\":\""+"q".repeat(110000)+"\"},"+correct;
             byte[] body=("["+catalogEntry+"]").getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200,body.length);exchange.getResponseBody().write(body);exchange.close();
         });
@@ -68,6 +73,9 @@ public final class LyricsLookupRegressionTest {
             mode.set(3);
             found=VisionLyricsLookup.fetch(endpoint,LyricsSearch.query("Artist feat. Guest","Song"),200000).get(4,TimeUnit.SECONDS);
             check(found.contains("Next"),"structured search retries under the matching primary artist credit");
+            mode.set(4);
+            found=VisionLyricsLookup.fetch(endpoint,query,200000).get(4,TimeUnit.SECONDS);
+            check(found.contains("Next"),"catalog list larger than a single lyric body can still yield a matching song");
         }finally{server.stop(0);}
         System.out.println("PASS: "+checks+" lyric lookup assertions (local HTTP fixture)");
     }

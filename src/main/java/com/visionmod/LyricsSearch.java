@@ -17,6 +17,9 @@ public final class LyricsSearch {
     private static final Pattern FEATURED_TITLE = Pattern.compile("(?iu)\\s*[\\[(]\\s*(?:feat\\.?|ft\\.?|featuring)\\s+[^\\]\\r\\n)]+[\\])]");
     private static final Pattern ARTIST_SEPARATOR = Pattern.compile("(?iu)(?:\\s+(?:&|x|×)\\s+|\\s*[,;]\\s*)");
 
+    private static final Pattern SOUNDCLOUD_PAGE = Pattern.compile(
+        "(?iu)^Stream\\s+(.+?)\\s+by\\s+(.+?)\\s*\\|\\s*Listen online for free on SoundCloud$");
+
     public record Query(String artist, String title, String unsplitTitle) {
         public Query(String artist, String title) { this(artist, title, ""); }
     }
@@ -25,12 +28,19 @@ public final class LyricsSearch {
 
     public static Query query(String artist, String title) {
         artist = cleanArtist(artist == null ? "" : artist.strip());
-        title = cleanTitle(title == null ? "" : title.strip());
+        title = title == null ? "" : title.strip();
+        var page = SOUNDCLOUD_PAGE.matcher(title);
+        if (page.matches()) {
+            title = page.group(1);
+            if (artist.isBlank() || artist.equalsIgnoreCase("SoundCloud")) artist = cleanArtist(page.group(2));
+        }
+        title = cleanTitle(title);
         String[] parts = TITLE_SEPARATOR.split(title, 2);
         if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
             String credit = cleanArtist(parts[0]);
             if (artist.isBlank()) return new Query(credit, parts[1].strip(), title);
             if (normalize(credit).equals(normalize(artist))) title = parts[1].strip();
+            else if (normalize(cleanArtist(parts[1])).equals(normalize(artist))) title = parts[0].strip();
         }
         return new Query(artist, title);
     }
@@ -45,7 +55,7 @@ public final class LyricsSearch {
     }
 
     private static String clean(String text) {
-        return text.replaceAll("(?iu)\\s*(?:[—–|·]| - )\\s*(?:яндекс[ .]?музыка|yandex\\s*music|youtube music|spotify)\\s*$", "")
+        return text.replaceAll("(?iu)\\s*(?:[—–|·]| - )\\s*(?:яндекс[ .]?музыка|yandex\\s*music|youtube music|spotify|soundcloud)\\s*$", "")
             .replaceAll("(?iu)\\s*[\\[(](?:official(?: music)?(?: (?:video|audio))?(?: (?:hd|4k))?|lyrics?(?: video)?|audio|visuali[sz]er|текст(?: песни)?|официальн(?:ое|ый) (?:видео|клип)|\\d{4} remaster(?:ed)?|remaster(?:ed)?(?: \\d{4})?)[\\])]", "")
             .replaceAll("(?U)\\s+", " ").strip();
     }

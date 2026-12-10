@@ -128,7 +128,9 @@ public final class VisionLyricsLookup {
         if (index >= requests.size() || flight.remainingNanos() <= 0) return finish(best, failure);
 
         CatalogRequest request = requests.get(index);
-        return LyricsHttp.get(request.uri(), "", flight).handle((reply, error) -> {
+        // Search returns a list of complete songs, each with plain and synced text.
+        int maxBytes = "/api/search".equals(request.uri().getPath()) ? 2 * 1024 * 1024 : 200_000;
+        return LyricsHttp.get(request.uri(), "", flight, maxBytes).handle((reply, error) -> {
             if (error != null) return new Attempt(LyricsResult.EMPTY, error, false);
             if (reply.code() == 404) return new Attempt(LyricsResult.EMPTY, null, false);
             if (reply.code() != 200) {

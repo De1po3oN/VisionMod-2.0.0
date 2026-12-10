@@ -23,13 +23,16 @@ final class LyricsHttp {
     }
     record Reply(int code,String text){}
     static CompletableFuture<Reply> get(URI uri,String token,Flight flight){
+        return get(uri, token, flight, 200_000);
+    }
+    static CompletableFuture<Reply> get(URI uri,String token,Flight flight,int maxBytes){
         if(flight.cancelled())return CompletableFuture.failedFuture(new java.util.concurrent.CancellationException());
         long timeout=Math.min(TimeUnit.SECONDS.toNanos(4),flight.remainingNanos());
         if(timeout<=0)return CompletableFuture.failedFuture(new TimeoutException("Lyrics lookup deadline"));
         var request=HttpRequest.newBuilder(uri).timeout(Duration.ofNanos(timeout))
             .header("User-Agent","VisionMod/2.0.0 (https://github.com/De1po3oN/VisionMod-1.0.0)");
         if(token!=null&&!token.isBlank())request.header("Authorization","OAuth "+token);
-        var raw=flight.watch(HTTP.sendAsync(request.GET().build(),info->new BoundedLyricsBody()));
+        var raw=flight.watch(HTTP.sendAsync(request.GET().build(),info->new BoundedLyricsBody(maxBytes)));
         // Time out the complete body as well as the initial response headers.
         return raw.copy().orTimeout(timeout,TimeUnit.NANOSECONDS)
             .whenComplete((reply,error)->{if(error instanceof TimeoutException)raw.cancel(true);})

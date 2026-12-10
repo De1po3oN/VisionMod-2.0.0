@@ -11,7 +11,9 @@ import java.util.concurrent.Flow;
 
 /** Cancel oversized HTTP bodies before buffering them. */
 public final class BoundedLyricsBody implements HttpResponse.BodySubscriber<byte[]> {
-    private static final int LIMIT=200_000;
+    private final int limit;
+    public BoundedLyricsBody() { this(200_000); }
+    BoundedLyricsBody(int limit) { this.limit = limit; }
     private final ByteArrayOutputStream bytes=new ByteArrayOutputStream();
     private final CompletableFuture<byte[]> result=new CompletableFuture<>();
     private Flow.Subscription subscription;
@@ -19,7 +21,7 @@ public final class BoundedLyricsBody implements HttpResponse.BodySubscriber<byte
     @Override public void onSubscribe(Flow.Subscription s){subscription=s;s.request(1);}
     @Override public void onNext(List<ByteBuffer> buffers){
         for(ByteBuffer b:buffers){
-            if(b.remaining()>LIMIT-bytes.size()){
+            if(b.remaining()>limit-bytes.size()){
                 subscription.cancel();result.completeExceptionally(new IOException("Lyrics body too large"));return;
             }
             byte[] chunk=new byte[b.remaining()];b.get(chunk);bytes.writeBytes(chunk);
