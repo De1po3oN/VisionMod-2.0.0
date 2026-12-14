@@ -140,7 +140,7 @@ public final class VisionDashboardScreen extends Screen {
             ()->VisionHotkeys.togglePerformance(2),null));
         m.add(new Module(VISUAL,"No Movement","Почти неподвижные модели игроков и лёгкий кивок при уроне",
             ()->VisionAdvanced.noMovement,()->{VisionAdvanced.noMovement=!VisionAdvanced.noMovement;VisionAdvanced.save();},null));
-        m.add(new Module(TOOLS,"Pearl Clutch Helper","Смена перла и заряда ветра в хотбаре без броска",
+        m.add(new Module(TOOLS,"Pearl Clutch Helper","Удерживай ПКМ и выбери заряд сразу после броска перла",
             ()->VisionAdvanced.pearlClutch,()->{VisionAdvanced.pearlClutch=!VisionAdvanced.pearlClutch;VisionAdvanced.save();},null));
         m.add(new Module(COMBAT,"Crystal Optimizer","Ускоренное размещение кристаллов при удержании ПКМ",
             ()->VisionAdvanced.crystalOptimizer,()->{VisionAdvanced.crystalOptimizer=!VisionAdvanced.crystalOptimizer;VisionAdvanced.save();},null));
@@ -590,7 +590,7 @@ public final class VisionDashboardScreen extends Screen {
             case "World Color" -> "Палитра: "+VisionExtendedFeatures.colorLabel();
             case "Hit Color" -> "Цвет: "+VisionTools2.hitColorName();
             case "World Lyrics" -> VisionMediaSession.state();
-            case "Pearl Clutch Helper" -> "Клавиша "+VisionQuickUse.swapLabel()+" · Управление → Vision Mod";
+            case "Pearl Clutch Helper" -> "Смена слота вручную или по "+VisionQuickUse.swapLabel()+"";
             case "Crystal Optimizer" -> "Удерживай ПКМ · повтор каждый тик";
             case "No Movement" -> "Только анимации · физика не меняется";
             case VisionExtendedFeatures.FRIEND_ZONE -> "В списке друзей: "+VisionExtendedFeatures.friendCount();

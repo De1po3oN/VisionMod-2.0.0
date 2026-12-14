@@ -48,6 +48,12 @@ public final class VisionQuickUse {
         else mc.player.displayClientMessage(Component.translatable("visionmod.pearl_missing"),true);
     }
 
+    public static boolean canFollowPearl(Minecraft mc, int delay) {
+        return delay > 0 && delay < 4 && VisionAdvanced.pearlClutch && ready(mc)
+            && mc.player.getMainHandItem().is(Items.WIND_CHARGE)
+            && !mc.player.getCooldowns().isOnCooldown(mc.player.getMainHandItem());
+    }
+
     public static int repeatDelay(Minecraft mc, int delay) {
         // 4 is the initial use on this tick. Never submit two uses for a single press.
         if (delay <= 0 || delay >= 4 || !VisionAdvanced.crystalOptimizer || !ready(mc)) return delay;

@@ -46,6 +46,36 @@ final class VisionQuickUseGameTest {
         System.out.println("[VisionMod][QUIET_POSE] PASS: remote renderer, walk, hurt nod, coordinates, reset");
     }
 
+    private static void clutch(ClientGameTestContext c, TestSingleplayerContext world, boolean enabled) {
+        world.getServer().runCommand("item replace entity @p hotbar.0 with minecraft:ender_pearl 1");
+        world.getServer().runCommand("item replace entity @p hotbar.4 with minecraft:wind_charge 3");
+        c.runOnClient(mc->{
+            VisionAdvanced.pearlClutch=enabled;
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setXRot(-75);
+            mc.player.xRotO=-75;
+        });
+        c.waitFor(mc->mc.player.getMainHandItem().is(Items.ENDER_PEARL) &&
+            mc.player.getMainHandItem().getCount()==1 &&
+            !mc.player.getCooldowns().isOnCooldown(mc.player.getMainHandItem()),80);
+        c.getInput().holdMouse(1);
+        try {
+            c.waitFor(mc->mc.player.getMainHandItem().isEmpty(),5);
+            c.getInput().holdKey(GLFW.GLFW_KEY_5);
+            try {
+                c.waitTicks(1);
+            } finally { c.getInput().releaseKey(GLFW.GLFW_KEY_5); }
+            c.runOnClient(mc->check(mc.player.getInventory().getSelectedSlot()==4,"Manual slot change"));
+        } finally { c.getInput().releaseMouse(1); }
+        c.waitTicks(5);
+        world.getServer().runOnServer(server->{
+            var inv=server.getPlayerList().getPlayers().getFirst().getInventory();
+            check(inv.countItem(Items.ENDER_PEARL)==0 && inv.countItem(Items.WIND_CHARGE)==(enabled?2:3),
+                "Clutch enabled="+enabled+" pearls="+inv.countItem(Items.ENDER_PEARL)+" charges="+inv.countItem(Items.WIND_CHARGE));
+        });
+        c.runOnClient(mc->VisionAdvanced.pearlClutch=false);
+    }
+
     static void run(ClientGameTestContext c, TestSingleplayerContext world) throws Exception {
         c.runOnClient(VisionQuickUseGameTest::pose);
         world.getServer().runCommand("clear @p");
@@ -112,5 +142,9 @@ final class VisionQuickUseGameTest {
                 .getInventory().countItem(Items.END_CRYSTAL)==1,"Server confirmed "+crystals.size()+" crystals");
         });
         System.out.println("[VisionMod][CRYSTAL] PASS: held use across two obsidian blocks on consecutive ticks, two server placements");
+        clutch(c,world,false);
+        c.waitTicks(24);
+        clutch(c,world,true);
+        System.out.println("[VisionMod][CLUTCH] PASS: last pearl, held use, manual slot 5 next tick, server counts OFF/ON");
     }
 }
