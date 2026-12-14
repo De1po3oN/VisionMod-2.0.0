@@ -1,4 +1,6 @@
 {
+  "key.visionmod.pearl_swap": "Swap pearl and wind charge",
+  "visionmod.pearl_missing": "Required item missing from hotbar",
   "key.visionmod.toggle": "Toggle Vision Mod",
   "key.category.visionmod.general": "Vision Mod",
   "key.visionmod.zoom": "Zoom (hold)",

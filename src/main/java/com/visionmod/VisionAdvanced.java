@@ -16,6 +16,9 @@ public final class VisionAdvanced {
     public static boolean smallTotemAnimation = false;
     /** 50, 75 or 100 percent. */
     public static int totemAnimationPercent = 75;
+    public static boolean noMovement;
+    public static boolean pearlClutch;
+    public static boolean crystalOptimizer;
     public static boolean shulkerGrid = false;
 
     private VisionAdvanced() { }
@@ -26,6 +29,9 @@ public final class VisionAdvanced {
         try (InputStream in = Files.newInputStream(CONFIG)) {
             p.load(in);
             smallTotemAnimation = Boolean.parseBoolean(p.getProperty("smallTotemAnimation", "false"));
+            noMovement = Boolean.parseBoolean(p.getProperty("noMovement", "false"));
+            pearlClutch = Boolean.parseBoolean(p.getProperty("pearlClutch", "false"));
+            crystalOptimizer = Boolean.parseBoolean(p.getProperty("crystalOptimizer", "false"));
             shulkerGrid = Boolean.parseBoolean(p.getProperty("shulkerGrid", "false"));
             int n = Integer.parseInt(p.getProperty("totemAnimationPercent", "75"));
             if (n == 50 || n == 75 || n == 100) totemAnimationPercent = n;
@@ -37,6 +43,9 @@ public final class VisionAdvanced {
             Files.createDirectories(CONFIG.getParent());
             Properties p = new Properties();
             p.setProperty("smallTotemAnimation", Boolean.toString(smallTotemAnimation));
+            p.setProperty("noMovement", Boolean.toString(noMovement));
+            p.setProperty("pearlClutch", Boolean.toString(pearlClutch));
+            p.setProperty("crystalOptimizer", Boolean.toString(crystalOptimizer));
             p.setProperty("shulkerGrid", Boolean.toString(shulkerGrid));
             p.setProperty("totemAnimationPercent", Integer.toString(totemAnimationPercent));
             try (OutputStream out = Files.newOutputStream(CONFIG)) {

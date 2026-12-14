@@ -1,4 +1,6 @@
 {
+  "key.visionmod.pearl_swap": "Смена перла и заряда ветра",
+  "visionmod.pearl_missing": "Нужного предмета нет на панели быстрого доступа",
   "key.visionmod.toggle": "Включить/выключить Vision Mod",
   "key.category.visionmod.general": "Vision Mod",
   "key.visionmod.zoom": "Приближение (удерживать)",

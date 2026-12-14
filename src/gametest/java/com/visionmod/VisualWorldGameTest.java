@@ -78,6 +78,7 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             VisionOreHighlightGameTest.run(context,world);
             VisionHandPositionGameTest.run(context,world);
             VisionVaultGameTest.run(context,world);
+            VisionQuickUseGameTest.run(context,world);
             context.setScreen(VisionMenuSession::dashboard);
             context.waitTicks(3);capture(context,"05-dashboard-in-world");
             context.setScreen(()->null);

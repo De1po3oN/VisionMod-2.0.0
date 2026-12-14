@@ -143,6 +143,9 @@ public final class VisionProfiles {
         data.addProperty("performanceLimitHudBusy", VisionPerformance.limitHudOnBusySpawn);
         data.addProperty("totemAnimation", VisionAdvanced.smallTotemAnimation);
         data.addProperty("totemAnimationPercent", VisionAdvanced.totemAnimationPercent);
+        data.addProperty("noMovement", VisionAdvanced.noMovement);
+        data.addProperty("pearlClutch", VisionAdvanced.pearlClutch);
+        data.addProperty("crystalOptimizer", VisionAdvanced.crystalOptimizer);
         data.addProperty("shulkerGrid", VisionAdvanced.shulkerGrid);
         data.addProperty("crosshairColor", String.format("#%06X", VisionExtras.crosshairColor & 0xFFFFFF));
         data.addProperty("outlineColor", String.format("#%06X", VisionExtras.outlineColor & 0xFFFFFF));
@@ -282,6 +285,9 @@ public final class VisionProfiles {
         boolean adaptiveChunks = optionalFlag(data,"renderBoostAdaptive",VisionRenderBoost.adaptiveChunks);
         boolean totemAnimation = optionalFlag(data,"totemAnimation",VisionAdvanced.smallTotemAnimation);
         int totemAnimationPercent = optionalChoice(data,"totemAnimationPercent",VisionAdvanced.totemAnimationPercent,50,75,100);
+        boolean noMovement = optionalFlag(data,"noMovement",VisionAdvanced.noMovement);
+        boolean pearlClutch = optionalFlag(data,"pearlClutch",VisionAdvanced.pearlClutch);
+        boolean crystalOptimizer = optionalFlag(data,"crystalOptimizer",VisionAdvanced.crystalOptimizer);
         boolean shulkerGrid = optionalFlag(data,"shulkerGrid",VisionAdvanced.shulkerGrid);
         int exCrossColor = optionalHex(data, "crosshairColor", VisionExtras.crosshairColor);
         int exOutlineColor = optionalHex(data, "outlineColor", VisionExtras.outlineColor);
@@ -359,6 +365,9 @@ public final class VisionProfiles {
         VisionRenderBoost.save();
         VisionAdvanced.smallTotemAnimation = totemAnimation;
         VisionAdvanced.totemAnimationPercent = totemAnimationPercent;
+        VisionAdvanced.noMovement = noMovement;
+        VisionAdvanced.pearlClutch = pearlClutch;
+        VisionAdvanced.crystalOptimizer = crystalOptimizer;
         VisionAdvanced.shulkerGrid = shulkerGrid;
         VisionAdvanced.save();
         VisionExtras.crosshairColor = exCrossColor;

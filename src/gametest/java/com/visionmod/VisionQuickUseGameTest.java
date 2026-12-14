@@ -1,0 +1,112 @@
+package com.visionmod;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import org.lwjgl.glfw.GLFW;
+import static com.visionmod.GuiTestInput.check;
+
+final class VisionQuickUseGameTest {
+    private static AvatarRenderState render(Minecraft mc, RemotePlayer player) {
+        try {
+            var renderer=mc.getEntityRenderDispatcher().getRenderer(player);
+            var state=new AvatarRenderState();
+            renderer.getClass().getMethod("extractRenderState",Avatar.class,AvatarRenderState.class,float.class)
+                .invoke(renderer,player,state,1f);
+            return state;
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private static void pose(Minecraft mc) {
+        var remote=new RemotePlayer(mc.level,mc.player.getGameProfile());
+        remote.setPos(mc.player.getX(),mc.player.getY(),mc.player.getZ()+2);
+        remote.walkAnimation.update(1f,1f,1f);
+        remote.hurtDuration=10;
+        remote.hurtTime=6;
+        VisionAdvanced.noMovement=false;
+        var normal=render(mc,remote);
+        VisionAdvanced.noMovement=true;
+        var quiet=render(mc,remote);
+        check(normal.walkAnimationSpeed>0 && quiet.walkAnimationSpeed>0 &&
+            quiet.walkAnimationSpeed<normal.walkAnimationSpeed*.1f,"Walk animation amplitude");
+        check(quiet.xRot>normal.xRot && quiet.xRot<normal.xRot+4 && normal.x==quiet.x &&
+            normal.y==quiet.y && normal.z==quiet.z,"Hurt response should only change pose");
+        VisionModClient.enabled=false;
+        var off=render(mc,remote);
+        VisionModClient.enabled=true;
+        check(off.walkAnimationSpeed==normal.walkAnimationSpeed && off.xRot==normal.xRot,"Master switch restores poses");
+        remote.hurtTime=0;
+        check(render(mc,remote).xRot==normal.xRot,"Nod lingers after hurt animation");
+        VisionAdvanced.noMovement=false;
+        System.out.println("[VisionMod][QUIET_POSE] PASS: remote renderer, walk, hurt nod, coordinates, reset");
+    }
+
+    static void run(ClientGameTestContext c, TestSingleplayerContext world) throws Exception {
+        c.runOnClient(VisionQuickUseGameTest::pose);
+        world.getServer().runCommand("clear @p");
+        world.getServer().runCommand("tp @p 20.5 -60 18.5 0 0");
+        world.getServer().runCommand("item replace entity @p hotbar.0 with minecraft:ender_pearl 3");
+        world.getServer().runCommand("item replace entity @p hotbar.4 with minecraft:wind_charge 3");
+        world.getServer().runCommand("item replace entity @p hotbar.6 with minecraft:end_crystal 3");
+        world.getServer().runCommand("setblock 20 -59 21 obsidian");
+        world.getServer().runCommand("setblock 23 -59 18 obsidian");
+        c.runOnClient(mc->{
+            mc.setWindowActive(true);
+            mc.player.getInventory().setSelectedSlot(0);
+            VisionAdvanced.pearlClutch=false;
+        });
+        c.waitFor(mc->mc.player.getMainHandItem().is(Items.ENDER_PEARL) &&
+            mc.player.getInventory().getItem(4).is(Items.WIND_CHARGE),80);
+        c.getInput().pressKey(GLFW.GLFW_KEY_V);
+        c.runOnClient(mc->{
+            check(mc.player.getInventory().getSelectedSlot()==0,"Disabled swap changed slot");
+            VisionAdvanced.pearlClutch=true;
+        });
+        c.getInput().pressKey(GLFW.GLFW_KEY_V);
+        c.runOnClient(mc->check(mc.player.getInventory().getSelectedSlot()==4,"Pearl to wind"));
+        c.getInput().pressKey(GLFW.GLFW_KEY_V);
+        c.runOnClient(mc->{
+            check(mc.player.getInventory().getSelectedSlot()==0,"Wind to pearl");
+            check(mc.player.getInventory().countItem(Items.ENDER_PEARL)==3 &&
+                mc.player.getInventory().countItem(Items.WIND_CHARGE)==3,"Swap consumed an item");
+            VisionAdvanced.pearlClutch=false;
+            VisionAdvanced.crystalOptimizer=true;
+            check(VisionQuickUse.repeatDelay(mc,3)==3,"Unrelated use accelerated");
+            mc.player.getInventory().setSelectedSlot(6);
+        });
+        System.out.println("[VisionMod][PEARL_SWAP] PASS: V disabled and both directions, no throws");
+        c.waitFor(mc->mc.hitResult instanceof BlockHitResult hit && hit.getBlockPos().getZ()==21,80);
+        c.runOnClient(mc->{
+            check(VisionQuickUse.repeatDelay(mc,4)==4 && VisionQuickUse.repeatDelay(mc,3)==0,"Repeat interval");
+            VisionAdvanced.crystalOptimizer=false;
+            check(VisionQuickUse.repeatDelay(mc,3)==3,"Disabled repeat changed delay");
+            VisionAdvanced.crystalOptimizer=true;
+        });
+        c.getInput().holdMouse(1);
+        try {
+            c.waitFor(mc->mc.player.getMainHandItem().getCount()==2,8);
+            c.runOnClient(mc->{
+                mc.player.setYRot(-90);
+                mc.player.yRotO=-90;
+                mc.hitResult=mc.player.pick(4.5,1f,false);
+                check(mc.hitResult instanceof BlockHitResult hit && hit.getBlockPos().getX()==23,
+                    "Expected second obsidian block under crosshair");
+            });
+            c.waitTicks(1);
+            c.runOnClient(mc->check(mc.player.getMainHandItem().getCount()==1,"Expected two placements on consecutive ticks, remaining "+mc.player.getMainHandItem()+
+                " held="+mc.options.keyUse.isDown()+" delay="+GuiTestInput.field(mc,"rightClickDelay")+" target="+mc.hitResult));
+        } finally {
+            c.getInput().releaseMouse(1);
+            c.runOnClient(mc->VisionAdvanced.crystalOptimizer=false);
+        }
+        c.waitTicks(5);
+        world.getServer().runOnServer(server->check(server.getPlayerList().getPlayers().getFirst()
+            .getInventory().countItem(Items.END_CRYSTAL)==1,"Server did not confirm both crystals"));
+        System.out.println("[VisionMod][CRYSTAL] PASS: held use across two obsidian blocks on consecutive ticks, two server placements");
+    }
+}

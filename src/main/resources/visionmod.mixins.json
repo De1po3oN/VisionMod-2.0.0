@@ -4,6 +4,8 @@
   "plugin": "com.visionmod.VisionMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "QuickUseMixin",
+    "NoMovementMixin",
     "LightTextureMixin",
     "FogRendererMixin",
     "PlayerHeartsMixin",
