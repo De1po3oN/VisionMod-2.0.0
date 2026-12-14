@@ -28,17 +28,29 @@ final class VisionGuiDesignGameTest {
                 click(context,left+20,top+layout.tabTop(3)+layout.tabHeight()/2,0);context.waitTicks(1);
                 context.runOnClient(mc->check((int)field(mc.screen,"category")==3,"Visible navigation icon missed its category"));
                 // The padded search surface is clickable, including outside EditBox's text bounds.
-                click(context,left+layout.contentLeft()+3,top+layout.searchTop()+3,0);
+                click(context,left+layout.searchLeft()+3,top+layout.searchTop()+3,0);
                 context.getInput().typeChars("free look");context.waitTicks(2);
                 context.runOnClient(mc->{
                     check(((EditBox)field(mc.screen,"search")).getValue().equals("free look"),"Search padding did not focus the input");
                     check(((java.util.List<?>)field(mc.screen,"cachedModules")).size()==1,"Typed search did not filter modules");
                 });
-                click(context,left+layout.contentLeft()+layout.contentWidth()-13,top+layout.searchTop()+12,0);context.waitTicks(1);
+                click(context,left+layout.searchLeft()+layout.searchWidth()-13,top+layout.searchTop()+12,0);context.waitTicks(1);
                 context.runOnClient(mc->check(((EditBox)field(mc.screen,"search")).getValue().isEmpty(),"Search clear button did not clear the query"));
                 click(context,left+20,top+layout.tabTop(0)+layout.tabHeight()/2,0);context.waitTicks(5);
                 move(context,left+layout.cardLeft(0)+20,top+layout.cardTop(0)+15);
+                context.runOnClient(mc->mc.getToastManager().clear());
+                context.waitTicks(2);
                 VisualWorldGameTest.capture(context,names[stage]);
+                context.runOnClient(mc->{
+                    var menu=(VisionDashboardScreen)mc.screen;
+                    int x=left+layout.cardLeft(0)+12,y=top+layout.cardTop(0)+12;
+                    menu.mouseScrolled(x,y,0,-1);
+                    check((int)field(menu,"page")==1,"Scroll did not show next page");
+                    menu.mouseScrolled(x,y,0,1);
+                    check((int)field(menu,"page")==0,"Scroll did not return to first page");
+                    menu.keyPressed(new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_F,0,GLFW.GLFW_MOD_CONTROL));
+                    check(((EditBox)field(menu,"search")).isFocused(),"Ctrl+F did not focus search");
+                });
                 int gear=layout.dense()?14:18;
                 click(context,left+layout.cardLeft(0)+layout.cardWidth()-gear/2-8,
                     top+layout.cardTop(0)+layout.cardHeight()-gear/2-6,0);context.waitTicks(1);

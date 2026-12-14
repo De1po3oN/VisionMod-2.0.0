@@ -36,6 +36,8 @@ public final class VisionMenuTheme {
     public static boolean inside(double mx,double my,int x,int y,int w,int h) {
         return mx>=x&&mx<x+w&&my>=y&&my<y+h;
     }
+    static int paletteColor(int i){return PRIMARY[i];}
+    static int paletteSize(){return PRIMARY.length;}
     public static int palette() { return palette; }
     public static void setPalette(int index) {
         palette = Math.floorMod(index,PRIMARY.length);

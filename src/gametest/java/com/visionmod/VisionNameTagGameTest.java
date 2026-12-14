@@ -29,7 +29,7 @@ final class VisionNameTagGameTest {
             var screen = mc.screen;
             var layout = DashboardLayout.of(screen.width, screen.height);
             int left = (screen.width-layout.width())/2, top = (screen.height-layout.height())/2;
-            return new double[]{left+layout.contentLeft()+35, top+layout.searchTop()+13,
+            return new double[]{left+layout.searchLeft()+35, top+layout.searchTop()+13,
                 left+layout.cardLeft(0)+15, top+layout.cardTop(0)+15};
         });
         GuiTestInput.click(context, position[0], position[1], 0);

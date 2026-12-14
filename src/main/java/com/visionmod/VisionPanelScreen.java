@@ -23,10 +23,9 @@ public abstract class VisionPanelScreen extends Screen {
     @Override public final void render(GuiGraphics g,int mx,int my,float delta){
         motion.begin(System.nanoTime());
         VisionGuiTheme.backdrop(g,width,height);VisionGuiTheme.frame(g,x,y,w,h);
-        VisionGuiTheme.round(g,x+14,y+12,24,24,6,VisionGuiTheme.tint(VisionGuiTheme.CARD,.14f));
-        VisionGuiTheme.icon(g,VisionGuiTheme.LOGO,x+20,y+18,12,VisionGuiTheme.accent());
-        VisionFonts.heading(g,font,caption,x+48,y+18,w-64,VisionGuiTheme.WHITE);
-        g.fill(x+16,y+43,x+w-16,y+44,VisionGuiTheme.BORDER);
+        VisionGuiTheme.skyline(g,x,y,w,44);
+        VisionGuiTheme.mark(g,x+14,y+13,20);
+        VisionFonts.heading(g,font,caption,x+44,y+18,w-60,VisionGuiTheme.WHITE);
         draw(g,mx,my,delta);
         button(g,x+w-93,y+h-29,77,20,"Готово",false,mx,my);
         VisionGuiTheme.branding(g,font,x,y,w,h);

@@ -15,7 +15,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Original Vision dashboard 2.0. Unlike the legacy screen this uses a searchable
- * two-column card grid with category navigation, details and real module actions.
+ * adaptive card grid with category navigation, details and real module actions.
  *
  * No external Fading files, UI resources or bytecode are used.
  * The dashboard deliberately reuses existing module toggles/settings so that
@@ -304,7 +304,7 @@ public final class VisionDashboardScreen extends Screen {
         contentX=left+layout.contentLeft();contentW=layout.contentWidth();
         navigationY=Float.NaN;
         columns=layout.columns();rows=layout.rows();cardsPerPage=layout.cards();
-        search=new EditBox(font,contentX+29,top+layout.searchTop()+8,contentW-56,16,Component.literal("Поиск"));
+        search=new EditBox(font,left+layout.searchLeft()+26,top+layout.searchTop()+(layout.searchHeight()-8)/2,layout.searchWidth()-50,14,Component.literal("Поиск"));
         search.setBordered(false);
         search.setMaxLength(48);search.setHint(Component.empty());
         search.setTextColor(WHITE);
@@ -343,29 +343,50 @@ public final class VisionDashboardScreen extends Screen {
         long now=System.nanoTime();
         float approach=motion.begin(now);
         VisionGuiTheme.backdrop(g,width,height);VisionGuiTheme.frame(g,left,top,w,h);
-        round(g,left+1,top+1,sidebar-1,h-2,9,VisionGuiTheme.RAIL);
-        g.fill(left+sidebar-9,top+1,left+sidebar,top+h-1,VisionGuiTheme.RAIL);
-        g.fill(left+sidebar,top+12,left+sidebar+1,top+h-12,VisionGuiTheme.BORDER);
+        int banner=layout.banner();
+        round(g,left+1,top+banner,sidebar-1,h-banner-1,10,VisionGuiTheme.RAIL);
+        g.fill(left+1,top+banner,left+sidebar,top+banner+12,VisionGuiTheme.RAIL);
+        g.fill(left+sidebar,top+banner,left+sidebar+1,top+h-12,VisionGuiTheme.BORDER);
+        VisionGuiTheme.skyline(g,left,top,w,banner);
+        int logo=layout.dense()?21:34;
+        VisionGuiTheme.mark(g,left+15,top+(banner-logo)/2,logo);
+        g.pose().pushMatrix();
+        g.pose().translate(left+logo+21,top+banner/2-(layout.dense()?6:15));
+        float zoom=layout.dense()?1.2f:1.75f;
+        g.pose().scale(zoom,zoom);
+        VisionFonts.heading(g,font,"VISION",0,0,70,WHITE);
+        g.pose().popMatrix();
+        if(!layout.dense())VisionFonts.draw(g,font,"2.0   /   OPEN BETA",left+logo+22,top+banner/2+8,0xFFDEDAFF);
         String tooltip=renderNavigation(g,mx,my,approach);
-        int sy=top+layout.searchTop(),sh=layout.searchHeight();
-        round(g,contentX-1,sy-1,contentW+2,sh+2,6,search.isFocused()?VisionGuiTheme.tint(VisionGuiTheme.BORDER,.55f):VisionGuiTheme.BORDER);
-        round(g,contentX,sy,contentW,sh,5,VisionGuiTheme.CARD);
-        VisionGuiTheme.icon(g,VisionGuiTheme.SEARCH,contentX+10,sy+(sh-11)/2,11,search.isFocused()?accent():VisionGuiTheme.FAINT);
-        if(search.getValue().isEmpty()&&!search.isFocused())
-            VisionFonts.fit(g,font,"Поиск модулей…",search.getX(),search.getY(),search.getWidth(),MUTED);
-        if(!search.getValue().isBlank())VisionGuiTheme.icon(g,VisionGuiTheme.CLOSE,contentX+contentW-20,sy+(sh-10)/2,10,MUTED);
+        int sx=left+layout.searchLeft(),sw=layout.searchWidth(),sy=top+layout.searchTop(),sh=layout.searchHeight();
+        float focus=motion.light(sx,sy,search.isFocused()||inside(mx,my,sx,sy,sw,sh));
+        round(g,sx-1,sy-1,sw+2,sh+2,9,VisionGuiTheme.tint(0xFF4A4766,focus*.82f));
+        round(g,sx,sy,sw,sh,8,0xFF18182B);
+        VisionGuiTheme.icon(g,VisionGuiTheme.SEARCH,sx+8,sy+(sh-13)/2,13,search.isFocused()?accent():MUTED);
+        if(search.getValue().isEmpty()&&!search.isFocused()){
+            VisionFonts.fit(g,font,"Поиск модулей",search.getX(),search.getY(),sw-(sw>=155?80:34),MUTED);
+            if(sw>=155){
+                round(g,sx+sw-48,sy+(sh-16)/2,41,16,4,0xFF303046);
+                VisionFonts.centered(g,font,"Ctrl F",sx+sw-28,sy+(sh-8)/2,MUTED);
+            }
+        }
+        if(!search.getValue().isBlank())VisionGuiTheme.icon(g,VisionGuiTheme.CLOSE,sx+sw-18,sy+(sh-10)/2,10,MUTED);
         List<Module> modules=filtered();page=Math.min(page,maxPage(modules));
         String title=search.getValue().isBlank()?TABS[category]:"Результаты поиска";
-        if(layout.dense())VisionFonts.heading(g,font,title,contentX,top+layout.titleTop(),contentW-65,WHITE);
-        else{
-            g.pose().pushMatrix();g.pose().translate(contentX,top+layout.titleTop());g.pose().scale(1.25f,1.25f);
-            VisionFonts.heading(g,font,title,0,0,(int)((contentW-80)/1.25f),WHITE);g.pose().popMatrix();
-            textFit(g,search.getValue().isBlank()?CAPTIONS[category]:"Найденные модули во всех разделах",contentX,top+81,contentW-10,MUTED);
-        }
+        int ty=top+layout.titleTop();
         long active=modules.stream().filter(m->m.enabled.getAsBoolean()).count();
-        String count=active+" / "+modules.size();int countWidth=VisionFonts.width(font,count)+14;
-        round(g,contentX+contentW-countWidth,top+layout.titleTop()-2,countWidth,14,4,VisionGuiTheme.CARD);
-        VisionFonts.draw(g,font,count,contentX+contentW-countWidth+7,top+layout.titleTop()+1,MUTED);
+        String count=(layout.dense()?"":"Включено  ")+active+" / "+modules.size();
+        int countWidth=VisionFonts.width(font,count)+21;
+        round(g,contentX+contentW-countWidth,ty-3,countWidth,17,8,VisionGuiTheme.tint(VisionGuiTheme.CARD,.09f));
+        round(g,contentX+contentW-countWidth+6,ty+3,5,5,2,accent());
+        VisionFonts.draw(g,font,count,contentX+contentW-countWidth+15,ty+1,WHITE);
+        float scale=layout.dense()?1:1.36f;
+        g.pose().pushMatrix();g.pose().translate(contentX,ty);g.pose().scale(scale,scale);
+        VisionFonts.heading(g,font,title,0,0,(int)((contentW-countWidth-10)/scale),WHITE);
+        g.pose().popMatrix();
+        int descX=contentX+(int)(font.width(VisionFonts.heading(title))*scale)+15;
+        if(!layout.dense() && descX+VisionFonts.width(font,CAPTIONS[category])+10<contentX+contentW-countWidth && search.getValue().isBlank())
+            VisionFonts.draw(g,font,CAPTIONS[category],descX,ty+3,MUTED);
         for(int i=0;i<cardsPerPage&&page*cardsPerPage+i<modules.size();i++){
             Module m=modules.get(page*cardsPerPage+i);String cardTooltip=renderCard(g,m,i,mx,my,approach);
             if(cardTooltip!=null)tooltip=cardTooltip;
@@ -394,75 +415,110 @@ public final class VisionDashboardScreen extends Screen {
         }
     }
     private String renderNavigation(GuiGraphics g,int mx,int my,float approach){
-        boolean rail=layout.iconRail();int logoX=left+(rail?(sidebar-24)/2:14),logoY=top+(layout.dense()?12:18);
-        round(g,logoX,logoY,24,24,7,VisionGuiTheme.tint(VisionGuiTheme.CARD,.16f));
-        VisionGuiTheme.icon(g,VisionGuiTheme.LOGO,logoX+6,logoY+6,12,accent());
-        if(rail)VisionFonts.draw(g,font,"2.0",left+(sidebar-VisionFonts.width(font,"2.0"))/2,logoY+31,VisionGuiTheme.FAINT);
-        else{
-            VisionFonts.heading(g,font,"Vision",logoX+33,logoY,sidebar-51,WHITE);
-            textFit(g,"Твой игровой стиль",logoX+33,logoY+15,sidebar-51,VisionGuiTheme.FAINT);
-            if(!layout.dense())textFit(g,"МОДУЛИ",left+14,top+65,sidebar-28,VisionGuiTheme.FAINT);
-        }
+        boolean rail=layout.iconRail();
+        if(!rail)VisionFonts.draw(g,font,"КАТЕГОРИИ",left+16,top+layout.titleTop()+1,VisionGuiTheme.FAINT);
+        else VisionGuiTheme.glyph(g,7,left+18,top+layout.titleTop()-1,12,VisionGuiTheme.FAINT);
         int target=top+layout.tabTop(category);if(!Float.isFinite(navigationY))navigationY=target;
         navigationY+=(target-navigationY)*approach;
         if(search.getValue().isBlank()){
-            round(g,left+9,Math.round(navigationY),sidebar-18,layout.tabHeight(),5,VisionGuiTheme.tint(VisionGuiTheme.CARD,.13f));
-            round(g,left+3,Math.round(navigationY)+3,2,layout.tabHeight()-6,1,accent());
+            round(g,left+9,Math.round(navigationY),sidebar-18,layout.tabHeight(),6,VisionGuiTheme.tint(VisionGuiTheme.CARD,.26f));
+            round(g,left+9,Math.round(navigationY)+3,3,layout.tabHeight()-6,1,accent());
         }
         String tooltip=null;
         for(int i=0;i<TABS.length;i++){
             int y=top+layout.tabTop(i);boolean selected=category==i&&search.getValue().isBlank(),hover=inside(mx,my,left+9,y,sidebar-18,layout.tabHeight());
             float light=motion.light(left+9,y,hover&&!selected);
             if(!selected && light>.005f)round(g,left+9,y,sidebar-18,layout.tabHeight(),5,VisionGeometry.blendRgb(VisionGuiTheme.RAIL,VisionGuiTheme.HOVER,light));
-            int size=layout.dense()?10:12,ix=rail?left+(sidebar-size)/2:left+17;
+            int size=layout.dense()?11:14,ix=rail?left+(sidebar-size)/2:left+17;
             VisionGuiTheme.icon(g,i,ix,y+(layout.tabHeight()-size)/2,size,selected?accent():hover?WHITE:MUTED);
             String label=i==PERFORMANCE?"Оптимизация":TABS[i];
-            if(!rail)textFit(g,label,left+36,y+(layout.tabHeight()-8)/2,sidebar-48,selected?WHITE:MUTED);
+            if(!rail)textFit(g,label,left+38,y+(layout.tabHeight()-8)/2,sidebar-49,selected?WHITE:MUTED);
             if(hover&&(rail||i==PERFORMANCE))tooltip=TABS[i];
         }
         int myy=top+layout.masterTop(),mh=layout.masterHeight();boolean over=inside(mx,my,left+9,myy,sidebar-18,mh);
-        round(g,left+9,myy,sidebar-18,mh,5,over?VisionGuiTheme.HOVER:VisionGuiTheme.CARD);
+        motion.button(g,left+9,myy,sidebar-18,mh,VisionModClient.enabled,over);
         VisionGuiTheme.icon(g,VisionGuiTheme.POWER,rail?left+(sidebar-11)/2:left+17,myy+(mh-11)/2,11,VisionModClient.enabled?0xFF84DEC1:VisionGuiTheme.FAINT);
-        if(!rail)textFit(g,VisionModClient.enabled?"Мод включён":"Мод выключен",left+36,myy+(mh-8)/2,sidebar-48,VisionModClient.enabled?WHITE:MUTED);
+        if(!rail)textFit(g,VisionModClient.enabled?"Включено":"Выключено",left+36,myy+(mh-8)/2,sidebar-48,VisionModClient.enabled?WHITE:MUTED);
         if(over)tooltip=VisionModClient.enabled?"Выключить Vision":"Включить Vision";
         return tooltip;
     }
     private int detailsSize(){return layout.dense()?14:18;}
     private int detailsX(int i){return cardX(i)+cardWidth()-detailsSize()-8;}
     private int detailsY(int i){return cardY(i)+layout.cardHeight()-detailsSize()-6;}
+    private static int symbol(Module m) {
+        return switch(m.title) {
+            case "FullBright" -> 0;
+            case "Ore Highlight" -> 1;
+            case "Clear Water" -> 2;
+            case "Clear Lava","Low Fire" -> 3;
+            case "Player Hearts","Air Hearts" -> 4;
+            case "Particles","Snowflakes" -> 5;
+            case "Скрыть ники и бирки" -> 16;
+            case "Custom Sound","World Lyrics","Arrow Hit Sound" -> 13;
+            case "Armor HUD","Small Shield" -> 14;
+            case "Real FPS Boost","CPS Counter" -> 15;
+            case "Zoom" -> 18;
+            case "Crosshair Editor" -> 8;
+            case "Shulker Grid","Shulker Summary","Shulker Tooltip" -> 9;
+            case "World Color","Hit Color" -> 20;
+            default -> 6+m.category;
+        };
+    }
+    private static final int[] INKS={0xFFFFCF78,0xFF72E1D2,0xFF81BAFF,0xFFFF926C,0xFFFF85AD,0xFFC09BFF};
     private String renderCard(GuiGraphics g,Module m,int i,int mx,int my,float approach){
-        int x=cardX(i),y=cardY(i),cw=cardWidth(),ch=layout.cardHeight();boolean on=m.enabled.getAsBoolean(),hover=inside(mx,my,x,y,cw,ch);
-        float target=on?1:0,position=switchPositions.getOrDefault(m,target);position+=(target-position)*approach;switchPositions.put(m,position);
-        float light=hoverPositions.getOrDefault(m,0f);light+=((hover?1:0)-light)*approach;hoverPositions.put(m,light);
-        int border=VisionGeometry.blendRgb(VisionGuiTheme.tint(0xFF344157,.31f*position),VisionGuiTheme.tint(VisionGuiTheme.BORDER,.68f),light);
-        round(g,x-1,y-1,cw+2,ch+2,7,border);round(g,x,y,cw,ch,6,VisionGeometry.blendRgb(VisionGuiTheme.CARD,VisionGuiTheme.HOVER,light));
-        int tx=x+11,ty=y+10;
-        if(!layout.dense()){
-            round(g,x+11,y+11,25,25,6,VisionGuiTheme.tint(VisionGuiTheme.BACK,on?.14f:.025f));
-            VisionGuiTheme.icon(g,m.category,x+18,y+18,11,on?accent():MUTED);tx=x+45;ty=y+16;
-        }
-        VisionFonts.heading(g,font,m.title,tx,ty,cw-(tx-x)-40,WHITE);
-        int sx=x+cw-33,sy=y+(layout.dense()?10:16);
-        round(g,sx,sy,23,12,6,VisionGeometry.blendRgb(0xFF48576D,VisionGuiTheme.tint(VisionGuiTheme.CARD,.86f),position));
-        round(g,sx+2+Math.round(11*position),sy+2,8,8,4,VisionGeometry.blendRgb(0xFFBEC9D9,0xFFFFFFFF,position));
-        if(layout.dense())textFit(g,m.info,x+11,y+31,cw-38,MUTED);
-        else{
-            var description=font.split(VisionFonts.menu(m.info),cw-24);
-            for(int row=0;row<Math.min(description.size(),2);row++)g.drawString(font,description.get(row),x+12,y+45+row*11,MUTED,false);
-            round(g,x+12,y+ch-17,3,3,1,on?0xFF84DEC1:VisionGuiTheme.FAINT);
-            textFit(g,on?"Активен":"Выключен",x+20,y+ch-19,80,on?MUTED:VisionGuiTheme.FAINT);
-            int bind=bindingId(m);String label=bind<0?"":VisionHotkeys.label(bind);
-            if(cw>230&&bind>=0){
-                if(label.contains("unbound")||label.contains("MMB"))label="СКМ";
-                VisionGuiTheme.icon(g,VisionGuiTheme.KEY,x+98,y+ch-19,10,VisionGuiTheme.FAINT);
-                textFit(g,label.replace("Hold: ",""),x+112,y+ch-19,cw-151,VisionGuiTheme.FAINT);
+        int x=cardX(i),y=cardY(i),cw=cardWidth(),ch=layout.cardHeight();
+        boolean on=m.enabled.getAsBoolean(),hover=inside(mx,my,x,y,cw,ch);
+        float target=on?1:0,position=switchPositions.getOrDefault(m,target);
+        position+=(target-position)*approach;switchPositions.put(m,position);
+        float light=hoverPositions.getOrDefault(m,0f);
+        light+=((hover?1:0)-light)*approach;hoverPositions.put(m,light);
+        int glyph=symbol(m),ink=glyph<6?INKS[glyph]:accent();
+        int edge=VisionGuiTheme.tint(VisionGuiTheme.BORDER,.28f*position+.54f*light);
+        int face=VisionGuiTheme.tint(VisionGuiTheme.CARD,.035f*position+.075f*light);
+        round(g,x-1,y-1,cw+2,ch+2,9,edge);
+        round(g,x,y,cw,ch,8,face);
+        boolean tall=ch>=99,small=ch<72;
+        int pad=small?8:11,badge=small?17:tall?27:21;
+        int iconY=y+pad;
+        round(g,x+pad,iconY,badge,badge,6,VisionGeometry.blendRgb(face,ink,.13f+.07f*light));
+        int size=badge- (small?4:7);
+        VisionGuiTheme.glyph(g,glyph,x+pad+(badge-size)/2,iconY+(badge-size)/2,size,ink);
+        int sx=x+cw-pad-24,sy=iconY+(badge-13)/2;
+        round(g,sx,sy,24,13,6,VisionGeometry.blendRgb(0xFF42455E,accent(),position));
+        g.pose().pushMatrix();g.pose().translate(11*position,0);
+        round(g,sx+2,sy+2,9,9,4,VisionGeometry.blendRgb(0xFFADB4CC,0xFFFFFFFF,position));
+        g.pose().popMatrix();
+        int tx=tall?x+pad:x+pad+badge+7;
+        int ty=tall?iconY+badge+9:iconY+(badge-10)/2;
+        int available=tall?cw-pad*2:sx-tx-4;
+        float scale=Math.min(tall?1.19f:1f,(float)available/Math.max(1,font.width(VisionFonts.heading(m.title))));
+        scale=Math.max(.85f,scale);
+        g.pose().pushMatrix();g.pose().translate(tx,ty);g.pose().scale(scale,scale);
+        VisionFonts.heading(g,font,m.title,0,0,(int)(available/scale)+1,WHITE);
+        g.pose().popMatrix();
+        int dx=detailsX(i),dy=detailsY(i),ds=detailsSize();
+        boolean gear=inside(mx,my,dx,dy,ds,ds);
+        int descY=tall?ty+17:iconY+badge+7;
+        if(tall && ch>=111){
+            var lines=font.split(VisionFonts.menu(m.info),cw-pad*2);
+            for(int j=0;j<Math.min(lines.size(),2);j++)g.drawString(font,lines.get(j),x+pad,descY+j*11,MUTED,false);
+        } else textFit(g,m.info,x+pad,descY,cw-pad*2-(small?19:0),MUTED);
+        if(!small){
+            int baseline=dy+(ds-8)/2;
+            round(g,x+pad,baseline+2,5,5,2,on?0xFF76E3BD:VisionGuiTheme.FAINT);
+            textFit(g,on?"Активен":"Выключен",x+pad+10,baseline,cw-58,on?0xFF9CEACE:MUTED);
+            int bind=bindingId(m);
+            if(bind>=0 && cw>=174){
+                String key=VisionHotkeys.label(bind).replace("Hold: ","");
+                if(!key.contains("unbound")&&!key.contains("MMB"))
+                    textFit(g,key,x+88,baseline,dx-x-94,MUTED);
             }
         }
-        int dx=detailsX(i),dy=detailsY(i),ds=detailsSize();boolean gear=inside(mx,my,dx,dy,ds,ds);
-        if(gear)round(g,dx,dy,ds,ds,4,VisionGuiTheme.tint(VisionGuiTheme.CARD,.2f));
-        VisionGuiTheme.icon(g,VisionGuiTheme.SETTINGS,dx+(ds-9)/2,dy+(ds-9)/2,9,gear?accent():VisionGuiTheme.FAINT);
-        return gear?"Параметры · ПКМ по карточке":hover&&my>y+ch-24&&!layout.dense()&&bindingId(m)>=0?
-            "СКМ — назначить клавишу":hover&&my>y+(layout.dense()?25:39)?m.info:null;
+        float detail=motion.light(dx,dy,gear);
+        round(g,dx,dy,ds,ds,5,VisionGuiTheme.tint(face,.075f+.22f*detail));
+        VisionGuiTheme.glyph(g,17,dx+2,dy+2,ds-4,gear?WHITE:MUTED);
+        return gear?"Параметры · ПКМ по карточке":hover&&my>y+ch-24&&!small&&bindingId(m)>=0?
+            "СКМ — назначить клавишу":hover?m.info:null;
     }
     private String renderFooter(GuiGraphics g,int mx,int my,List<Module> modules){
         int y=top+layout.navigationTop(),fh=layout.footerHeight();
@@ -482,7 +538,8 @@ public final class VisionDashboardScreen extends Screen {
         return settings?"Настройки модулей":theme?"Внешний вид и цветовая тема":null;
     }
     private void overlay(GuiGraphics g,String title){
-        round(g,left+8,top+8,w-16,h-16,8,VisionGuiTheme.BACK);
+        round(g,left,top,w,h,10,VisionGuiTheme.BACK);
+        VisionGuiTheme.skyline(g,left,top,w,45);
         VisionFonts.heading(g,font,title,left+24,top+25,w-66,WHITE);
         VisionFonts.draw(g,font,"×",left+w-30,top+24,MUTED);
         g.fill(left+24,top+44,left+w-24,top+45,VisionGuiTheme.BORDER);
@@ -570,8 +627,8 @@ public final class VisionDashboardScreen extends Screen {
             }
             return true;
         }
-        if(b==0&&inside(mx,my,contentX,top+layout.searchTop(),contentW,layout.searchHeight())){
-            if(mx>=contentX+contentW-24&&!search.getValue().isBlank()){search.setValue("");setFocused(search);search.setFocused(true);return true;}
+        if(b==0&&inside(mx,my,left+layout.searchLeft(),top+layout.searchTop(),layout.searchWidth(),layout.searchHeight())){
+            if(mx>=left+layout.searchLeft()+layout.searchWidth()-24&&!search.getValue().isBlank()){search.setValue("");setFocused(search);search.setFocused(true);return true;}
             if(inside(mx,my,search.getX(),search.getY(),search.getWidth(),search.getHeight()))return super.mouseClicked(e,doubled);
             setFocused(search);search.setFocused(true);return true;
         }
@@ -598,11 +655,26 @@ public final class VisionDashboardScreen extends Screen {
         }
         return super.mouseClicked(e,doubled);
     }
+    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
+        if(vertical!=0 && modal==0 && details==null && captureBind<0 &&
+            inside(mx,my,contentX,top+layout.gridTop(),contentW,h-layout.gridTop())){
+            page=Math.clamp(page+(vertical<0?1:-1),0,maxPage(filtered()));
+            return true;
+        }
+        return super.mouseScrolled(mx,my,horizontal,vertical);
+    }
     @Override public boolean keyPressed(KeyEvent e){
         if(captureBind>=0){VisionHotkeys.assign(captureBind,e.key()==GLFW.GLFW_KEY_ESCAPE?0:e.key());captureBind=-1;return true;}
         if(VisionMenuSession.closeFromKey(this,e))return true;
         if(e.key()==GLFW.GLFW_KEY_ESCAPE&&(details!=null||modal!=0)){modal=0;closeDetails();return true;}
         if(details!=null||modal!=0)return true;
+        if(e.hasControlDown() && e.key()==GLFW.GLFW_KEY_F){
+            setFocused(search);
+            search.setFocused(true);
+            search.setCursorPosition(search.getValue().length());
+            search.setHighlightPos(0);
+            return true;
+        }
         return super.keyPressed(e);
     }
     @Override public boolean isPauseScreen(){return false;}

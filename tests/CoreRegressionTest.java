@@ -55,6 +55,9 @@ public class CoreRegressionTest {
         check(new String(small.getBody().toCompletableFuture().join()).equals("lyrics"),"HTTP chunks collected");
         for(int[] viewport:new int[][]{{320,240},{426,240},{640,360},{854,480},{960,540},{1920,1080}}){
             var layout=DashboardLayout.of(viewport[0],viewport[1]);
+            check(layout.searchLeft()>=140 && layout.searchLeft()+layout.searchWidth()<layout.width(),"search stays clear of wordmark");
+            check(layout.searchTop()>=0 && layout.searchTop()+layout.searchHeight()<=layout.banner(),"search within landscape");
+            check(layout.gridTop()>layout.banner() && layout.tabTop(0)>=layout.gridTop(),"controls below the header");
             for(int i=0;i<layout.cards();i++){
                 check(layout.cardWidth()>=140,"readable card width");
                 check(layout.cardHeight()>=52,"readable card height");
@@ -66,6 +69,7 @@ public class CoreRegressionTest {
             check(layout.contentLeft()+64+40<=layout.settingsLeft(),"pagination and settings do not overlap");
             check(layout.settingsLeft()+layout.settingsWidth()<layout.themeLeft(),"footer actions do not overlap");
         }
+        check(DashboardLayout.of(720,450).columns()==3,"desktop uses three columns");
         check(DashboardLayout.of(320,240).cards()>=2,"minimum GUI shows at least two modules");
         check(DashboardLayout.of(426,240).cards()>=4,"standard small GUI shows at least four modules");
         for(float progress:new float[]{-1,0,.1f,.5f,.9f,1,2,Float.NaN,Float.POSITIVE_INFINITY}){

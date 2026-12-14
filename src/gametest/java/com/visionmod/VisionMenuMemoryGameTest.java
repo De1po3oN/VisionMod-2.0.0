@@ -18,7 +18,7 @@ final class VisionMenuMemoryGameTest {
         next(context,layout,content,top);
         assertView(context,dashboard,5,1,"");
         close(context);open(context);assertView(context,dashboard,5,1,"");
-        click(context,content+40,top+layout.searchTop()+12,0);context.getInput().typeChars("small");context.waitTicks(1);
+        click(context,left+layout.searchLeft()+40,top+layout.searchTop()+12,0);context.getInput().typeChars("small");context.waitTicks(1);
         next(context,layout,content,top);assertView(context,dashboard,5,1,"small");
         close(context);open(context);assertView(context,dashboard,5,1,"small");
         // Details and nested settings also survive closing straight to the world.

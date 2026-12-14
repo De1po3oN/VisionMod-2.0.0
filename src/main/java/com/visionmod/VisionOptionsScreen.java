@@ -23,8 +23,25 @@ public abstract class VisionOptionsScreen extends VisionPanelScreen {
             Entry e=entries.get(page*layout.pageSize()+i);int bx=layout.rowX(i),by=layout.rowY(i),bw=layout.rowWidth();
             boolean hover=hit(mx,my,bx,by,bw,37);
             motion.button(g,bx,by,bw,37,false,hover);
-            VisionFonts.heading(g,font,e.title,bx+10,by+6,bw-20,VisionGuiTheme.WHITE);
-            VisionFonts.fit(g,font,e.value.get(),bx+10,by+23,bw-20,VisionGuiTheme.accent());
+            String value=e.value.get();
+            boolean toggle="ВКЛ".equals(value)||"ВЫКЛ".equals(value);
+            boolean palette=this instanceof VisionAppearanceScreen && page==0 && i==0 && bw>=198;
+            int reserve=palette?84:toggle?44:32;
+            VisionFonts.heading(g,font,e.title,bx+10,by+6,bw-reserve,VisionGuiTheme.WHITE);
+            VisionFonts.fit(g,font,value,bx+10,by+23,bw-reserve,VisionGuiTheme.accent());
+            if(palette){
+                for(int j=0;j<VisionMenuTheme.paletteSize();j++){
+                    int cx=bx+bw-72+j*11;
+                    if(j==VisionMenuTheme.palette())VisionGuiTheme.round(g,cx-2,by+13,11,11,5,VisionGuiTheme.WHITE);
+                    VisionGuiTheme.round(g,cx,by+15,7,7,3,VisionMenuTheme.paletteColor(j));
+                }
+            }else if(toggle){
+                boolean on="ВКЛ".equals(value);
+                VisionGuiTheme.round(g,bx+bw-34,by+12,24,13,6,on?VisionGuiTheme.accent():0xFF454860);
+                VisionGuiTheme.round(g,bx+bw-(on?21:32),by+14,9,9,4,on?VisionGuiTheme.WHITE:VisionGuiTheme.MUTED);
+            }else{
+                VisionGuiTheme.chevron(g,true,bx+bw-20,by+12,hover?VisionGuiTheme.WHITE:VisionGuiTheme.MUTED);
+            }
         }
         if(maxPage()>0){
             motion.arrow(g,x+16,y+h-29,30,20,false,page>0,mx,my);
