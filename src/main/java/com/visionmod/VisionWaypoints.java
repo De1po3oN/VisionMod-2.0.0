@@ -103,7 +103,7 @@ final class VisionWaypoints {
             int x=(int)((clip.x+1)*w*.5),y=(int)((1-clip.y)*h*.5);
             String dist=Math.round(mc.player.position().distanceTo(point))+" м";
             String title=mc.font.plainSubstrByWidth(pin.name,Math.min(130,w/3));
-            int width=mc.font.width(title)+mc.font.width(dist)+25;
+            int width=VisionFonts.width(mc.font,title)+VisionFonts.width(mc.font,dist)+25;
             int left=Math.clamp(x-width/2,2,w-width-2),top=Math.clamp(y-28,3,h-23);
             HudPacking.Rect box=new HudPacking.Rect(left,top,width,18);
             for(int n=0;n<4 && used.stream().anyMatch(box::overlaps);n++){
@@ -113,8 +113,8 @@ final class VisionWaypoints {
             if(top<2||used.stream().anyMatch(box::overlaps))continue;
             used.add(box);
             VisionHudTheme.panel(g,left,top,width,18,pin.rgb);
-            g.drawString(mc.font,title,left+8,top+5,VisionMenuTheme.WHITE);
-            g.drawString(mc.font,dist,left+width-8-mc.font.width(dist),top+5,pin.rgb);
+            VisionFonts.draw(g,mc.font,title,left+8,top+5,VisionMenuTheme.WHITE);
+            VisionFonts.draw(g,mc.font,dist,left+width-8-VisionFonts.width(mc.font,dist),top+5,pin.rgb);
         }
     }
 }

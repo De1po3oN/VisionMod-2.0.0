@@ -99,13 +99,13 @@ public final class VisionRocketTimer {
         float rate=mc.level.tickRateManager().tickrate();
         int tenths=Math.max(1,(int)Math.ceil(ticks*10/Math.max(1,rate)));
         String label=preview?"— с":(time.estimate?"~":"")+tenths/10+","+tenths%10+" с";
-        int width=Math.max(66,mc.font.width(label)+31);
+        int width=Math.max(66,VisionFonts.width(mc.font,label)+31);
         try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.ROCKET,g.guiWidth()/2-width/2,g.guiHeight()/2+24,width,23)){
             int x=b.x(),y=b.y();
             int color=!preview && tenths<=3 ? 0xFFFFAD69 : VisionMenuTheme.CYAN;
             VisionHudTheme.panel(g,x,y,width,23,color);
             g.renderItem(ICON,x+4,y+3);
-            g.drawString(mc.font,label,x+width-7-mc.font.width(label),y+5,VisionMenuTheme.WHITE);
+            VisionFonts.draw(g,mc.font,label,x+width-7-VisionFonts.width(mc.font,label),y+5,VisionMenuTheme.WHITE);
             VisionHudTheme.meter(g,x+23,y+16,width-30,3,preview?0:ticks/time.total,color);
         }
     }

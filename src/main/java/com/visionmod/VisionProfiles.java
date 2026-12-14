@@ -148,6 +148,8 @@ public final class VisionProfiles {
         data.addProperty("noMovement", VisionAdvanced.noMovement);
         data.addProperty("pearlClutch", VisionAdvanced.pearlClutch);
         data.addProperty("crystalOptimizer", VisionAdvanced.crystalOptimizer);
+        data.addProperty("cameraBlur",VisionAdvanced.cameraBlur);
+        data.addProperty("blurStrength",VisionAdvanced.blurStrength);
         data.addProperty("crosshairOutline",VisionAdvanced.crosshairOutline);
         data.addProperty("waypoints",VisionAdvanced.waypoints);
         data.addProperty("lyricSize",VisionAdvanced.lyricSize);
@@ -299,6 +301,8 @@ public final class VisionProfiles {
         boolean noMovement = optionalFlag(data,"noMovement",VisionAdvanced.noMovement);
         boolean pearlClutch = optionalFlag(data,"pearlClutch",VisionAdvanced.pearlClutch);
         boolean crystalOptimizer = optionalFlag(data,"crystalOptimizer",VisionAdvanced.crystalOptimizer);
+        boolean cameraBlur=optionalFlag(data,"cameraBlur",VisionAdvanced.cameraBlur);
+        int blurStrength=optionalRange(data,"blurStrength",VisionAdvanced.blurStrength,0,2);
         boolean crosshairOutline=optionalFlag(data,"crosshairOutline",VisionAdvanced.crosshairOutline);
         boolean waypoints=optionalFlag(data,"waypoints",VisionAdvanced.waypoints);
         int lyricSize=optionalRange(data,"lyricSize",VisionAdvanced.lyricSize,50,200);
@@ -390,6 +394,8 @@ public final class VisionProfiles {
         VisionAdvanced.noMovement = noMovement;
         VisionAdvanced.pearlClutch = pearlClutch;
         VisionAdvanced.crystalOptimizer = crystalOptimizer;
+        VisionAdvanced.cameraBlur=cameraBlur;
+        VisionAdvanced.blurStrength=blurStrength;
         VisionAdvanced.crosshairOutline=crosshairOutline;
         VisionAdvanced.waypoints=waypoints;
         VisionAdvanced.lyricSize=lyricSize;

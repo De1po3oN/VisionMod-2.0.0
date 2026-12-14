@@ -142,13 +142,13 @@ public final class VisionFeaturePack {
         if(ENABLED[1]){
             try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.ARMOR_COLOR,w-156,18,144,110)){
                 VisionHudTheme.panel(g,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.CYAN);
-                g.drawString(mc.font,"БРОНЯ",b.x()+10,b.y()+8,VisionMenuTheme.MUTED);
+                VisionFonts.draw(g,mc.font,"БРОНЯ",b.x()+10,b.y()+8,VisionMenuTheme.MUTED);
                 for(int i=0;i<4;i++){
                     ItemStack item=mc.player.getItemBySlot(ARMOR[i]);int y=b.y()+23+i*20;
-                    if(item.isEmpty()){g.drawString(mc.font,"—",b.x()+12,y+4,0xFF666C83);continue;}
+                    if(item.isEmpty()){VisionFonts.draw(g,mc.font,"—",b.x()+12,y+4,0xFF666C83);continue;}
                     g.renderItem(item,b.x()+8,y);float value=item.isDamageableItem()?Math.max(0,1-item.getDamageValue()/(float)Math.max(1,item.getMaxDamage())):1;
                     int color=EffectMath.blend(0xFFFF758F,0xFF8CE8C7,value);
-                    g.drawString(mc.font,Math.round(value*100)+"%",b.x()+29,y+1,color);
+                    VisionFonts.draw(g,mc.font,Math.round(value*100)+"%",b.x()+29,y+1,color);
                     VisionHudTheme.meter(g,b.x()+29,y+12,Math.max(10,b.width()-40),3,value,color);
                 }
             }
@@ -170,11 +170,11 @@ public final class VisionFeaturePack {
                     int mw=Math.max(12,ww-56);
                     VisionHudTheme.meter(g,x+46,y+27,mw,5,damageHealth/max,0xFF977AA2);
                     VisionHudTheme.round(g,x+46,y+27,Math.round(mw*EffectMath.unit(shownHealth/max)),5,2,0xFF88E4C0);
-                    g.drawString(mc.font,Math.round(hp*10)/10f+" / "+Math.round(max)+" HP",x+46,y+40,0xFFB4DDCF);
+                    VisionFonts.draw(g,mc.font,Math.round(hp*10)/10f+" / "+Math.round(max)+" HP",x+46,y+40,0xFFB4DDCF);
                 }
                 if(ENABLED[3]){
                     String range=Math.round(Math.sqrt(selected.distanceToSqr(mc.player))*10)/10.0+" m";
-                    g.drawString(mc.font,range,x+ww-mc.font.width(range)-10,y+40,0xFFCCB5FF);
+                    VisionFonts.draw(g,mc.font,range,x+ww-VisionFonts.width(mc.font,range)-10,y+40,0xFFCCB5FF);
                 }
             }
         }
@@ -187,8 +187,8 @@ public final class VisionFeaturePack {
                     VisionHudTheme.panel(g,b.x(),b.y(),b.width(),b.height(),color);
                     VisionHudTheme.ring(g,b.x()+21,b.y()+22,13,fuse/80,color);
                     g.drawCenteredString(mc.font,String.format(java.util.Locale.ROOT,"%.1f",fuse/20),b.x()+22,b.y()+19,color);
-                    g.drawString(mc.font,"TNT",b.x()+44,b.y()+10,color);
-                    g.drawString(mc.font,Math.round(Math.sqrt(e.distanceToSqr(mc.player))*10)/10.0+" m",b.x()+44,b.y()+26,VisionMenuTheme.MUTED);
+                    VisionFonts.draw(g,mc.font,"TNT",b.x()+44,b.y()+10,color);
+                    VisionFonts.draw(g,mc.font,Math.round(Math.sqrt(e.distanceToSqr(mc.player))*10)/10.0+" m",b.x()+44,b.y()+26,VisionMenuTheme.MUTED);
                 }
             }
         }
@@ -204,7 +204,7 @@ public final class VisionFeaturePack {
                     if(depth>.3&&depth<32){
                         double factor=h/(2*Math.tan(Math.toRadians(mc.options.fov().get()*.5)));
                         int sx=(int)(w*.5+toward.dot(right)*factor/depth),sy=(int)(h*.5-toward.dot(up)*factor/depth);
-                        String label="➜ "+e.getName().getString();int bw=mc.font.width(label)+18;
+                        String label="➜ "+e.getName().getString();int bw=VisionFonts.width(mc.font,label)+18;
                         if(sx>bw/2&&sx<w-bw/2&&sy>15&&sy<h-25){
                             try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.ARROW,sx-bw/2,sy-20,bw,20)){
                                 VisionHudTheme.panel(g,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.CYAN);

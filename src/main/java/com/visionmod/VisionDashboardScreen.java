@@ -40,6 +40,8 @@ public final class VisionDashboardScreen extends Screen {
         "Детали, которые оживляют мир", "Плавность, камера и анимации", "Повседневные удобства", "Баланс качества и скорости"
     };
     private static final int WHITE=VisionGuiTheme.WHITE, MUTED=VisionGuiTheme.MUTED;
+    private static final String CAMERA_BLUR="Размытие камеры";
+    private static final String[] BLUR_LEVELS={"Лёгкое","Среднее","Сильное"};
     private static final String ROCKET_TIMER="Таймер фейерверка";
     private static final VisionAdvanced.RocketMode[] ROCKET_MODES=VisionAdvanced.RocketMode.values();
     private static final List<Module> CATALOG = catalog();
@@ -87,6 +89,8 @@ public final class VisionDashboardScreen extends Screen {
             ()->{FreeLook.smooth=!FreeLook.smooth;VisionExtras.save();}));
         m.add(new Module(VISUAL,"Скрыть ники и бирки","Подписи над игроками и мобами в мире",
             ()->VisionAppearance.hideEntityNames,VisionAppearance::toggleEntityNames,null));
+        m.add(new Module(VISUAL,CAMERA_BLUR,"Motion Blur при поворотах камеры",
+            ()->VisionAdvanced.cameraBlur,()->{VisionAdvanced.cameraBlur=!VisionAdvanced.cameraBlur;VisionAdvanced.save();},null));
         extras(m,HUD,"CPS Counter","Текущая скорость кликов",0);
         extras(m,HUD,"Armor HUD","Состояние надетой брони",1);
         extras(m,HUD,"Food + Sat","Голод и насыщение на одном виджете",2);
@@ -356,6 +360,19 @@ public final class VisionDashboardScreen extends Screen {
         long now=System.nanoTime();
         float approach=motion.begin(now);
         VisionGuiTheme.backdrop(g,width,height);VisionGuiTheme.frame(g,left,top,w,h);
+        search.visible=details==null&&modal==0&&captureBind<0;
+        search.active=search.visible;
+        if(!search.visible){
+            hoverLabel="";
+            if(captureBind>=0){
+                overlay(g,"Горячая клавиша");
+                textFit(g,"Нажми клавишу или кнопку мыши.",left+24,top+64,w-48,WHITE);
+                textFit(g,"Esc — убрать привязку",left+24,top+85,w-48,MUTED);
+            }else if(details!=null)renderDetails(g,mx,my);
+            else renderModal(g,mx,my);
+            VisionGuiTheme.branding(g,font,left,top,w,h);
+            return;
+        }
         int banner=layout.banner();
         round(g,left+1,top+banner,sidebar-1,h-banner-1,10,VisionGuiTheme.RAIL);
         g.fill(left+1,top+banner,left+sidebar,top+banner+12,VisionGuiTheme.RAIL);
@@ -387,7 +404,8 @@ public final class VisionDashboardScreen extends Screen {
         List<Module> modules=filtered();page=Math.min(page,maxPage(modules));
         String title=search.getValue().isBlank()?TABS[category]:"Результаты поиска";
         int ty=top+layout.titleTop();
-        long active=modules.stream().filter(m->m.enabled.getAsBoolean()).count();
+        int active=0;
+        for(Module m:modules)if(m.enabled.getAsBoolean())active++;
         String count=(layout.dense()?"":"Включено  ")+active+" / "+modules.size();
         int countWidth=VisionFonts.width(font,count)+21;
         round(g,contentX+contentW-countWidth,ty-3,countWidth,17,8,VisionGuiTheme.tint(VisionGuiTheme.CARD,.09f));
@@ -397,7 +415,7 @@ public final class VisionDashboardScreen extends Screen {
         g.pose().pushMatrix();g.pose().translate(contentX,ty);g.pose().scale(scale,scale);
         VisionFonts.heading(g,font,title,0,0,(int)((contentW-countWidth-10)/scale),WHITE);
         g.pose().popMatrix();
-        int descX=contentX+(int)(font.width(VisionFonts.heading(title))*scale)+15;
+        int descX=contentX+(int)(VisionFonts.headingWidth(font,title)*scale)+15;
         if(!layout.dense() && descX+VisionFonts.width(font,CAPTIONS[category])+10<contentX+contentW-countWidth && search.getValue().isBlank())
             VisionFonts.draw(g,font,CAPTIONS[category],descX,ty+3,MUTED);
         for(int i=0;i<cardsPerPage&&page*cardsPerPage+i<modules.size();i++){
@@ -412,16 +430,9 @@ public final class VisionDashboardScreen extends Screen {
             textFit(g,"Попробуй другое название",contentX+12,top+layout.gridTop()+68,contentW-24,MUTED);
         }
         String footerTooltip=renderFooter(g,mx,my,modules);if(footerTooltip!=null)tooltip=footerTooltip;
-        search.visible=details==null&&modal==0&&captureBind<0;search.active=search.visible;
-        if(details!=null)renderDetails(g,mx,my);if(modal!=0)renderModal(g,mx,my);
-        if(captureBind>=0){
-            overlay(g,"Горячая клавиша");
-            textFit(g,"Нажми клавишу или кнопку мыши.",left+24,top+64,w-48,WHITE);
-            textFit(g,"Esc — убрать привязку",left+24,top+85,w-48,MUTED);
-        }
         VisionGuiTheme.branding(g,font,left,top,w,h);
         super.render(g,mx,my,delta);
-        if(tooltip==null||details!=null||modal!=0||captureBind>=0){hoverLabel="";hoverStarted=now;}
+        if(tooltip==null){hoverLabel="";hoverStarted=now;}
         else{
             if(!tooltip.equals(hoverLabel)){hoverLabel=tooltip;hoverStarted=now;}
             if(now-hoverStarted>350_000_000L)VisionGuiTheme.tooltip(g,font,tooltip,mx,my,width,height);
@@ -434,8 +445,10 @@ public final class VisionDashboardScreen extends Screen {
         int target=top+layout.tabTop(category);if(!Float.isFinite(navigationY))navigationY=target;
         navigationY+=(target-navigationY)*approach;
         if(search.getValue().isBlank()){
-            round(g,left+9,Math.round(navigationY),sidebar-18,layout.tabHeight(),6,VisionGuiTheme.tint(VisionGuiTheme.CARD,.26f));
-            round(g,left+9,Math.round(navigationY)+3,3,layout.tabHeight()-6,1,accent());
+            g.pose().pushMatrix();g.pose().translate(0,navigationY);
+            round(g,left+9,0,sidebar-18,layout.tabHeight(),6,VisionGuiTheme.tint(VisionGuiTheme.CARD,.26f));
+            round(g,left+9,3,3,layout.tabHeight()-6,1,accent());
+            g.pose().popMatrix();
         }
         String tooltip=null;
         for(int i=0;i<TABS.length;i++){
@@ -473,7 +486,7 @@ public final class VisionDashboardScreen extends Screen {
             case "Custom Sound","World Lyrics","Arrow Hit Sound" -> 13;
             case "Armor HUD","Small Shield" -> 14;
             case "Real FPS Boost","CPS Counter" -> 15;
-            case "Zoom" -> 18;
+            case "Zoom", CAMERA_BLUR -> 18;
             case "Crosshair Editor" -> 8;
             case "Shulker Grid","Shulker Summary","Shulker Tooltip" -> 9;
             case "World Color","Hit Color" -> 20;
@@ -506,9 +519,9 @@ public final class VisionDashboardScreen extends Screen {
         round(g,sx+2,sy+2,9,9,4,VisionGeometry.blendRgb(0xFFADB4CC,0xFFFFFFFF,position));
         g.pose().popMatrix();
         int tx=x+pad+badge+6,ty=iconY+(badge-10)/2,available=sx-tx-4;
-        float scale=Math.clamp((float)available/Math.max(1,font.width(VisionFonts.heading(m.title))),.82f,1f);
+        float scale=Math.clamp((float)available/Math.max(1,VisionFonts.headingWidth(font,m.title)),.82f,1f);
         g.pose().pushMatrix();g.pose().translate(tx,ty);g.pose().scale(scale,scale);
-        if(font.width(VisionFonts.heading(m.title))*scale<=available)
+        if(VisionFonts.headingWidth(font,m.title)*scale<=available)
             VisionFonts.heading(g,font,m.title,0,0,(int)(available/scale)+1,WHITE);
         else textFit(g,m.title,0,0,(int)(available/scale),WHITE);
         g.pose().popMatrix();
@@ -598,6 +611,7 @@ public final class VisionDashboardScreen extends Screen {
             case "Hit Color" -> "Цвет: "+VisionTools2.hitColorName();
             case "World Lyrics" -> VisionMediaSession.state();
             case ROCKET_TIMER -> "Когда показывать таймер";
+            case CAMERA_BLUR -> "Сила размытия";
             case "Точки · Waypoints" -> "В этом измерении · "+VisionWaypoints.all().size();
             case "Pearl Clutch Helper" -> "Выбери заряд цифрой или колёсиком";
             case "Crystal Optimizer" -> "Удерживай ПКМ · повтор каждый тик";
@@ -606,14 +620,18 @@ public final class VisionDashboardScreen extends Screen {
             default -> details.enabled.getAsBoolean()?"Модуль включён":"Модуль выключен";
         };
         textFit(g,value,left+24,top+97,w-48,WHITE);
-        if(details.title.equals(ROCKET_TIMER)){
-            int width=rocketModeWidth();
-            for(var mode:ROCKET_MODES){
-                button(g,rocketModeX(mode),top+113,width,26,mode.label,VisionAdvanced.rocketMode==mode,mx,my);
+        if(hasModeButtons()){
+            boolean blur=details.title.equals(CAMERA_BLUR);
+            int selected=blur?VisionAdvanced.blurStrength:VisionAdvanced.rocketMode.ordinal();
+            for(int i=0;i<3;i++){
+                String label=blur?BLUR_LEVELS[i]:ROCKET_MODES[i].label;
+                button(g,modeX(i),top+113,modeWidth(),26,label,i==selected,mx,my);
             }
-            textFit(g,"На сервере ~ означает оценку времени",left+24,top+150,w-48,MUTED);
-            button(g,left+24,top+h-43,w-48,26,VisionAdvanced.rocketTimer?"Выключить таймер":"Включить таймер",
-                VisionAdvanced.rocketTimer,mx,my);
+            String hint=blur?(VisionCameraBlur.suspended()?"Эффект недоступен на этом рендерере":"Руки, прицел и HUD остаются чёткими")
+                :"На сервере ~ означает оценку времени";
+            textFit(g,hint,left+24,top+150,w-48,MUTED);
+            boolean on=details.enabled.getAsBoolean();
+            button(g,left+24,top+h-43,w-48,26,(on?"Выключить ":"Включить ")+(blur?"размытие":"таймер"),on,mx,my);
             return;
         }
         int bw=(w-58)/2,by=top+h-72;
@@ -621,19 +639,21 @@ public final class VisionDashboardScreen extends Screen {
         if(details.options!=null)button(g,left+34+bw,by,bw,26,"Настроить",false,mx,my);
         if(details.title.equals("Air Hearts")||details.title.equals("Snowflakes"))button(g,left+24,top+h-39,w-48,22,"Изменить плотность",false,mx,my);
     }
-    private int rocketModeWidth(){return (w-48-6*(ROCKET_MODES.length-1))/ROCKET_MODES.length;}
-    private int rocketModeX(VisionAdvanced.RocketMode mode){return left+24+mode.ordinal()*(rocketModeWidth()+6);}
+    private boolean hasModeButtons(){return details.title.equals(ROCKET_TIMER)||details.title.equals(CAMERA_BLUR);}
+    private int modeWidth(){return (w-60)/3;}
+    private int modeX(int i){return left+24+i*(modeWidth()+6);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
         double mx=e.x(),my=e.y();int b=e.button();
         if(captureBind>=0){VisionHotkeys.assign(captureBind,-b-1);captureBind=-1;return true;}
         if(details!=null||modal!=0){
             if(b==0&&inside(mx,my,left+w-43,top+12,30,28)){modal=0;closeDetails();return true;}
             if(details!=null){
-                if(b==0 && details.title.equals(ROCKET_TIMER)){
+                if(b==0 && hasModeButtons()){
                     if(inside(mx,my,left+24,top+h-43,w-48,26))details.toggle.run();
-                    for(var mode:ROCKET_MODES){
-                        if(inside(mx,my,rocketModeX(mode),top+113,rocketModeWidth(),26)){
-                            VisionAdvanced.rocketMode=mode;
+                    for(int i=0;i<3;i++){
+                        if(inside(mx,my,modeX(i),top+113,modeWidth(),26)){
+                            if(details.title.equals(CAMERA_BLUR))VisionAdvanced.blurStrength=i;
+                            else VisionAdvanced.rocketMode=ROCKET_MODES[i];
                             VisionAdvanced.save();
                             break;
                         }

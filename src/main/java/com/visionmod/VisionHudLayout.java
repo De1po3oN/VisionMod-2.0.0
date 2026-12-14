@@ -221,11 +221,11 @@ public final class VisionHudLayout {
         String hint="ЛКМ · двигать   Колесо · размер   ПКМ · сброс";
         if(selected!=null){
             String name=selected.label+"  "+Math.round(selected.scale*100)+"%";
-            hint=mc.font.width(name+"    "+hint)<=screenW-16?name+"    "+hint:name+"   ·   Колесо меняет размер";
+            hint=VisionFonts.width(mc.font,name+"    "+hint)<=screenW-16?name+"    "+hint:name+"   ·   Колесо меняет размер";
         }
-        int half=mc.font.width(hint)/2+6;
+        int half=VisionFonts.width(mc.font,hint)/2+6;
         VisionHudTheme.round(g,screenW/2-half,0,half*2,13,3,0xF5121828);
-        g.drawCenteredString(mc.font,hint,screenW/2,3,0xFF9AE7EF);
+        VisionFonts.centered(g,mc.font,hint,screenW/2,3,0xFF9AE7EF);
     }
 
     static boolean resize(double mx,double my,double delta){

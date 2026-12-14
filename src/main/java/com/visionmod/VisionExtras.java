@@ -178,9 +178,9 @@ public final class VisionExtras {
             if(cps){
                 try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.CPS,12,y,90,31)){
                     VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.CYAN);
-                    graphics.drawString(mc.font,"CPS",b.x()+10,b.y()+11,VisionMenuTheme.MUTED);
+                    VisionFonts.draw(graphics,mc.font,"CPS",b.x()+10,b.y()+11,VisionMenuTheme.MUTED);
                     String value=Integer.toString(clickRate());
-                    graphics.drawString(mc.font,value,b.x()+b.width()-mc.font.width(value)-10,b.y()+11,VisionMenuTheme.WHITE);
+                    VisionFonts.draw(graphics,mc.font,value,b.x()+b.width()-VisionFonts.width(mc.font,value)-10,b.y()+11,VisionMenuTheme.WHITE);
                     y+=38;
                 }
             }
@@ -189,8 +189,8 @@ public final class VisionExtras {
                 try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.FOOD,12,y,146,39)){
                     VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),0xFFF1CA90);
                     graphics.renderItem(FOOD_ICON,b.x()+8,b.y()+10);
-                    graphics.drawString(mc.font,"Еда "+food.getFoodLevel()+" / 20",b.x()+31,b.y()+8,0xFFF4D6A4);
-                    graphics.drawString(mc.font,"Насыщение "+Math.round(food.getSaturationLevel()*10)/10f,b.x()+31,b.y()+22,VisionMenuTheme.MUTED);
+                    VisionFonts.draw(graphics,mc.font,"Еда "+food.getFoodLevel()+" / 20",b.x()+31,b.y()+8,0xFFF4D6A4);
+                    VisionFonts.draw(graphics,mc.font,"Насыщение "+Math.round(food.getSaturationLevel()*10)/10f,b.x()+31,b.y()+22,VisionMenuTheme.MUTED);
                     y+=46;
                 }
             }
@@ -214,11 +214,11 @@ public final class VisionExtras {
                     if(stored!=null)for(ItemStack item:stored.nonEmptyItems()){stacks++;total+=item.getCount();}
                     try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.SHULKER,12,y,170,55)){
                         VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.PURPLE);
-                        graphics.drawString(mc.font,"Шалькер · "+stacks+" / 27",b.x()+10,b.y()+8,0xFFD9C7FF);
+                        VisionFonts.draw(graphics,mc.font,"Шалькер · "+stacks+" / 27",b.x()+10,b.y()+8,0xFFD9C7FF);
                         if(stored!=null){int n=0;for(ItemStack item:stored.nonEmptyItems()){
                             if(n==7)break;graphics.renderItem(item,b.x()+10+n*21,b.y()+25);n++;
                         }}
-                        if(stacks==0)graphics.drawString(mc.font,"Пусто",b.x()+10,b.y()+28,VisionMenuTheme.MUTED);
+                        if(stacks==0)VisionFonts.draw(graphics,mc.font,"Пусто",b.x()+10,b.y()+28,VisionMenuTheme.MUTED);
                     }
                 }
             }

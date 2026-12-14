@@ -7,14 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 public final class VisionHudTheme {
     private VisionHudTheme(){}
     public static void round(GuiGraphics g,int x,int y,int w,int h,int radius,int color){
-        if(w<=0||h<=0)return;
-        int r=Math.min(radius,Math.min(w/2,h/2));
-        g.fill(x+r,y,x+w-r,y+h,color);g.fill(x,y+r,x+r,y+h-r,color);g.fill(x+w-r,y+r,x+w,y+h-r,color);
-        for(int i=0;i<r;i++){
-            int inset=(int)Math.ceil(r-Math.sqrt(r*r-(r-i-.5)*(r-i-.5)));
-            g.fill(x+inset,y+i,x+r,y+i+1,color);g.fill(x+w-r,y+i,x+w-inset,y+i+1,color);
-            g.fill(x+inset,y+h-i-1,x+r,y+h-i,color);g.fill(x+w-r,y+h-i-1,x+w-inset,y+h-i,color);
-        }
+        VisionGuiTheme.round(g,x,y,w,h,radius,color);
     }
     public static void panel(GuiGraphics g,int x,int y,int w,int h,int accent){
         round(g,x-1,y,w+2,h+2,6,0x38040710);
@@ -23,7 +16,7 @@ public final class VisionHudTheme {
         g.fill(x+1,y+7,x+2,y+h-7,VisionGeometry.withAlpha(accent,130));
     }
     public static void text(GuiGraphics g,Font font,String text,int x,int y,int width,int color){
-        g.drawString(font,font.plainSubstrByWidth(text,Math.max(0,width)),x,y,color);
+        VisionFonts.fit(g,font,text,x,y,width,color);
     }
     public static void meter(GuiGraphics g,int x,int y,int w,int h,float value,int color){
         round(g,x,y,w,h,2,0xFF30364A);

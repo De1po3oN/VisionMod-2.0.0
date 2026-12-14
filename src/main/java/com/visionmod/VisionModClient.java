@@ -54,6 +54,7 @@ public final class VisionModClient implements ClientModInitializer {
         KeyMapping toggleAll=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.visionmod.toggle",InputConstants.Type.KEYSYM,InputConstants.KEY_END,category));
         KeyMapping openMenu=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.visionmod.menu",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_RIGHT_SHIFT,category));
         VisionMenuSession.bind(openMenu);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->VisionCameraBlur.reset());
         ClientTickEvents.END_CLIENT_TICK.register(client->{
             VisionHotkeys.tick(client);
             VisionPerformance.tick(client);

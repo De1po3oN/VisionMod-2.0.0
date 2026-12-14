@@ -2,10 +2,10 @@
   "providers": [
     {
       "type": "ttf",
-      "file": "visionmod:inter.ttf",
+      "file": "visionmod:menu-heading.ttf",
       "shift": [0, 0],
       "size": 11,
-      "oversample": 3
+      "oversample": 4
     },
     { "type": "reference", "id": "minecraft:default" }
   ]

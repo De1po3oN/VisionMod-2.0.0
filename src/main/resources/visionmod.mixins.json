@@ -6,6 +6,9 @@
   "client": [
     "QuickUseMixin",
     "RocketTimerMixin",
+    "VisionRenderTypeAccess",
+    "VisionTextMixin",
+    "CameraBlurMixin",
     "NoMovementMixin",
     "LightTextureMixin",
     "FogRendererMixin",

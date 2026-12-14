@@ -56,10 +56,10 @@ final class VisionWaypointScreen extends VisionPanelScreen {
     }
     @Override protected void draw(GuiGraphics g,int mx,int my,float delta){
         int top=layout.bodyTop();
-        if(scope==null){g.drawString(font,VisionWaypoints.issue(),x+16,top,VisionMenuTheme.RED);return;}
+        if(scope==null){VisionFonts.draw(g,font,VisionWaypoints.issue(),x+16,top,VisionMenuTheme.RED);return;}
         if(form){
-            g.drawString(font,"Название",x+16,top,VisionMenuTheme.MUTED);
-            for(int i=0;i<3;i++)g.drawString(font,"XYZ".substring(i,i+1),x+16+i*((w-42)/3+5),top+42,VisionMenuTheme.MUTED);
+            VisionFonts.draw(g,font,"Название",x+16,top,VisionMenuTheme.MUTED);
+            for(int i=0;i<3;i++)VisionFonts.draw(g,font,"XYZ".substring(i,i+1),x+16+i*((w-42)/3+5),top+42,VisionMenuTheme.MUTED);
             button(g,x+16,top+82,w-32,23,"Цвет  "+VisionWorldEffects.trailColorHex(rgb),false,mx,my);
             VisionHudTheme.round(g,x+w-42,top+86,18,15,4,rgb);
             button(g,x+16,y+h-29,87,20,"Сохранить",true,mx,my);
@@ -77,7 +77,7 @@ final class VisionWaypointScreen extends VisionPanelScreen {
                 String distance=Math.round(minecraft.player.position().distanceTo(pin.center()))+" м";
                 VisionFonts.fit(g,font,pin.name(),x+34,yy+4,w-200,VisionMenuTheme.WHITE);
                 VisionFonts.fit(g,font,pin.x()+"   "+pin.y()+"   "+pin.z(),x+34,yy+17,w-130,VisionMenuTheme.MUTED);
-                g.drawString(font,distance,x+w-92-font.width(distance),yy+4,VisionMenuTheme.CYAN);
+                VisionFonts.draw(g,font,distance,x+w-92-VisionFonts.width(font,distance),yy+4,VisionMenuTheme.CYAN);
                 button(g,x+w-80,yy,64,29,pin.visible()?"Скрыть":"Показать",pin.visible(),mx,my);
             }
             motion.arrow(g,x+16,y+h-29,28,20,false,page>0,mx,my);

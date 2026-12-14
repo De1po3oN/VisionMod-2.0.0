@@ -7,6 +7,30 @@ import static com.visionmod.GuiTestInput.*;
 
 /** Real input and framebuffer captures at minimum, ordinary and desktop GUI sizes. */
 final class VisionGuiDesignGameTest {
+    // Capture the CPU work building a dashboard frame separately from GPU and tick time.
+    private static void sampleMenu(net.minecraft.client.Minecraft mc){
+        class Count extends net.minecraft.client.gui.render.state.GuiRenderState {
+            int submissions;
+            @Override public void submitGuiElement(net.minecraft.client.gui.render.state.GuiElementRenderState item){
+                submissions++;
+                super.submitGuiElement(item);
+            }
+        }
+        long[] elapsed=new long[60];
+        var state=new Count();
+        for(int i=-20;i<elapsed.length;i++){
+            state.reset();state.submissions=0;
+            var g=new net.minecraft.client.gui.GuiGraphics(mc,state,0,0);
+            long start=System.nanoTime();
+            mc.screen.render(g,205+i,96,0);
+            if(i>=0)elapsed[i]=System.nanoTime()-start;
+        }
+        java.util.Arrays.sort(elapsed);
+        check(state.submissions<300,"Excess dashboard element submissions: "+state.submissions);
+        System.out.println("[VisionMod][MENU_COST] 12 cards, submissions="+state.submissions+
+            ", median_us="+elapsed[30]/1000+", p95_us="+elapsed[56]/1000);
+    }
+
     static void run(ClientGameTestContext context)throws Exception{
         int scale=context.computeOnClient(mc->mc.options.guiScale().get());
         int palette=VisionMenuTheme.palette();
@@ -45,6 +69,7 @@ final class VisionGuiDesignGameTest {
                 click(context,left+20,top+layout.tabTop(1)+layout.tabHeight()/2,0);
                 context.waitTicks(4);
                 VisualWorldGameTest.capture(context,names[stage]+"-full");
+                if(stage==2)context.runOnClient(VisionGuiDesignGameTest::sampleMenu);
                 context.runOnClient(mc->{
                     var menu=(VisionDashboardScreen)mc.screen;
                     int x=left+layout.cardLeft(0)+12,y=top+layout.cardTop(0)+12;

@@ -291,11 +291,11 @@ public final class VisionExtendedFeatures {
         if(FLAGS[1]&&notificationTicks>0&&VisionCombatTracker.deathVisible()){
             float progress=1-notificationTicks/28f;
             int alpha=(int)(255*Math.min(1,notificationTicks/8f));
-            int width=Math.min(w-24,Math.max(166,mc.font.width(lastTarget)+32));
+            int width=Math.min(w-24,Math.max(166,VisionFonts.width(mc.font,lastTarget)+32));
             int lift=VisionAppearance.animations?(int)(5*(1-EffectMath.ease(progress))):0;
             try(var box=VisionHudLayout.draw(g,VisionHudLayout.Widget.KILL,(w-width)/2,h/2-65-lift,width,42)){
                 VisionHudTheme.panel(g,box.x(),box.y(),box.width(),box.height(),VisionMenuTheme.PURPLE);
-                g.drawString(mc.font,"TARGET DOWN",box.x()+12,box.y()+8,VisionGeometry.withAlpha(VisionMenuTheme.PURPLE,alpha));
+                VisionFonts.draw(g,mc.font,"TARGET DOWN",box.x()+12,box.y()+8,VisionGeometry.withAlpha(VisionMenuTheme.PURPLE,alpha));
                 VisionHudTheme.text(g,mc.font,lastTarget,box.x()+12,box.y()+24,box.width()-24,VisionGeometry.withAlpha(VisionMenuTheme.WHITE,alpha));
             }
         }
@@ -305,7 +305,7 @@ public final class VisionExtendedFeatures {
             int height=empty?22:30+visibleFriends.size()*14,width=empty?118:156;
             try(var box=VisionHudLayout.draw(g,VisionHudLayout.Widget.SOCIAL,w-width-12,h-height-18,width,height)){
                 VisionHudTheme.panel(g,box.x(),box.y(),box.width(),box.height(),0xFF96E2C2);
-                g.drawString(mc.font,empty?"ДРУЗЬЯ · 0":"ДРУЗЬЯ РЯДОМ",box.x()+10,box.y()+(empty?7:9),0xFF96E2C2);
+                VisionFonts.draw(g,mc.font,empty?"ДРУЗЬЯ · 0":"ДРУЗЬЯ РЯДОМ",box.x()+10,box.y()+(empty?7:9),0xFF96E2C2);
                 for(int i=0;i<visibleFriends.size();i++){
                     NearbyPlayer friend=visibleFriends.get(i);
                     VisionHudTheme.text(g,mc.font,friend.name()+"  ·  "+friend.distance()+" м",box.x()+10,box.y()+27+i*14,box.width()-20,VisionMenuTheme.WHITE);

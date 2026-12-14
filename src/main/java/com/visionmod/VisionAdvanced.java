@@ -19,6 +19,8 @@ public final class VisionAdvanced {
     public static boolean noMovement;
     public static boolean pearlClutch;
     public static boolean crystalOptimizer;
+    public static boolean cameraBlur=true;
+    public static int blurStrength=1;
     public static boolean crosshairOutline=true;
     public static boolean waypoints=false;
     public static int lyricSize=100;
@@ -47,6 +49,9 @@ public final class VisionAdvanced {
             noMovement = Boolean.parseBoolean(p.getProperty("noMovement", "false"));
             pearlClutch = Boolean.parseBoolean(p.getProperty("pearlClutch", "false"));
             crystalOptimizer = Boolean.parseBoolean(p.getProperty("crystalOptimizer", "false"));
+            cameraBlur=Boolean.parseBoolean(p.getProperty("cameraBlur","true"));
+            try { blurStrength=Math.clamp(Integer.parseInt(p.getProperty("blurStrength","1")),0,2); }
+            catch(NumberFormatException ignored){blurStrength=1;}
             crosshairOutline=Boolean.parseBoolean(p.getProperty("crosshairOutline","true"));
             waypoints=Boolean.parseBoolean(p.getProperty("waypoints","false"));
             lyricSize=Math.clamp(Integer.parseInt(p.getProperty("lyricSize",Integer.toString(100))),50,200);
@@ -71,6 +76,8 @@ public final class VisionAdvanced {
             p.setProperty("noMovement", Boolean.toString(noMovement));
             p.setProperty("pearlClutch", Boolean.toString(pearlClutch));
             p.setProperty("crystalOptimizer", Boolean.toString(crystalOptimizer));
+            p.setProperty("cameraBlur",String.valueOf(cameraBlur));
+            p.setProperty("blurStrength",String.valueOf(blurStrength));
             p.setProperty("crosshairOutline",String.valueOf(crosshairOutline));
             p.setProperty("waypoints",String.valueOf(waypoints));
             p.setProperty("lyricSize",String.valueOf(lyricSize));

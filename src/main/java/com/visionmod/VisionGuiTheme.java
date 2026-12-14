@@ -15,22 +15,13 @@ public final class VisionGuiTheme {
     public static int accent(){return VisionMenuTheme.CYAN;}
     public static int tint(int background,float amount){return VisionGeometry.blendRgb(background,accent(),amount);}
 
-    /** One pixel coverage at corner edges avoids the hard stair-step of filled discs. */
+    // UVs encode offsets from the centre in units of the corner radius.
+    // GuiGraphics handles transforms, clipping and ordering with a single quad.
     public static void round(GuiGraphics g,int x,int y,int w,int h,int radius,int color){
         if(w<=0||h<=0)return;
         int r=Math.clamp(radius,0,Math.min(w/2,h/2));
         if(r==0){g.fill(x,y,x+w,y+h,color);return;}
-        g.fill(x,y+r,x+w,y+h-r,color);
-        for(int row=0;row<r;row++){
-            double inset=r-Math.sqrt(r*r-(r-row-.5)*(r-row-.5));
-            int cut=(int)Math.ceil(inset);
-            int edge=VisionGeometry.withAlpha(color,(int)((color>>>24)*(cut-inset)));
-            cornerRow(g,x,y+row,w,cut,color,edge);cornerRow(g,x,y+h-row-1,w,cut,color,edge);
-        }
-    }
-    private static void cornerRow(GuiGraphics g,int x,int y,int w,int cut,int color,int edge){
-        g.fill(x+cut,y,x+w-cut,y+1,color);
-        if(cut>0){g.fill(x+cut-1,y,x+cut,y+1,edge);g.fill(x+w-cut,y,x+w-cut+1,y+1,edge);}
+        g.blit(VisionPipelines.PANEL,MARK,x,y,-w*.5f,-h*.5f,w,h,r,r,color);
     }
     public static void frame(GuiGraphics g,int x,int y,int w,int h){
         round(g,x-8,y+1,w+16,h+18,17,0x1702050B);
@@ -59,6 +50,15 @@ public final class VisionGuiTheme {
     private static final Identifier DUSK=Identifier.fromNamespaceAndPath("visionmod","textures/gui/dusk.png");
     private static final Identifier MARK=Identifier.fromNamespaceAndPath("visionmod","textures/gui/mark.png");
     private static final Identifier GLYPHS=Identifier.fromNamespaceAndPath("visionmod","textures/gui/glyphs.png");
+    static void prepare(net.minecraft.client.Minecraft mc,int step){
+        switch(step){
+            case 0 -> mc.getTextureManager().getTexture(DUSK);
+            case 1 -> mc.getTextureManager().getTexture(GLYPHS);
+            case 2 -> mc.getTextureManager().getTexture(MARK);
+            case 3 -> VisionFonts.width(mc.font,"АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ абвгдеёжзийклмнопрстуфхцчшщъыьэюя 0123456789");
+            case 4 -> VisionFonts.headingWidth(mc.font,"ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz Визуал Интерфейс Камера");
+        }
+    }
     public static void skyline(GuiGraphics g,int x,int y,int w,int h){
         g.blit(RenderPipelines.GUI_TEXTURED,DUSK,x,y,0f,0f,w,h,1400,160,1400,160);
         if(h>=60 && VisionAppearance.animations){
