@@ -48,6 +48,9 @@ final class VisionGuiDesignGameTest {
                 });
                 context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);context.waitTicks(1);
             }
+            // Keep at least three pages so both directions are enabled on page two.
+            context.getInput().resizeWindow(854,540);
+            context.waitTicks(2);
             context.setScreen(VisionVaultScreen::new);
             context.waitTicks(2);
             int[] arrows=context.computeOnClient(mc->{
@@ -65,6 +68,8 @@ final class VisionGuiDesignGameTest {
             VisualWorldGameTest.capture(context,"arrow-left");
             click(context,arrows[0],arrows[2],0);
             context.runOnClient(mc->check((int)field(mc.screen,"page")==0,"Left arrow missed page one"));
+            context.getInput().resizeWindow(1440,900);
+            context.waitTicks(2);
             context.setScreen(VisionAppearanceScreen::new);context.waitTicks(3);
             VisualWorldGameTest.capture(context,"34-gui-appearance");
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);context.waitTicks(2);
