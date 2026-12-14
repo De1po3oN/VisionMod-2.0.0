@@ -1,6 +1,17 @@
 VISION MOD 2.0.0 · ПРОМТ ДЛЯ СЛЕДУЮЩЕЙ ИИ
 Актуализировано 14.12.2026
 
+14.12.2026 · codex/visual-refresh · a94b6094e42c0ab657871ed868ded922369d2b8e
+Визуал → Размытие камеры. Три уровня, средний включён по умолчанию.
+VisionCameraBlur обрабатывает мир перед руками и HUD. VisionPipelines и
+VisionTextMixin сглаживают панели и шрифты мода. VisionFonts кэширует подписи.
+Прошли tests/run-core.sh, build и runClientGameTest с -PvisualGameTest --offline -x downloadAssets.
+CAMERA_BLUR сравнивает чёткость границ на месте и в движении. Кадры 54–56.
+MENU_COST для 12 карточек до изменения — 3656 элементов, медиана 45428 мкс,
+после — submissions=146, median_us=379, p95_us=725. Только построение GUI на CPU, без замера FPS.
+Проверяли стандартный рендерер Minecraft. Iris и сторонние шейдеры не проверяли.
+Локальный JAR SHA-256 8efb644a6c0c941dd8a2cedae29d8598aaa776280f5c942726a68e2ac2519b51.
+
 14.12.2026 · codex/visual-refresh · 11089c85bf9df0b6cbaff3a3accd7696e3b66441
 Интерфейс → ПКМ по таймеру фейерверка. Выбор «С элитрами», «Без элитр»,
 «Оба режима» хранится в advanced.properties и профилях. Для обычных запусков
