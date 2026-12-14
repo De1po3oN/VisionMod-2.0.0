@@ -16,8 +16,9 @@ public abstract class RocketTimerMixin {
     @Shadow private int lifetime;
 
     @Inject(method="tick", at=@At("TAIL"))
-    private void visionmod$boostTime(CallbackInfo ci) {
-        if (attachedToEntity != null)
-            VisionRocketTimer.observe((FireworkRocketEntity)(Object)this, attachedToEntity, life, lifetime);
+    private void visionmod$rocketTime(CallbackInfo ci) {
+        var rocket=(FireworkRocketEntity)(Object)this;
+        if (attachedToEntity!=null || !rocket.isShotAtAngle())
+            VisionRocketTimer.observe(rocket,attachedToEntity,life,lifetime);
     }
 }

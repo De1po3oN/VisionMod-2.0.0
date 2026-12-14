@@ -40,6 +40,8 @@ public final class VisionDashboardScreen extends Screen {
         "Детали, которые оживляют мир", "Плавность, камера и анимации", "Повседневные удобства", "Баланс качества и скорости"
     };
     private static final int WHITE=VisionGuiTheme.WHITE, MUTED=VisionGuiTheme.MUTED;
+    private static final String ROCKET_TIMER="Таймер фейерверка";
+    private static final VisionAdvanced.RocketMode[] ROCKET_MODES=VisionAdvanced.RocketMode.values();
     private static final List<Module> CATALOG = catalog();
 
     private int category;
@@ -97,7 +99,7 @@ public final class VisionDashboardScreen extends Screen {
         extras(m,HUD,"Shulker Tooltip","Предпросмотр содержимого шалкера",15);
         feature(m,HUD,0); feature(m,HUD,1); feature(m,HUD,2);
         feature(m,HUD,4); feature(m,HUD,5);
-        m.add(new Module(HUD,"Таймер фейерверка","Остаток тяги ракеты на элитрах в секундах",
+        m.add(new Module(HUD,ROCKET_TIMER,"Остаток тяги на элитрах или время полёта твоей ракеты",
             ()->VisionAdvanced.rocketTimer,()->{VisionAdvanced.rocketTimer=!VisionAdvanced.rocketTimer;VisionAdvanced.save();},null));
         feature(m,COMBAT,3); feature(m,COMBAT,6); feature(m,COMBAT,7);
         world(m,COMBAT,0);
@@ -595,7 +597,7 @@ public final class VisionDashboardScreen extends Screen {
             case "World Color" -> "Палитра: "+VisionExtendedFeatures.colorLabel();
             case "Hit Color" -> "Цвет: "+VisionTools2.hitColorName();
             case "World Lyrics" -> VisionMediaSession.state();
-            case "Таймер фейерверка" -> "На сервере ~ означает оценку времени";
+            case ROCKET_TIMER -> "Когда показывать таймер";
             case "Точки · Waypoints" -> "В этом измерении · "+VisionWaypoints.all().size();
             case "Pearl Clutch Helper" -> "Выбери заряд цифрой или колёсиком";
             case "Crystal Optimizer" -> "Удерживай ПКМ · повтор каждый тик";
@@ -604,17 +606,40 @@ public final class VisionDashboardScreen extends Screen {
             default -> details.enabled.getAsBoolean()?"Модуль включён":"Модуль выключен";
         };
         textFit(g,value,left+24,top+97,w-48,WHITE);
+        if(details.title.equals(ROCKET_TIMER)){
+            int width=rocketModeWidth();
+            for(var mode:ROCKET_MODES){
+                button(g,rocketModeX(mode),top+113,width,26,mode.label,VisionAdvanced.rocketMode==mode,mx,my);
+            }
+            textFit(g,"На сервере ~ означает оценку времени",left+24,top+150,w-48,MUTED);
+            button(g,left+24,top+h-43,w-48,26,VisionAdvanced.rocketTimer?"Выключить таймер":"Включить таймер",
+                VisionAdvanced.rocketTimer,mx,my);
+            return;
+        }
         int bw=(w-58)/2,by=top+h-72;
         button(g,left+24,by,bw,26,details.enabled.getAsBoolean()?"Выключить":"Включить",details.enabled.getAsBoolean(),mx,my);
         if(details.options!=null)button(g,left+34+bw,by,bw,26,"Настроить",false,mx,my);
         if(details.title.equals("Air Hearts")||details.title.equals("Snowflakes"))button(g,left+24,top+h-39,w-48,22,"Изменить плотность",false,mx,my);
     }
+    private int rocketModeWidth(){return (w-48-6*(ROCKET_MODES.length-1))/ROCKET_MODES.length;}
+    private int rocketModeX(VisionAdvanced.RocketMode mode){return left+24+mode.ordinal()*(rocketModeWidth()+6);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
         double mx=e.x(),my=e.y();int b=e.button();
         if(captureBind>=0){VisionHotkeys.assign(captureBind,-b-1);captureBind=-1;return true;}
         if(details!=null||modal!=0){
             if(b==0&&inside(mx,my,left+w-43,top+12,30,28)){modal=0;closeDetails();return true;}
             if(details!=null){
+                if(b==0 && details.title.equals(ROCKET_TIMER)){
+                    if(inside(mx,my,left+24,top+h-43,w-48,26))details.toggle.run();
+                    for(var mode:ROCKET_MODES){
+                        if(inside(mx,my,rocketModeX(mode),top+113,rocketModeWidth(),26)){
+                            VisionAdvanced.rocketMode=mode;
+                            VisionAdvanced.save();
+                            break;
+                        }
+                    }
+                    return true;
+                }
                 int bw=(w-58)/2;
                 if(b==0){
                     if(inside(mx,my,left+24,top+h-72,bw,26))details.toggle.run();

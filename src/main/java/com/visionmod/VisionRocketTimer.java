@@ -5,7 +5,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -20,7 +22,8 @@ public final class VisionRocketTimer {
     record Time(float left, float total, boolean estimate) {}
     // Only immutable timing data crosses threads. Neither map retains a world or a rocket.
     private static final Map<UUID,Time> localServer = Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Map<FireworkRocketEntity,Integer> active = new WeakHashMap<>();
+    private record Flight(int age, boolean attached) {}
+    private static final Map<FireworkRocketEntity,Flight> active = new WeakHashMap<>();
     private static final ItemStack ICON = new ItemStack(Items.FIREWORK_ROCKET);
 
     static void init() {
@@ -29,11 +32,15 @@ public final class VisionRocketTimer {
     }
 
     public static void observe(FireworkRocketEntity rocket, LivingEntity target, int age, int lifetime) {
+        // Vanilla sends the launching player's ID for a free rocket. Do not
+        // attribute nearby dispenser launches or other players' fireworks to us.
+        var player=target!=null?target:rocket.getOwner();
+        if (!(player instanceof Player)) return;
         if (!rocket.level().isClientSide()) {
             int total = lifetime + 1; // Vanilla expires when life > lifetime.
             localServer.put(rocket.getUUID(),new Time(total-age,total,false));
-        } else if (target == Minecraft.getInstance().player && VisionModClient.enabled && VisionAdvanced.rocketTimer) {
-            active.put(rocket,age);
+        } else if (player == Minecraft.getInstance().player && VisionModClient.enabled && VisionAdvanced.rocketTimer) {
+            active.put(rocket,new Flight(age,target!=null));
         }
     }
 
@@ -53,11 +60,13 @@ public final class VisionRocketTimer {
 
     static Time current(Minecraft mc) {
         if(!VisionModClient.enabled || !VisionAdvanced.rocketTimer || mc.player==null ||
-            !mc.player.isAlive() || !mc.player.isFallFlying()) {
+            !mc.player.isAlive()) {
             active.clear();
             return null;
         }
-        Time best=null;
+        boolean equipped=mc.player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA) || mc.player.isFallFlying();
+        if(!VisionAdvanced.rocketMode.shows(equipped)) return null;
+        Time best=null,boost=null;
         var entries=active.entrySet().iterator();
         while(entries.hasNext()) {
             var entry=entries.next();
@@ -69,11 +78,14 @@ public final class VisionRocketTimer {
             Time time=mc.hasSingleplayerServer()?localServer.get(rocket.getUUID()):null;
             if(time==null) {
                 var data=rocket.getItem().get(DataComponents.FIREWORKS);
-                time=estimate(data==null?0:data.flightDuration(),entry.getValue());
+                time=estimate(data==null?0:data.flightDuration(),entry.getValue().age());
             }
-            if(time.left>0 && (best==null || time.left>best.left)) best=time;
+            if(time.left<=0) continue;
+            if(entry.getValue().attached() && mc.player.isFallFlying()){
+                if(boost==null || time.left>boost.left) boost=time;
+            } else if(best==null || time.left>best.left) best=time;
         }
-        return best;
+        return boost!=null?boost:best;
     }
 
     private static void render(GuiGraphics g,float partial) {

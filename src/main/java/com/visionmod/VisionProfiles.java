@@ -156,6 +156,7 @@ public final class VisionProfiles {
         data.addProperty("worldTop",VisionAdvanced.worldTop);
         data.addProperty("worldBottom",VisionAdvanced.worldBottom);
         data.addProperty("rocketTimer", VisionAdvanced.rocketTimer);
+        data.addProperty("rocketMode", VisionAdvanced.rocketMode.name());
         data.addProperty("shulkerGrid", VisionAdvanced.shulkerGrid);
         data.addProperty("crosshairColor", String.format("#%06X", VisionExtras.crosshairColor & 0xFFFFFF));
         data.addProperty("outlineColor", String.format("#%06X", VisionExtras.outlineColor & 0xFFFFFF));
@@ -306,6 +307,7 @@ public final class VisionProfiles {
         int worldTop=optionalRange(data,"worldTop",VisionAdvanced.worldTop,-16777216,0);
         int worldBottom=optionalRange(data,"worldBottom",VisionAdvanced.worldBottom,-16777216,0);
         boolean rocketTimer = optionalFlag(data,"rocketTimer",VisionAdvanced.rocketTimer);
+        var rocketMode = VisionAdvanced.RocketMode.valueOf(optionalText(data,"rocketMode",VisionAdvanced.rocketMode.name()));
         boolean shulkerGrid = optionalFlag(data,"shulkerGrid",VisionAdvanced.shulkerGrid);
         int primaryRGB=optionalHex(data,"primaryRGB",VisionMenuTheme.paletteColor(themePalette));
         int secondaryRGB=optionalHex(data,"secondaryRGB",VisionMenuTheme.secondary(themePalette));
@@ -396,6 +398,7 @@ public final class VisionProfiles {
         VisionAdvanced.worldTop=worldTop;
         VisionAdvanced.worldBottom=worldBottom;
         VisionAdvanced.rocketTimer = rocketTimer;
+        VisionAdvanced.rocketMode = rocketMode;
         VisionAdvanced.shulkerGrid = shulkerGrid;
         VisionAdvanced.save();
         VisionExtras.crosshairColor = exCrossColor;

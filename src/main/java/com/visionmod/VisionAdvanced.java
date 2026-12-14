@@ -26,7 +26,14 @@ public final class VisionAdvanced {
     public static int hitTint=0;
     public static int worldTop=0;
     public static int worldBottom=0;
+    public enum RocketMode {
+        ELYTRA("С элитрами"), WITHOUT("Без элитр"), BOTH("Оба режима");
+        final String label;
+        RocketMode(String label) { this.label=label; }
+        boolean shows(boolean equipped) { return this==BOTH || equipped==(this==ELYTRA); }
+    }
     public static boolean rocketTimer;
+    public static RocketMode rocketMode = RocketMode.ELYTRA;
     public static boolean shulkerGrid = false;
 
     private VisionAdvanced() { }
@@ -48,6 +55,8 @@ public final class VisionAdvanced {
             worldTop=Integer.parseInt(p.getProperty("worldTop",Integer.toString(0)));
             worldBottom=Integer.parseInt(p.getProperty("worldBottom",Integer.toString(0)));
             rocketTimer = Boolean.parseBoolean(p.getProperty("rocketTimer", "false"));
+            try { rocketMode=RocketMode.valueOf(p.getProperty("rocketMode", "ELYTRA")); }
+            catch (IllegalArgumentException invalidMode) { rocketMode=RocketMode.ELYTRA; }
             shulkerGrid = Boolean.parseBoolean(p.getProperty("shulkerGrid", "false"));
             int n = Integer.parseInt(p.getProperty("totemAnimationPercent", "75"));
             if (n == 50 || n == 75 || n == 100) totemAnimationPercent = n;
@@ -70,6 +79,7 @@ public final class VisionAdvanced {
             p.setProperty("worldTop",String.valueOf(worldTop));
             p.setProperty("worldBottom",String.valueOf(worldBottom));
             p.setProperty("rocketTimer", Boolean.toString(rocketTimer));
+            p.setProperty("rocketMode",rocketMode.name());
             p.setProperty("shulkerGrid", Boolean.toString(shulkerGrid));
             p.setProperty("totemAnimationPercent", Integer.toString(totemAnimationPercent));
             try (OutputStream out = Files.newOutputStream(CONFIG)) {
