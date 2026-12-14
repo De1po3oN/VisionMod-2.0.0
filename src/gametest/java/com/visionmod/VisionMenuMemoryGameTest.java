@@ -18,9 +18,9 @@ final class VisionMenuMemoryGameTest {
         next(context,layout,content,top);
         assertView(context,dashboard,5,1,"");
         close(context);open(context);assertView(context,dashboard,5,1,"");
-        click(context,left+layout.searchLeft()+40,top+layout.searchTop()+12,0);context.getInput().typeChars("small");context.waitTicks(1);
-        next(context,layout,content,top);assertView(context,dashboard,5,1,"small");
-        close(context);open(context);assertView(context,dashboard,5,1,"small");
+        click(context,left+layout.searchLeft()+40,top+layout.searchTop()+12,0);context.getInput().typeChars("s");context.waitTicks(1);
+        next(context,layout,content,top);assertView(context,dashboard,5,1,"s");
+        close(context);open(context);assertView(context,dashboard,5,1,"s");
         // Details and nested settings also survive closing straight to the world.
         click(context,left+layout.cardLeft(0)+25,top+layout.cardTop(0)+20,1);
         Object details=context.computeOnClient(mc->field(dashboard,"details"));check(details!=null,"Fixture did not open module details");
@@ -32,11 +32,11 @@ final class VisionMenuMemoryGameTest {
         click(context,panel.x()+66,panel.y()+panel.height()-19,0);
         context.runOnClient(mc->check((int)field(appearance,"page")==1,"Fixture did not open the second settings page"));
         close(context);open(context);context.runOnClient(mc->check(mc.screen==appearance&&(int)field(appearance,"page")==1,"Nested settings screen/page was lost"));
-        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);assertView(context,dashboard,5,1,"small");
-        context.getInput().resizeWindow(680,480);context.waitTicks(2);assertView(context,dashboard,5,1,"small");
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);assertView(context,dashboard,5,1,"s");
+        context.getInput().resizeWindow(680,480);context.waitTicks(2);assertView(context,dashboard,5,1,"s");
         VisualWorldGameTest.capture(context,"11-menu-session-memory");
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);context.waitFor(mc->mc.screen==null,40);
-        open(context);assertView(context,dashboard,5,1,"small");close(context);
+        open(context);assertView(context,dashboard,5,1,"s");close(context);
         context.getInput().resizeWindow(854,480);
         System.out.println("[VisionMod][MENU_MEMORY] PASS: category, page, search, module details, nested settings/page, parent return, resize, Escape and menu-key reopen without double toggle");
     }

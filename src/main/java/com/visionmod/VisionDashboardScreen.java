@@ -444,7 +444,10 @@ public final class VisionDashboardScreen extends Screen {
     }
     private int detailsSize(){return layout.dense()?14:18;}
     private int detailsX(int i){return cardX(i)+cardWidth()-detailsSize()-8;}
-    private int detailsY(int i){return cardY(i)+layout.cardHeight()-detailsSize()-6;}
+    private int detailsY(int i){
+        int space=layout.cardHeight()-detailsSize();
+        return cardY(i)+(layout.singleLine()?space/2:space-6);
+    }
     private static int symbol(Module m) {
         return switch(m.title) {
             case "FullBright" -> 0;
@@ -477,48 +480,37 @@ public final class VisionDashboardScreen extends Screen {
         int face=VisionGuiTheme.tint(VisionGuiTheme.CARD,.035f*position+.075f*light);
         round(g,x-1,y-1,cw+2,ch+2,9,edge);
         round(g,x,y,cw,ch,8,face);
-        boolean tall=ch>=99,small=ch<72;
-        int pad=small?8:11,badge=small?17:tall?27:21;
-        int iconY=y+pad;
-        round(g,x+pad,iconY,badge,badge,6,VisionGeometry.blendRgb(face,ink,.13f+.07f*light));
-        int size=badge- (small?4:7);
-        VisionGuiTheme.glyph(g,glyph,x+pad+(badge-size)/2,iconY+(badge-size)/2,size,ink);
-        int sx=x+cw-pad-24,sy=iconY+(badge-13)/2;
+        boolean single=layout.singleLine();
+        int pad=8,badge=single?16:18;
+        int iconY=y+(single?(ch-badge)/2:7);
+        round(g,x+pad,iconY,badge,badge,5,VisionGeometry.blendRgb(face,ink,.13f+.07f*light));
+        VisionGuiTheme.glyph(g,glyph,x+pad+2,iconY+2,badge-4,ink);
+        int dx=detailsX(i),dy=detailsY(i),ds=detailsSize();
+        boolean gear=inside(mx,my,dx,dy,ds,ds);
+        int sx=(single?dx-7:x+cw-pad)-24,sy=iconY+(badge-13)/2;
         round(g,sx,sy,24,13,6,VisionGeometry.blendRgb(0xFF42455E,accent(),position));
         g.pose().pushMatrix();g.pose().translate(11*position,0);
         round(g,sx+2,sy+2,9,9,4,VisionGeometry.blendRgb(0xFFADB4CC,0xFFFFFFFF,position));
         g.pose().popMatrix();
-        int tx=tall?x+pad:x+pad+badge+7;
-        int ty=tall?iconY+badge+9:iconY+(badge-10)/2;
-        int available=tall?cw-pad*2:sx-tx-4;
-        float scale=Math.min(tall?1.19f:1f,(float)available/Math.max(1,font.width(VisionFonts.heading(m.title))));
-        scale=Math.max(.85f,scale);
+        int tx=x+pad+badge+6,ty=iconY+(badge-10)/2,available=sx-tx-4;
+        float scale=Math.clamp((float)available/Math.max(1,font.width(VisionFonts.heading(m.title))),.82f,1f);
         g.pose().pushMatrix();g.pose().translate(tx,ty);g.pose().scale(scale,scale);
-        VisionFonts.heading(g,font,m.title,0,0,(int)(available/scale)+1,WHITE);
+        if(font.width(VisionFonts.heading(m.title))*scale<=available)
+            VisionFonts.heading(g,font,m.title,0,0,(int)(available/scale)+1,WHITE);
+        else textFit(g,m.title,0,0,(int)(available/scale),WHITE);
         g.pose().popMatrix();
-        int dx=detailsX(i),dy=detailsY(i),ds=detailsSize();
-        boolean gear=inside(mx,my,dx,dy,ds,ds);
-        int descY=tall?ty+17:iconY+badge+7;
-        if(tall && ch>=111){
-            var lines=font.split(VisionFonts.menu(m.info),cw-pad*2);
-            for(int j=0;j<Math.min(lines.size(),2);j++)g.drawString(font,lines.get(j),x+pad,descY+j*11,MUTED,false);
-        } else textFit(g,m.info,x+pad,descY,cw-pad*2-(small?19:0),MUTED);
-        if(!small){
-            int baseline=dy+(ds-8)/2;
-            round(g,x+pad,baseline+2,5,5,2,on?0xFF76E3BD:VisionGuiTheme.FAINT);
-            textFit(g,on?"Активен":"Выключен",x+pad+10,baseline,cw-58,on?0xFF9CEACE:MUTED);
-            int bind=bindingId(m);
-            if(bind>=0 && cw>=174){
-                String key=VisionHotkeys.label(bind).replace("Hold: ","");
-                if(!key.contains("unbound")&&!key.contains("MMB"))
-                    textFit(g,key,x+88,baseline,dx-x-94,MUTED);
-            }
-        }
+        if(!single)textFit(g,m.info,x+pad,dy+(ds-8)/2,dx-x-pad-4,MUTED);
         float detail=motion.light(dx,dy,gear);
         round(g,dx,dy,ds,ds,5,VisionGuiTheme.tint(face,.075f+.22f*detail));
         VisionGuiTheme.glyph(g,17,dx+2,dy+2,ds-4,gear?WHITE:MUTED);
-        return gear?"Параметры · ПКМ по карточке":hover&&my>y+ch-24&&!small&&bindingId(m)>=0?
-            "СКМ — назначить клавишу":hover?m.info:null;
+        if(gear)return "Параметры · ПКМ по карточке";
+        if(!hover)return null;
+        int bind=bindingId(m);
+        if(bind>=0 && my>=dy && !single){
+            String key=VisionHotkeys.label(bind);
+            return key.contains("unbound")?"СКМ — назначить клавишу":key+" · СКМ — изменить";
+        }
+        return m.title+" · "+m.info;
     }
     private String renderFooter(GuiGraphics g,int mx,int my,List<Module> modules){
         int y=top+layout.navigationTop(),fh=layout.footerHeight();

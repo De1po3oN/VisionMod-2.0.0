@@ -19,7 +19,7 @@ final class VisionGuiDesignGameTest {
                 context.setScreen(VisionDashboardScreen::new);context.waitTicks(3);
                 DashboardLayout layout=context.computeOnClient(mc->DashboardLayout.of(mc.screen.width,mc.screen.height));
                 int left=context.computeOnClient(mc->(mc.screen.width-layout.width())/2),top=context.computeOnClient(mc->(mc.screen.height-layout.height())/2);
-                int minimum=stage==0?2:stage==1?4:6;
+                int minimum=stage==0?4:stage==1?9:12;
                 check(layout.cards()>=minimum,"Dashboard wastes space at "+sizes[stage][0]+"x"+sizes[stage][1]);
                 boolean before=context.computeOnClient(mc->VisionModClient.fullBright);
                 click(context,left+layout.cardLeft(0)+15,top+layout.cardTop(0)+15,0);context.waitTicks(1);
@@ -41,6 +41,10 @@ final class VisionGuiDesignGameTest {
                 context.runOnClient(mc->mc.getToastManager().clear());
                 context.waitTicks(2);
                 VisualWorldGameTest.capture(context,names[stage]);
+                // Interface has enough modules for a second page at all three sizes.
+                click(context,left+20,top+layout.tabTop(1)+layout.tabHeight()/2,0);
+                context.waitTicks(4);
+                VisualWorldGameTest.capture(context,names[stage]+"-full");
                 context.runOnClient(mc->{
                     var menu=(VisionDashboardScreen)mc.screen;
                     int x=left+layout.cardLeft(0)+12,y=top+layout.cardTop(0)+12;
@@ -51,6 +55,8 @@ final class VisionGuiDesignGameTest {
                     menu.keyPressed(new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_F,0,GLFW.GLFW_MOD_CONTROL));
                     check(((EditBox)field(menu,"search")).isFocused(),"Ctrl+F did not focus search");
                 });
+                click(context,left+20,top+layout.tabTop(0)+layout.tabHeight()/2,0);
+                context.waitTicks(1);
                 int gear=layout.dense()?14:18;
                 click(context,left+layout.cardLeft(0)+layout.cardWidth()-gear/2-8,
                     top+layout.cardTop(0)+layout.cardHeight()-gear/2-6,0);context.waitTicks(1);
@@ -92,7 +98,7 @@ final class VisionGuiDesignGameTest {
             context.runOnClient(mc->check(mc.screen==null,"Redesigned GUI did not close with the menu key"));
             context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);context.waitTicks(2);
             context.runOnClient(mc->check(mc.screen==screen,"Redesigned GUI lost its session instance"));
-            System.out.println("[VisionMod][GUI_DESIGN] PASS: 2/4/6 visible cards, 640/1280/1440 framebuffers, actual module/category/search-padding/clear clicks, appearance/theme and menu-key session");
+            System.out.println("[VisionMod][GUI_DESIGN] PASS: 4/9/12 module slots, 640/1280/1440 framebuffers, actual module/category/search-padding/clear clicks, appearance/theme and menu-key session");
         }finally{
             context.setScreen(()->null);context.runOnClient(mc->{mc.options.guiScale().set(scale);VisionMenuTheme.setPalette(palette);});
             context.getInput().resizeWindow(854,480);context.waitTicks(2);

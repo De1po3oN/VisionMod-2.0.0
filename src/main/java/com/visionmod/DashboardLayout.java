@@ -6,8 +6,10 @@ public record DashboardLayout(int width,int height,int sidebar,int contentWidth,
         int w=Math.min(752,viewportWidth-(viewportWidth>=620?48:24));
         int h=Math.min(418,viewportHeight-(viewportHeight>=360?26:16));
         int sidebar=w>=630?136:w>=485?114:48,content=w-sidebar-32;
-        int columns=content>=470?3:content>=296?2:1;
-        return new DashboardLayout(w,h,sidebar,content,columns,2);
+        int columns=content>=440?3:content>=296?2:1;
+        // Short windows use single-line controls. Taller ones retain descriptions.
+        int rows=h<288 || h>=400 ? 4 : 3;
+        return new DashboardLayout(w,h,sidebar,content,columns,rows);
     }
     public int banner(){return dense()?36:Math.min(76,width/9);}
     public int searchWidth(){return Math.min(196,Math.max(112,width/3));}
@@ -17,9 +19,10 @@ public record DashboardLayout(int width,int height,int sidebar,int contentWidth,
     public boolean dense(){return height<330;}
     public boolean iconRail(){return sidebar<80;}
     public int contentLeft(){return sidebar+16;}
-    public int cardHeight(){return Math.min(dense()?98:128,(navigationTop()-gridTop()-12-(rows-1)*gap())/rows);}
-    public int gap(){return dense()?8:10;}
-    public int gridTop(){return banner()+(dense()?28:48);}
+    public int cardHeight(){return (navigationTop()-gridTop()-10-(rows-1)*gap())/rows;}
+    public boolean singleLine(){return cardHeight()<48;}
+    public int gap(){return dense()?6:8;}
+    public int gridTop(){return banner()+(dense()?28:39);}
     public int cardLeft(int i){return contentLeft()+(i%columns)*(cardWidth()+10);}
     public int cardTop(int i){return gridTop()+(i/columns)*(cardHeight()+gap());}
     public int navigationTop(){return height-(dense()?32:44);}
@@ -31,7 +34,7 @@ public record DashboardLayout(int width,int height,int sidebar,int contentWidth,
     public int masterHeight(){return dense()?20:26;}
     public int searchTop(){return (banner()-searchHeight())/2;}
     public int searchHeight(){return dense()?24:30;}
-    public int titleTop(){return banner()+(dense()?10:17);}
+    public int titleTop(){return banner()+(dense()?10:13);}
     public boolean compactFooter(){return dense()||contentWidth<380;}
     public int themeWidth(){return compactFooter()?26:68;}
     public int settingsWidth(){return compactFooter()?26:88;}

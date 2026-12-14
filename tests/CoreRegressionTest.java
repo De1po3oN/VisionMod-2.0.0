@@ -60,7 +60,8 @@ public class CoreRegressionTest {
             check(layout.gridTop()>layout.banner() && layout.tabTop(0)>=layout.gridTop(),"controls below the header");
             for(int i=0;i<layout.cards();i++){
                 check(layout.cardWidth()>=140,"readable card width");
-                check(layout.cardHeight()>=52,"readable card height");
+                check(layout.cardHeight()>=(layout.singleLine()?25:48),"controls fit inside compressed rows");
+                if(i>=layout.columns())check(layout.cardTop(i-layout.columns())+layout.cardHeight()<layout.cardTop(i),"rows do not overlap");
                 check(layout.cardLeft(i)+layout.cardWidth()<=layout.width()-16,"card within panel");
                 check(layout.cardTop(i)+layout.cardHeight()<=layout.navigationTop()-4,"cards do not overlap navigation");
                 if(i%layout.columns()>0)check(layout.cardLeft(i-1)+layout.cardWidth()<layout.cardLeft(i),"columns do not overlap");
@@ -69,9 +70,10 @@ public class CoreRegressionTest {
             check(layout.contentLeft()+64+40<=layout.settingsLeft(),"pagination and settings do not overlap");
             check(layout.settingsLeft()+layout.settingsWidth()<layout.themeLeft(),"footer actions do not overlap");
         }
-        check(DashboardLayout.of(720,450).columns()==3,"desktop uses three columns");
-        check(DashboardLayout.of(320,240).cards()>=2,"minimum GUI shows at least two modules");
-        check(DashboardLayout.of(426,240).cards()>=4,"standard small GUI shows at least four modules");
+        check(DashboardLayout.of(720,450).cards()==12,"desktop shows twelve modules");
+        check(DashboardLayout.of(640,360).cards()==9,"standard shows nine modules");
+        check(DashboardLayout.of(320,240).cards()>=4,"minimum GUI shows four modules");
+        check(DashboardLayout.of(426,240).cards()>=8,"standard small GUI shows eight modules");
         for(float progress:new float[]{-1,0,.1f,.5f,.9f,1,2,Float.NaN,Float.POSITIVE_INFINITY}){
             check(Float.isFinite(EffectMath.ease(progress)),"finite animation curve");
             check(EffectMath.fade(progress)>=0&&EffectMath.fade(progress)<=1,"bounded fade");
