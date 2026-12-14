@@ -97,6 +97,8 @@ public final class VisionDashboardScreen extends Screen {
         extras(m,HUD,"Shulker Tooltip","Предпросмотр содержимого шалкера",15);
         feature(m,HUD,0); feature(m,HUD,1); feature(m,HUD,2);
         feature(m,HUD,4); feature(m,HUD,5);
+        m.add(new Module(HUD,"Таймер фейерверка","Остаток тяги ракеты на элитрах в секундах",
+            ()->VisionAdvanced.rocketTimer,()->{VisionAdvanced.rocketTimer=!VisionAdvanced.rocketTimer;VisionAdvanced.save();},null));
         feature(m,COMBAT,3); feature(m,COMBAT,6); feature(m,COMBAT,7);
         world(m,COMBAT,0);
         tools(m,COMBAT,2);
@@ -590,6 +592,7 @@ public final class VisionDashboardScreen extends Screen {
             case "World Color" -> "Палитра: "+VisionExtendedFeatures.colorLabel();
             case "Hit Color" -> "Цвет: "+VisionTools2.hitColorName();
             case "World Lyrics" -> VisionMediaSession.state();
+            case "Таймер фейерверка" -> "На сервере ~ означает оценку времени";
             case "Pearl Clutch Helper" -> "Выбери заряд цифрой или колёсиком";
             case "Crystal Optimizer" -> "Удерживай ПКМ · повтор каждый тик";
             case "No Movement" -> "Только анимации · физика не меняется";

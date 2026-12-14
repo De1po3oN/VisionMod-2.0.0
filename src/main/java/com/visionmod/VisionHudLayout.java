@@ -38,7 +38,8 @@ public final class VisionHudLayout {
         LYRICS("World Lyrics"),
         KILL("Kill Effect"),
         TAB("TAB Heads"),
-        SOCIAL(VisionExtendedFeatures.FRIEND_ZONE);
+        SOCIAL(VisionExtendedFeatures.FRIEND_ZONE),
+        ROCKET("Таймер фейерверка");
 
         public final String label;
         private boolean moved;
@@ -162,6 +163,7 @@ public final class VisionHudLayout {
             case KILL -> VisionExtendedFeatures.enabled(1);
             case TAB -> VisionTabHeads.enabled;
             case SOCIAL -> VisionExtendedFeatures.enabled(5);
+            case ROCKET -> VisionAdvanced.rocketTimer;
         };
     }
 

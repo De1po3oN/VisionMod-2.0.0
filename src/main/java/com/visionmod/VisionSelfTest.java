@@ -80,7 +80,7 @@ public final class VisionSelfTest {
         if (!"Second".equals(VisionLyricsSource.testLine(
                 "[00:00.00]First","[00:01.50]Second")) ||
             !VisionHudLayout.Widget.CPS.label.equals("CPS") ||
-            VisionHudLayout.Widget.values().length!=12 ||
+            VisionHudLayout.Widget.values().length!=13 ||
             !new VisionHudLayout.Bounds(10,20,50,13).contains(12,24) ||
             new VisionHudLayout.Bounds(10,20,50,13).contains(61,24))
             throw new IllegalStateException("[VisionMod][SELFTEST] LRC / HUD widget regression");
