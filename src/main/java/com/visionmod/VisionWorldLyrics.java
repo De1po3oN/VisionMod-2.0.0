@@ -42,10 +42,6 @@ public final class VisionWorldLyrics {
         }
         return lines.length == 0 ? "" : lines[(int)Math.floorMod(Math.floorDiv(ticks,70L), lines.length)];
     }
-    private static String current(Minecraft mc) {
-        String timed = VisionLyricsSource.current();
-        return timed != null ? timed : previewLine(VisionExtendedFeatures.customText(), mc.level.getGameTime());
-    }
     private static void renderInWorld(WorldRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
         if (!VisionModClient.enabled || !VisionExtendedFeatures.enabled(3) || mc.player == null ||
@@ -62,7 +58,9 @@ public final class VisionWorldLyrics {
         lastPose=MOTION.sample(owner.x,owner.y,owner.z,mc.player.getViewYRot(partial),elapsed,VisionAppearance.animations);
         if(lastPose==null)return;
         lastAnchor=new Vec3(lastPose.x(),lastPose.y(),lastPose.z());
-        String text=current(mc);
+        var caption = VisionLyricsSource.caption();
+        String text = caption.text() == null
+            ? previewLine(VisionExtendedFeatures.customText(), mc.level.getGameTime()) : caption.text();
         var entrance=ENTRANCE.sample(text,now,VisionAppearance.animations);
         if(text.isBlank())return;
         Vec3 relative=lastAnchor.subtract(camera.position());
@@ -77,8 +75,23 @@ public final class VisionWorldLyrics {
             // Switch front/back faces of a vertical card; never billboard toward the camera.
             pose.mulPose(Axis.YP.rotationDegrees(180-lastPose.yaw()+(back?180:0)));
             pose.scale(SCALE,-SCALE,SCALE);
+            int count=rows.size();
+            if (!caption.upcoming().isBlank()) {
+                // Keep the preview on the same physical plane, below all wrapped rows.
+                var next = VisionFonts.text(caption.upcoming());
+                float size = Math.min(.76f, 160f / Math.max(1, mc.font.width(next)));
+                if (size >= .48f) {
+                    pose.pushPose();
+                    try {
+                        pose.translate(0, (count - 1) * 5.5f + 17, 0);
+                        pose.scale(size, size, 1);
+                        mc.font.drawInBatch(next, -mc.font.width(next) * .5f, 0, 0xB5C4D7FF, true,
+                            pose.last().pose(), TEXT_BUFFERS, Font.DisplayMode.NORMAL, 0, VisionGeometry.FULL_BRIGHT);
+                    } finally { pose.popPose(); }
+                }
+            }
             pose.scale(entrance.scale(),entrance.scale(),1);
-            int count=rows.size();lastRenderedRows=0;
+            lastRenderedRows=0;
             for(int i=0;i<count;i++) {
                 var row=rows.get(i);
                 mc.font.drawInBatch(row,-mc.font.width(row)*.5f,(i-(count-1)*.5f)*11+entrance.offset(),

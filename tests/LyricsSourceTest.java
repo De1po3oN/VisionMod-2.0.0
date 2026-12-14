@@ -14,11 +14,20 @@ public class LyricsSourceTest {
         check(VisionLyricsSource.current().isEmpty(),"title is not presented as song lyrics while lookup is pending");
         VisionLyricsSource.setMediaLyrics("Artist","Song","[00:00.00]First\n[00:01.50]Second\n[00:02.00]Third");
         check(VisionLyricsSource.current().equals("Second"),"paused playback position");
+        check(VisionLyricsSource.caption().upcoming().equals("Third"),"next timed line preview");
+        VisionLyricsSource.setAdvanceMs(500);
+        check(VisionLyricsSource.current().equals("Third") && VisionLyricsSource.playbackPosition()==1600,"advance leaves native clock untouched");
+        VisionLyricsSource.setAdvanceMs(-250);
+        check(VisionLyricsSource.current().equals("First"),"delay works while paused");
+        VisionLyricsSource.setAdvanceMs(0);
         Thread.sleep(100);
         check(VisionLyricsSource.current().equals("Second"),"pause does not advance clock");
         VisionLyricsSource.receiveMediaTrack("Spotify","Artist","Song",0,true);
         check(VisionLyricsSource.current().equals("First"),"seek backwards");
+        VisionLyricsSource.setAdvanceMs(-250);
+        check(VisionLyricsSource.current().isEmpty(),"delay before zero stays silent");
         VisionLyricsSource.receiveMediaTrack("Spotify","Other Artist","Next",0,true);
+        check(VisionLyricsSource.advanceMs()==0,"different recording clears correction");
         check(VisionLyricsSource.current().isEmpty(),"new track clears old lyric without a title substitute");
         VisionLyricsSource.setMediaLyrics("Artist","Song","[00:00]STALE");
         check(!VisionLyricsSource.current().contains("STALE"),"late response cannot replace new song");
@@ -89,6 +98,20 @@ public class LyricsSourceTest {
         check(VisionLyricsSource.current().equals("Second"),"manual clock advances on real elapsed time");
         VisionLyricsSource.useAutomaticClock();
         check(VisionLyricsSource.plainMode(),"restoring auto clock without media position falls back to manual pages");
+        var cues = com.visionmod.LrcTimeline.parse("[00:00]One\n[00:04]Two\n[00:05]\n[00:06]Three");
+        check(cues.upcoming(100).isEmpty() && cues.upcoming(3000).equals("Two"),"bounded lookahead");
+        check(cues.upcoming(4500).isEmpty() && cues.upcoming(5500).isEmpty(),"no preview across silence");
+        VisionLyricsSource.receiveMediaTrack("Local","Artist","Provisional",0,true);
+        var field = VisionLyricsLookup.class.getDeclaredField("CACHE");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked") var cache = (java.util.Map<String,LyricsResult>)field.get(null);
+        cache.put("Artist\nProvisional\n0",new LyricsResult("[00:00]Wrong version","","Fixture"));
+        VisionLyricsLookup.tick();
+        check(VisionLyricsSource.current().equals("Wrong version"),"initial result with unknown duration");
+        VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Local","Provisional","Artist",0,true,180000,1,true),System.nanoTime());
+        check(VisionLyricsSource.current().isEmpty(),"new duration discards provisional catalog result");
+        VisionLyricsSource.receiveMediaTrack("Local","Artist","Provisional",0,true);
+        check(VisionLyricsSource.durationMs()==180000,"missing duration sample does not revive stale cache");
         System.out.println("PASS: "+checks+" lyric source assertions (test scheduler, not Minecraft)");
     }
 }

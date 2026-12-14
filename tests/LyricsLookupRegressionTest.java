@@ -64,6 +64,8 @@ public final class LyricsLookupRegressionTest {
             check(found.contains("Next")&&gets.get()==1&&searches.get()==1,"real HTTP 404 falls back to timed search");
             found=VisionLyricsLookup.fetch(endpoint,LyricsSearch.query("","Song"),200000).get(4,TimeUnit.SECONDS);
             check(found.contains("Next")&&gets.get()==1&&searches.get()==2,"real HTTP search works without artist");
+            found=VisionLyricsLookup.fetch(endpoint,LyricsSearch.query("","Song — Artist | Яндекс Музыка"),200000).get(4,TimeUnit.SECONDS);
+            check(found.contains("Next"),"browser title with trailing artist can find timed lyrics");
             mode.set(1);
             found=VisionLyricsLookup.fetch(endpoint,query,200000).get(4,TimeUnit.SECONDS);
             check(found.contains("Next"),"transient error in the exact endpoint does not stop alternate routes");

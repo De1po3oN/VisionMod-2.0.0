@@ -20,12 +20,24 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
         line(g,VisionLyricsSource.mediaConnected()?VisionLyricsSource.trackLabel():"Включи музыку и возвращайся в игру.",top+53,VisionMenuTheme.MUTED);
         line(g,VisionLyricsSource.hasImport()||VisionLyricsSource.manualClock()?VisionLyricsSource.status():VisionLyricsLookup.status(),top+71,VisionMenuTheme.CYAN);
         int row=layout.bodyBottom()-47,half=(w-42)/2;
-        if(row>top+117)line(g,VisionLyricsSource.plainMode()?"Без точной синхронизации: строки листаются стрелками.":"Текст в мире · плавно следует за игроком",top+91,VisionMenuTheme.MUTED);
+        boolean timed = !VisionLyricsSource.plainMode() && VisionLyricsSource.hasTimedLyrics();
+        if (row > top+117) {
+            String hint = timed ? "+ раньше, − позже · нажми на число для сброса"
+                : VisionLyricsSource.plainMode() ? "Листай строки стрелками или задай позицию песни."
+                : "Текст появится в мире, когда начнутся слова.";
+            line(g,hint,top+91,VisionMenuTheme.MUTED);
+        }
         button(g,x+16,row,half,22,"Яндекс Музыка",YandexMusicAccess.connected(),mx,my);
         if(VisionLyricsSource.plainMode()){
             int right=x+26+half;
             button(g,right,row,30,22,"<",false,mx,my);button(g,right+half-30,row,30,22,">",false,mx,my);
             VisionFonts.centered(g,font,(VisionLyricsSource.plainLineIndex()+1)+"/"+VisionLyricsSource.plainLineCount(),right+half/2,row+7,VisionMenuTheme.WHITE);
+        } else if (timed) {
+            int right = x+26+half;
+            int shift = VisionLyricsSource.advanceMs();
+            button(g,right,row,28,22,"−",false,mx,my);
+            button(g,right+half-28,row,28,22,"+",false,mx,my);
+            button(g,right+30,row,half-60,22,(shift>0?"+":"")+shift+" мс",shift!=0,mx,my);
         }
         button(g,x+16,y+h-29,w-125,20,"Импорт текста и синхронизация",VisionLyricsSource.hasImport(),mx,my);
     }
@@ -38,6 +50,14 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
         if(e.button()==0&&VisionLyricsSource.plainMode()){
             if(hit(e.x(),e.y(),right,row,30,22)){VisionLyricsSource.movePlainLine(-1);return true;}
             if(hit(e.x(),e.y(),right+half-30,row,30,22)){VisionLyricsSource.movePlainLine(1);return true;}
+        }
+        if (e.button()==0 && !VisionLyricsSource.plainMode() && VisionLyricsSource.hasTimedLyrics()) {
+            int shift = VisionLyricsSource.advanceMs();
+            if (hit(e.x(),e.y(),right,row,28,22)) VisionLyricsSource.setAdvanceMs(shift-250);
+            else if (hit(e.x(),e.y(),right+half-28,row,28,22)) VisionLyricsSource.setAdvanceMs(shift+250);
+            else if (hit(e.x(),e.y(),right+30,row,half-60,22)) VisionLyricsSource.setAdvanceMs(0);
+            else return super.mouseClicked(e,doubled);
+            return true;
         }
         return super.mouseClicked(e,doubled);
     }

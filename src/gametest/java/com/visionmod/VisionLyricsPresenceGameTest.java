@@ -38,6 +38,26 @@ final class VisionLyricsPresenceGameTest {
         });context.waitTicks(1);
         context.runOnClient(mc->{
             check(VisionWorldLyrics.lastRenderedText().equals("FIRST TIMED LINE"),"Timed world line did not render");
+            check(VisionLyricsSource.caption().upcoming().equals("SECOND TIMED LINE"),"Missing preview");
+        });
+        VisualWorldGameTest.capture(context,"lyrics-preview");
+        context.setScreen(VisionLyricsScreen::new);
+        context.waitTicks(2);
+        double[] sync=context.computeOnClient(mc->{
+            var screen=(VisionLyricsScreen)mc.screen;
+            int half=(screen.w-42)/2;
+            return new double[]{screen.x+26+half*2-14,screen.layout.bodyBottom()-36,screen.x+26+half+half/2};
+        });
+        GuiTestInput.click(context,sync[0],sync[1],0);
+        GuiTestInput.click(context,sync[0],sync[1],0);
+        context.waitTicks(2);
+        context.runOnClient(mc->check(VisionLyricsSource.advanceMs()==500 &&
+            VisionLyricsSource.current().equals("SECOND TIMED LINE"),"Two + clicks should advance by 500ms"));
+        GuiTestInput.click(context,sync[2],sync[1],0);
+        context.setScreen(()->null);
+        context.waitTicks(2);
+        context.runOnClient(mc->{
+            check(VisionLyricsSource.advanceMs()==0 && VisionWorldLyrics.lastRenderedText().equals("FIRST TIMED LINE"),"Reset did not restore native timing");
             VisionLyricsSource.receiveMediaTrack("Test","Artist","Synced song",2500,true);
         });context.waitTicks(1);
         context.runOnClient(mc->{

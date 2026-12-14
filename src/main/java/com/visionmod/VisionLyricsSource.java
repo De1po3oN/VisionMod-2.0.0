@@ -19,6 +19,9 @@ public final class VisionLyricsSource {
     private static boolean mediaPaused,mediaPositionKnown=true;
     private static java.util.List<String> plainLines=java.util.List.of();
     private static int plainIndex;
+    private static int advanceMs;
+    public static int advanceMs() { return advanceMs; }
+    public static void setAdvanceMs(int value) { advanceMs = Math.clamp(value, -5000, 5000); }
     private static String lyricProvider="";
     private static String mediaUrl="";
     private record TrackIdentity(String provider, String artist, String title, String location) {}
@@ -65,10 +68,17 @@ public final class VisionLyricsSource {
         if (lastTrack != null && !identity.equals(lastTrack)) clearImport();
         lastTrack = identity;
         mediaArtist=track.artist();mediaTitle=track.title();mediaProvider=track.provider();mediaUrl=track.sourceUrl();
-        mediaPositionMs=track.positionMs();mediaPaused=track.paused();mediaDurationMs=track.durationMs();
+        mediaPositionMs=track.positionMs();mediaPaused=track.paused();
+        // Ignore missing samples and rounding jitter, but revalidate a provisional lookup
+        // as soon as the player identifies the length of this recording.
+        boolean refined = !changed && track.durationMs() > 0 &&
+            (mediaDurationMs == 0 || Math.abs(mediaDurationMs - track.durationMs()) >= 1000);
+        if (changed || refined) mediaDurationMs = track.durationMs();
+        if (refined) VisionLyricsLookup.durationChanged();
         mediaRate=track.playbackRate();mediaPositionKnown=track.positionKnown();
         mediaReceivedNanos=Math.min(System.nanoTime(),observedNanos);
         if (changed) {
+            advanceMs = 0;
             mediaLines = LrcTimeline.EMPTY;
             plainLines = List.of();
             if (!hasImport()) plainIndex = 0;
@@ -92,6 +102,7 @@ public final class VisionLyricsSource {
     public static int plainLineIndex(){return plainIndex;}
     public static void movePlainLine(int direction){if(plainLineCount()>0)plainIndex=Math.floorMod(plainIndex+direction,plainLineCount());}
     public static void clearMediaTrack() {
+        advanceMs = 0;
         mediaArtist = mediaTitle = mediaProvider = mediaUrl = "";
         mediaLines = LrcTimeline.EMPTY;plainLines=List.of();lyricProvider="";mediaReceivedNanos = 0;
         if (!hasImport()) { plainIndex = 0; useAutomaticClock(); }
@@ -166,15 +177,23 @@ public final class VisionLyricsSource {
         if (hasImport() || timeline.isEmpty()) return -1;
         return Math.max(0, (System.nanoTime() - startedAt) / 1_000_000L);
     }
-    public static String current() {
-        poll();
-        if (plainMode()) return selectedWords().get(plainIndex);
+    private static long lyricPosition() {
         long position = playbackPosition();
-        String line = position < 0 ? null : selectedTimeline().at(position);
-        return line == null && (hasImport() || mediaConnected()) ? "" : line;
+        return position < 0 ? -1 : position + advanceMs;
     }
+    public record Caption(String text, String upcoming) {}
+    public static Caption caption() {
+        poll();
+        if (plainMode()) return new Caption(selectedWords().get(plainIndex), "");
+        long position = lyricPosition();
+        LrcTimeline selected = selectedTimeline();
+        String line = selected.at(position);
+        if (line == null && (hasImport() || mediaConnected() || !selected.isEmpty())) line = "";
+        return new Caption(line, selected.upcoming(position));
+    }
+    public static String current() { return caption().text(); }
     public static float progress() {
-        long position = playbackPosition();
+        long position = lyricPosition();
         return position < 0 ? -1 : selectedTimeline().progress(position);
     }
     public static String testLine(String... rows) { return LrcTimeline.parse(String.join("\n", rows)).at(1500); }

@@ -23,12 +23,18 @@ public final class VisionLyricsLookup {
         generation++;if(inFlight!=null)inFlight.cancel(true);
         inFlight=null;pending=false;appliedKey="";status="";retryAt=0;
     }
+    static void durationChanged() {
+        if (!appliedKey.isEmpty()) {
+            VisionLyricsSource.setMediaLyrics(VisionLyricsSource.artist(), VisionLyricsSource.title(), LyricsResult.EMPTY);
+        }
+        trackChanged();
+    }
     public static void clear(){trackChanged();}
     public static void clearCache(){CACHE.clear();trackChanged();}
     public static void tick(){
         if(!VisionLyricsSource.mediaConnected())return;
         String artist=VisionLyricsSource.artist(),title=VisionLyricsSource.title();
-        long duration=VisionLyricsSource.durationMs();String key=artist+"\n"+title+"\n"+duration/1000;
+        long duration=VisionLyricsSource.durationMs();String key=artist+"\n"+title+"\n"+duration;
         String knownId=YandexLyricsClient.trackId(VisionLyricsSource.sourceUrl());if(!knownId.isBlank())key+="\n"+knownId;
         final String cacheKey=key;
         if(CACHE.containsKey(key)){
@@ -115,6 +121,10 @@ public final class VisionLyricsLookup {
         }
         requests.add(new CatalogRequest(service.resolve("/api/search?q=" + title), query));
         if (!query.unsplitTitle().isBlank()) {
+            // Some browsers expose "Song — Artist" without a separate artist field.
+            // Only reverse inferred credits, and validate both fields and duration.
+            var reverse = new LyricsSearch.Query(query.title(), query.artist());
+            requests.add(new CatalogRequest(service.resolve("/api/search?track_name=" + artist + "&artist_name=" + title), reverse));
             // A dash might be part of the real title rather than an artist separator.
             var unsplit = new LyricsSearch.Query("", query.unsplitTitle());
             requests.add(new CatalogRequest(service.resolve("/api/search?q=" + LyricsHttp.encode(unsplit.title())), unsplit));
