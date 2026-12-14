@@ -3,7 +3,6 @@ package com.visionmod;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import static com.visionmod.GuiTestInput.check;
 
@@ -16,10 +15,7 @@ final class VisionPetMotionGameTest {
             mc.setWindowActive(true);mc.mouseHandler.grabMouse();
             FreeLook.setEnabled(true);FreeLook.smooth=false;
             VisionExtendedFeatures.setCustomText("");VisionLyricsSource.clearMediaTrack();
-            try{
-                var current=VisionWorldLyrics.class.getDeclaredMethod("current",Minecraft.class);current.setAccessible(true);
-                check(((String)current.invoke(null,mc)).isEmpty(),"No music produced a floating placeholder panel");
-            }catch(ReflectiveOperationException error){throw new AssertionError(error);}
+            check(VisionWorldLyrics.current(mc).text().isEmpty(),"No music produced a floating placeholder panel");
         });
         context.getInput().moveCursor(1,0);context.waitTicks(10);
         float playerYaw=context.computeOnClient(mc->mc.player.getYRot());

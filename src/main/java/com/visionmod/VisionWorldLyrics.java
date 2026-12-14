@@ -42,6 +42,11 @@ public final class VisionWorldLyrics {
         }
         return lines.length == 0 ? "" : lines[(int)Math.floorMod(Math.floorDiv(ticks,70L), lines.length)];
     }
+    static VisionLyricsSource.Caption current(Minecraft mc) {
+        var caption = VisionLyricsSource.caption();
+        if (caption.text() != null) return caption;
+        return new VisionLyricsSource.Caption(previewLine(VisionExtendedFeatures.customText(), mc.level.getGameTime()), "");
+    }
     private static void renderInWorld(WorldRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
         if (!VisionModClient.enabled || !VisionExtendedFeatures.enabled(3) || mc.player == null ||
@@ -58,9 +63,8 @@ public final class VisionWorldLyrics {
         lastPose=MOTION.sample(owner.x,owner.y,owner.z,mc.player.getViewYRot(partial),elapsed,VisionAppearance.animations);
         if(lastPose==null)return;
         lastAnchor=new Vec3(lastPose.x(),lastPose.y(),lastPose.z());
-        var caption = VisionLyricsSource.caption();
-        String text = caption.text() == null
-            ? previewLine(VisionExtendedFeatures.customText(), mc.level.getGameTime()) : caption.text();
+        var caption = current(mc);
+        String text = caption.text();
         var entrance=ENTRANCE.sample(text,now,VisionAppearance.animations);
         if(text.isBlank())return;
         Vec3 relative=lastAnchor.subtract(camera.position());
