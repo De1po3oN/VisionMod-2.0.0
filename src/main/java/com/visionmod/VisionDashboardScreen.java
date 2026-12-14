@@ -60,7 +60,7 @@ public final class VisionDashboardScreen extends Screen {
     private int cachedCategory = -1;
     private DashboardLayout layout;
     private final java.util.Map<Module,Float> switchPositions=new java.util.IdentityHashMap<>();
-    private long renderedAt;
+    private final MenuMotion motion = new MenuMotion();
     private final java.util.Map<Module,Float> hoverPositions=new java.util.IdentityHashMap<>();
     private float navigationY=Float.NaN;
     private String hoverLabel="";
@@ -323,7 +323,7 @@ public final class VisionDashboardScreen extends Screen {
         VisionFonts.fit(g,font,text,x,y,max,color);
     }
     private void button(GuiGraphics g,int x,int y,int w,int h,String text,boolean selected,int mx,int my){
-        VisionGuiTheme.button(g,x,y,w,h,selected,inside(mx,my,x,y,w,h));
+        motion.button(g,x,y,w,h,selected,inside(mx,my,x,y,w,h));
         textFit(g,text,x+9,y+(h-8)/2,w-18,selected?WHITE:MUTED);
     }
     private List<Module> filtered(){
@@ -341,9 +341,7 @@ public final class VisionDashboardScreen extends Screen {
 
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         long now=System.nanoTime();
-        float approach=!VisionAppearance.animations||renderedAt==0?1:
-            (float)(1-Math.exp(-Math.min(.1,(now-renderedAt)/1_000_000_000.0)*18));
-        renderedAt=now;
+        float approach=motion.begin(now);
         VisionGuiTheme.backdrop(g,width,height);VisionGuiTheme.frame(g,left,top,w,h);
         round(g,left+1,top+1,sidebar-1,h-2,9,VisionGuiTheme.RAIL);
         g.fill(left+sidebar-9,top+1,left+sidebar,top+h-1,VisionGuiTheme.RAIL);
@@ -414,7 +412,8 @@ public final class VisionDashboardScreen extends Screen {
         String tooltip=null;
         for(int i=0;i<TABS.length;i++){
             int y=top+layout.tabTop(i);boolean selected=category==i&&search.getValue().isBlank(),hover=inside(mx,my,left+9,y,sidebar-18,layout.tabHeight());
-            if(hover&&!selected)round(g,left+9,y,sidebar-18,layout.tabHeight(),5,VisionGuiTheme.HOVER);
+            float light=motion.light(left+9,y,hover&&!selected);
+            if(!selected && light>.005f)round(g,left+9,y,sidebar-18,layout.tabHeight(),5,VisionGeometry.blendRgb(VisionGuiTheme.RAIL,VisionGuiTheme.HOVER,light));
             int size=layout.dense()?10:12,ix=rail?left+(sidebar-size)/2:left+17;
             VisionGuiTheme.icon(g,i,ix,y+(layout.tabHeight()-size)/2,size,selected?accent():hover?WHITE:MUTED);
             String label=i==PERFORMANCE?"Оптимизация":TABS[i];
@@ -435,7 +434,7 @@ public final class VisionDashboardScreen extends Screen {
         int x=cardX(i),y=cardY(i),cw=cardWidth(),ch=layout.cardHeight();boolean on=m.enabled.getAsBoolean(),hover=inside(mx,my,x,y,cw,ch);
         float target=on?1:0,position=switchPositions.getOrDefault(m,target);position+=(target-position)*approach;switchPositions.put(m,position);
         float light=hoverPositions.getOrDefault(m,0f);light+=((hover?1:0)-light)*approach;hoverPositions.put(m,light);
-        int border=VisionGeometry.blendRgb(on?VisionGuiTheme.tint(VisionGuiTheme.BORDER,.18f):VisionGuiTheme.BORDER,VisionGuiTheme.tint(VisionGuiTheme.BORDER,.36f),light);
+        int border=VisionGeometry.blendRgb(VisionGuiTheme.tint(0xFF344157,.31f*position),VisionGuiTheme.tint(VisionGuiTheme.BORDER,.68f),light);
         round(g,x-1,y-1,cw+2,ch+2,7,border);round(g,x,y,cw,ch,6,VisionGeometry.blendRgb(VisionGuiTheme.CARD,VisionGuiTheme.HOVER,light));
         int tx=x+11,ty=y+10;
         if(!layout.dense()){
@@ -444,8 +443,8 @@ public final class VisionDashboardScreen extends Screen {
         }
         VisionFonts.heading(g,font,m.title,tx,ty,cw-(tx-x)-40,WHITE);
         int sx=x+cw-33,sy=y+(layout.dense()?10:16);
-        round(g,sx,sy,23,12,6,VisionGeometry.blendRgb(0xFF364052,VisionGuiTheme.tint(VisionGuiTheme.CARD,.65f),position));
-        round(g,sx+3+Math.round(10*position),sy+3,6,6,3,VisionGeometry.blendRgb(0xFF8491A5,0xFFF2EEFF,position));
+        round(g,sx,sy,23,12,6,VisionGeometry.blendRgb(0xFF48576D,VisionGuiTheme.tint(VisionGuiTheme.CARD,.86f),position));
+        round(g,sx+2+Math.round(11*position),sy+2,8,8,4,VisionGeometry.blendRgb(0xFFBEC9D9,0xFFFFFFFF,position));
         if(layout.dense())textFit(g,m.info,x+11,y+31,cw-38,MUTED);
         else{
             var description=font.split(VisionFonts.menu(m.info),cw-24);
@@ -468,14 +467,12 @@ public final class VisionDashboardScreen extends Screen {
     private String renderFooter(GuiGraphics g,int mx,int my,List<Module> modules){
         int y=top+layout.navigationTop(),fh=layout.footerHeight();
         for(int n=0;n<2;n++){
-            int x=contentX+n*32;boolean available=n==0?page>0:page<maxPage(modules),hover=inside(mx,my,x,y,26,fh);
-            VisionGuiTheme.button(g,x,y,26,fh,false,available&&hover);
-            VisionGuiTheme.chevron(g,n==1,x+7,y+(fh-12)/2,available?MUTED:VisionGuiTheme.FAINT);
+            motion.arrow(g,contentX+n*32,y,26,fh,n==1,n==0?page>0:page<maxPage(modules),mx,my);
         }
         VisionFonts.draw(g,font,(page+1)+" / "+(maxPage(modules)+1),contentX+73,y+(fh-8)/2,VisionGuiTheme.FAINT);
         int sx=left+layout.settingsLeft(),tx=left+layout.themeLeft();
         boolean settings=inside(mx,my,sx,y,layout.settingsWidth(),fh),theme=inside(mx,my,tx,y,layout.themeWidth(),fh);
-        VisionGuiTheme.button(g,sx,y,layout.settingsWidth(),fh,false,settings);VisionGuiTheme.button(g,tx,y,layout.themeWidth(),fh,false,theme);
+        motion.button(g,sx,y,layout.settingsWidth(),fh,false,settings);motion.button(g,tx,y,layout.themeWidth(),fh,false,theme);
         VisionGuiTheme.icon(g,VisionGuiTheme.SETTINGS,sx+8,y+(fh-10)/2,10,MUTED);
         VisionGuiTheme.icon(g,VisionGuiTheme.PALETTE,tx+8,y+(fh-10)/2,10,accent());
         if(!layout.compactFooter()){

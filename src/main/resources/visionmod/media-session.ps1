@@ -27,7 +27,7 @@ while ($true) {
                 try {
                     if ($candidate.GetTimelineProperties().LastUpdatedTime.Year -ge 2000) { $score += 40 }
                 } catch { } # A player can publish the track without a timeline.
-                if ($source -match '(?i)(yandex.*music|music.*yandex)') { $score += 20 }
+                if ($source -match '(?i)(yandex.*music|music.*yandex|soundcloud)') { $score += 20 }
                 if ($source -eq $currentSource) { $score += 1 }
                 [PSCustomObject]@{ Session=$candidate; Score=$score }
             } catch { continue } # A player may close while the sessions are enumerated.

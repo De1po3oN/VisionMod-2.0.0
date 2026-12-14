@@ -36,6 +36,7 @@ public final class VisionLyricsLookup {
         String artist=VisionLyricsSource.artist(),title=VisionLyricsSource.title();
         long duration=VisionLyricsSource.durationMs();String key=artist+"\n"+title+"\n"+duration;
         String knownId=YandexLyricsClient.trackId(VisionLyricsSource.sourceUrl());if(!knownId.isBlank())key+="\n"+knownId;
+        if (VisionLyricsSource.soundCloudTrack()) key+="\n"+VisionLyricsSource.trackLocation();
         final String cacheKey=key;
         if(CACHE.containsKey(key)){
             if(!key.equals(appliedKey))VisionLyricsSource.setMediaLyrics(artist,title,CACHE.get(key));

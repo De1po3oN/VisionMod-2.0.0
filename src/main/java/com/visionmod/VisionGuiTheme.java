@@ -45,8 +45,14 @@ public final class VisionGuiTheme {
         VisionFonts.centered(g,font,label,0,0,MUTED);g.pose().popMatrix();
     }
     public static void button(GuiGraphics g,int x,int y,int w,int h,boolean selected,boolean hover){
-        round(g,x,y,w,h,5,selected?tint(CARD,.18f):hover?HOVER:CARD);
-        if(hover||selected)round(g,x,y,2,h,1,selected?accent():FAINT);
+        button(g,x,y,w,h,selected,hover?1f:0f);
+    }
+    static void button(GuiGraphics g,int x,int y,int w,int h,boolean selected,float light){
+        int edge=tint(0xFF3B495E,selected?.62f+.28f*light:.64f*light);
+        int face=VisionGeometry.blendRgb(0xFF212B3B,0xFF314058,light);
+        round(g,x,y,w,h,5,edge);
+        round(g,x+1,y+1,w-2,h-2,4,tint(face,selected?.19f:.07f*light));
+        if(selected)round(g,x+2,y+4,2,h-8,1,accent());
     }
     public static void icon(GuiGraphics g,int kind,int x,int y,int size,int color){
         g.pose().pushMatrix();g.pose().translate(x,y);g.pose().scale(size/12f,size/12f);

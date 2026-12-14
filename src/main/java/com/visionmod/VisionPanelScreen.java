@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 
 /** Shared adaptive editor frame; subclasses place their content inside body bounds. */
 public abstract class VisionPanelScreen extends Screen {
+    protected final MenuMotion motion = new MenuMotion();
     protected PanelLayout layout;
     protected int x,y,w,h;
     private final String caption;
@@ -20,6 +21,7 @@ public abstract class VisionPanelScreen extends Screen {
     protected abstract void draw(GuiGraphics g,int mx,int my,float delta);
     @Override public final void renderBackground(GuiGraphics g,int mx,int my,float delta){}
     @Override public final void render(GuiGraphics g,int mx,int my,float delta){
+        motion.begin(System.nanoTime());
         VisionGuiTheme.backdrop(g,width,height);VisionGuiTheme.frame(g,x,y,w,h);
         VisionGuiTheme.round(g,x+14,y+12,24,24,6,VisionGuiTheme.tint(VisionGuiTheme.CARD,.14f));
         VisionGuiTheme.icon(g,VisionGuiTheme.LOGO,x+20,y+18,12,VisionGuiTheme.accent());
@@ -32,8 +34,8 @@ public abstract class VisionPanelScreen extends Screen {
     }
     protected void button(GuiGraphics g,int bx,int by,int bw,int bh,String label,boolean active,int mx,int my){
         boolean hover=hit(mx,my,bx,by,bw,bh);
-        VisionGuiTheme.button(g,bx,by,bw,bh,active,hover);
-        VisionFonts.fit(g,font,label,bx+8,by+(bh-8)/2,bw-16,active?VisionGuiTheme.WHITE:VisionGuiTheme.MUTED);
+        motion.button(g,bx,by,bw,bh,active,hover);
+        VisionFonts.fit(g,font,label,bx+8,by+(bh-8)/2,bw-16,active||hover?VisionGuiTheme.WHITE:VisionGuiTheme.MUTED);
     }
     protected static boolean hit(double mx,double my,int x,int y,int w,int h){return mx>=x&&my>=y&&mx<x+w&&my<y+h;}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){

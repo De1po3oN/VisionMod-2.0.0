@@ -112,6 +112,16 @@ public class LyricsSourceTest {
         check(VisionLyricsSource.current().isEmpty(),"new duration discards provisional catalog result");
         VisionLyricsSource.receiveMediaTrack("Local","Artist","Provisional",0,true);
         check(VisionLyricsSource.durationMs()==180000,"missing duration sample does not revive stale cache");
+        var sc=new SystemMediaTrack("Chromium","Song","Artist",0,true,120000,1,true,"https://soundcloud.com/artist/song?in=list#t=1");
+        check(sc.serviceName().equals("SoundCloud") && sc.soundCloudPath().equals("/artist/song"),"browser playback identifies SoundCloud");
+        VisionLyricsSource.receiveMediaTrack(sc,System.nanoTime());
+        VisionLyricsSource.setMediaLyrics("Artist","Song","[00:00]Original");
+        VisionLyricsSource.setAdvanceMs(250);
+        VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Chromium","Song","Artist",0,true,120000,1,true,"https://m.soundcloud.com/artist/song/?utm_source=test"),System.nanoTime());
+        check(VisionLyricsSource.current().equals("Original") && VisionLyricsSource.advanceMs()==250,"playlist and sharing parameters preserve timing");
+        VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Chromium","Song","Artist",0,true,120000,1,true,"https://soundcloud.com/artist/other"),System.nanoTime());
+        check(VisionLyricsSource.current().isEmpty() && VisionLyricsSource.advanceMs()==0,"different upload resets displayed lyrics");
+        check(new SystemMediaTrack("Chrome","Song","Artist",0,true,0,1,true,"https://soundcloud.com.example.org/user/song").soundCloudPath().isEmpty(),"unrelated host does not identify a track");
         System.out.println("PASS: "+checks+" lyric source assertions (test scheduler, not Minecraft)");
     }
 }

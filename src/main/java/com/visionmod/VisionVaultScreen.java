@@ -27,7 +27,7 @@ public final class VisionVaultScreen extends VisionPanelScreen {
             boolean hover = hit(mx,my,bx,by,bw,ROW-4);
             String label = reward.label();
             if (hover) hint = label;
-            VisionGuiTheme.button(g,bx,by,bw,ROW-4,on,hover);
+            motion.button(g,bx,by,bw,ROW-4,on,hover);
             g.renderItem(reward.icon(),bx+5,by+5);
             VisionFonts.fit(g,font,label,bx+26,by+10,bw-57,VisionGuiTheme.WHITE);
             VisionGuiTheme.round(g,bx+bw-24,by+9,18,9,4,on?VisionGuiTheme.accent():VisionGuiTheme.BORDER);
@@ -35,8 +35,8 @@ public final class VisionVaultScreen extends VisionPanelScreen {
         }
         VisionFonts.fit(g,font,hint,x+16,layout.bodyTop(),w-32,VisionGuiTheme.WHITE);
         int bottom=y+h-29;
-        button(g,x+16,bottom,28,20,"<",page>0,mx,my);
-        button(g,x+48,bottom,28,20,">",page<lastPage(),mx,my);
+        motion.arrow(g,x+16,bottom,28,20,false,page>0,mx,my);
+        motion.arrow(g,x+48,bottom,28,20,true,page<lastPage(),mx,my);
         VisionFonts.draw(g,font,(page+1)+" / "+(lastPage()+1),x+83,bottom+6,VisionGuiTheme.MUTED);
     }
 

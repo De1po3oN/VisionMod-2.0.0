@@ -74,8 +74,8 @@ public final class VisionFriendZoneScreen extends VisionPanelScreen {
         button(g, x+w-94, inputTop(), 78, 20, "Добавить", false, mx, my);
         if (lastPage > 0) {
             int bottom = y+h-29;
-            button(g, x+16, bottom, 28, 20, "<", page > 0, mx, my);
-            button(g, x+50, bottom, 28, 20, ">", page < lastPage, mx, my);
+            motion.arrow(g,x+16,bottom,28,20,false,page > 0,mx,my);
+            motion.arrow(g,x+50,bottom,28,20,true,page < lastPage,mx,my);
             VisionFonts.draw(g, font, (page+1) + " / " + (lastPage+1), x+88, bottom+6, VisionGuiTheme.MUTED);
         }
     }

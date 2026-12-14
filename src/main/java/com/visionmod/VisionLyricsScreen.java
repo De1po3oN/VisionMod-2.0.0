@@ -30,7 +30,7 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
         button(g,x+16,row,half,22,"Яндекс Музыка",YandexMusicAccess.connected(),mx,my);
         if(VisionLyricsSource.plainMode()){
             int right=x+26+half;
-            button(g,right,row,30,22,"<",false,mx,my);button(g,right+half-30,row,30,22,">",false,mx,my);
+            motion.arrow(g,right,row,30,22,false,true,mx,my);motion.arrow(g,right+half-30,row,30,22,true,true,mx,my);
             VisionFonts.centered(g,font,(VisionLyricsSource.plainLineIndex()+1)+"/"+VisionLyricsSource.plainLineCount(),right+half/2,row+7,VisionMenuTheme.WHITE);
         } else if (timed) {
             int right = x+26+half;

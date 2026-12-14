@@ -56,13 +56,17 @@ public final class VisionLyricsSource {
     public static String title() { return mediaTitle; }
     public static long durationMs(){return mediaDurationMs;}
     public static String sourceUrl(){return mediaUrl;}
+    static String trackLocation() { return lastTrack == null ? "" : lastTrack.location(); }
+    static boolean soundCloudTrack() { return trackLocation().startsWith("soundcloud:/"); }
     public static boolean positionKnown(){return mediaPositionKnown;}
     public static void receiveMediaTrack(String provider, String artist, String title, long positionMs, boolean paused) {
         receiveMediaTrack(new SystemMediaTrack(provider,title,artist,positionMs,paused),System.nanoTime());
     }
     public static void receiveMediaTrack(SystemMediaTrack track,long observedNanos){
         String yandexId = YandexLyricsClient.trackId(track.sourceUrl());
-        String location = yandexId.isEmpty() ? track.sourceUrl() : "yandex:" + yandexId;
+        String sc = track.soundCloudPath();
+        String location = !yandexId.isEmpty() ? "yandex:" + yandexId :
+            !sc.isEmpty() ? "soundcloud:" + sc : track.sourceUrl();
         var identity = new TrackIdentity(track.provider(), track.artist(), track.title(), location);
         boolean changed = !identity.equals(lastTrack) || mediaTitle.isEmpty();
         if (lastTrack != null && !identity.equals(lastTrack)) clearImport();

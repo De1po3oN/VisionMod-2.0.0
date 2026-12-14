@@ -20,14 +20,30 @@ public record SystemMediaTrack(String provider,String title,String artist,long p
         durationMs=Math.clamp(durationMs,0,86_400_000L);
         playbackRate=Double.isFinite(playbackRate)&&playbackRate>0?Math.clamp(playbackRate,.25,4):1;
     }
+    /** Stable public track path, without playlist context, playback time or tracking parameters. */
+    public String soundCloudPath() {
+        try {
+            URI url = URI.create(sourceUrl);
+            String host = url.getHost();
+            if (url.getScheme() == null || host == null || url.getUserInfo() != null ||
+                !host.matches("(?i)(?:www\\.|m\\.)?soundcloud\\.com") ||
+                !url.getScheme().matches("(?i)https?")) return "";
+            String path = url.getRawPath();
+            return path.matches("/[^/]+/[^/]+/?") ? path.replaceFirst("/$", "") : "";
+        } catch (IllegalArgumentException ignored) { return ""; }
+    }
+    public boolean isSoundCloud(){
+        return provider.toLowerCase(Locale.ROOT).contains("soundcloud") || !soundCloudPath().isEmpty()
+            || title.matches("(?iu).*[|·—–-]\\s*(?:Listen online for free on )?SoundCloud$");
+    }
     public boolean isYandex(){
         String app=provider.toLowerCase(java.util.Locale.ROOT);
         return app.matches("(?s).*(?:yandex[.a-z0-9_-]*music|music[.a-z0-9_-]*yandex).*")||
             sourceUrl.toLowerCase(java.util.Locale.ROOT).matches("https?://music\\.yandex\\.[a-z.]+/.*")||
-            title.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(?:яндекс[ .]?музыка|yandex music)\\s*$");
+            title.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(?:яндекс[ .]?музык[ае]|yandex music)\\s*$");
     }
-    public String serviceName(){return isYandex()?"Яндекс Музыка":provider.toLowerCase(java.util.Locale.ROOT).contains("spotify")?"Spotify":"Системный плеер";}
-    public int selectionScore(){return (paused?0:4)+(positionKnown?2:0)+(isYandex()?1:0);}
+    public String serviceName(){return isYandex()?"Яндекс Музыка":isSoundCloud()?"SoundCloud":provider.toLowerCase(java.util.Locale.ROOT).contains("spotify")?"Spotify":"Системный плеер";}
+    public int selectionScore(){return (paused?0:4)+(positionKnown?2:0)+((isYandex()||isSoundCloud())?1:0);}
     private static String clean(String value,int maxCodePoints){
         if(value==null)return "";
         value=value.replaceAll("[\\p{Cntrl}§]"," ").strip();

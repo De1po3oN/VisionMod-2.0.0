@@ -22,14 +22,13 @@ public abstract class VisionOptionsScreen extends VisionPanelScreen {
         for(int i=0;i<layout.pageSize()&&page*layout.pageSize()+i<entries.size();i++){
             Entry e=entries.get(page*layout.pageSize()+i);int bx=layout.rowX(i),by=layout.rowY(i),bw=layout.rowWidth();
             boolean hover=hit(mx,my,bx,by,bw,37);
-            VisionGuiTheme.round(g,bx-1,by-1,bw+2,39,6,hover?VisionGuiTheme.tint(VisionGuiTheme.BORDER,.2f):VisionGuiTheme.BORDER);
-            VisionGuiTheme.round(g,bx,by,bw,37,5,hover?VisionGuiTheme.HOVER:VisionGuiTheme.CARD);
+            motion.button(g,bx,by,bw,37,false,hover);
             VisionFonts.heading(g,font,e.title,bx+10,by+6,bw-20,VisionGuiTheme.WHITE);
             VisionFonts.fit(g,font,e.value.get(),bx+10,by+23,bw-20,VisionGuiTheme.accent());
         }
         if(maxPage()>0){
-            button(g,x+16,y+h-29,30,20,"<",page>0,mx,my);
-            button(g,x+51,y+h-29,30,20,">",page<maxPage(),mx,my);
+            motion.arrow(g,x+16,y+h-29,30,20,false,page>0,mx,my);
+            motion.arrow(g,x+51,y+h-29,30,20,true,page<maxPage(),mx,my);
             VisionFonts.draw(g,font,(page+1)+" / "+(maxPage()+1),x+90,y+h-23,VisionGuiTheme.MUTED);
         }
         if(capture>=0){

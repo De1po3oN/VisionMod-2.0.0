@@ -48,6 +48,23 @@ final class VisionGuiDesignGameTest {
                 });
                 context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);context.waitTicks(1);
             }
+            context.setScreen(VisionVaultScreen::new);
+            context.waitTicks(2);
+            int[] arrows=context.computeOnClient(mc->{
+                var screen=(VisionVaultScreen)mc.screen;
+                return new int[]{screen.x+30,screen.x+62,screen.y+screen.h-19};
+            });
+            click(context,arrows[0],arrows[2],0);
+            context.runOnClient(mc->check((int)field(mc.screen,"page")==0,"Disabled left arrow moved the page"));
+            click(context,arrows[1],arrows[2],0);
+            context.waitTicks(4);
+            context.runOnClient(mc->check((int)field(mc.screen,"page")==1,"Right arrow missed page two"));
+            VisualWorldGameTest.capture(context,"arrow-right");
+            move(context,arrows[0],arrows[2]);
+            context.waitTicks(4);
+            VisualWorldGameTest.capture(context,"arrow-left");
+            click(context,arrows[0],arrows[2],0);
+            context.runOnClient(mc->check((int)field(mc.screen,"page")==0,"Left arrow missed page one"));
             context.setScreen(VisionAppearanceScreen::new);context.waitTicks(3);
             VisualWorldGameTest.capture(context,"34-gui-appearance");
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);context.waitTicks(2);

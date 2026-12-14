@@ -18,7 +18,7 @@ public final class LyricsSearch {
     private static final Pattern ARTIST_SEPARATOR = Pattern.compile("(?iu)(?:\\s+(?:&|x|×)\\s+|\\s*[,;]\\s*)");
 
     private static final Pattern SOUNDCLOUD_PAGE = Pattern.compile(
-        "(?iu)^Stream\\s+(.+?)\\s+by\\s+(.+?)\\s*\\|\\s*Listen online for free on SoundCloud$");
+        "(?iu)^(?:Stream\\s+)?(.+?)\\s+by\\s+(.+?)\\s*\\|\\s*(?:Listen online for free on )?SoundCloud$");
 
     public record Query(String artist, String title, String unsplitTitle) {
         public Query(String artist, String title) { this(artist, title, ""); }
@@ -29,6 +29,12 @@ public final class LyricsSearch {
     public static Query query(String artist, String title) {
         artist = cleanArtist(artist == null ? "" : artist.strip());
         title = title == null ? "" : title.strip();
+        title = title.replaceFirst("^[▶▷⏸⏵]\\uFE0F?\\s*", "");
+        boolean yandex = title.matches("(?iu).*яндекс[ .]?музык[ае]$|.*yandex\\s*music$");
+        if (artist.matches("(?iu)яндекс[ .]?музыка|yandex\\s*music|soundcloud")) artist = "";
+        if (yandex) {
+            title = title.replaceFirst("(?iu)\\s+(?:[—–-]\\s*)?слушать (?:онлайн|бесплатно)(?: бесплатно)? на яндекс[ .]?музыке$", "");
+        }
         var page = SOUNDCLOUD_PAGE.matcher(title);
         if (page.matches()) {
             title = page.group(1);
@@ -38,6 +44,7 @@ public final class LyricsSearch {
         String[] parts = TITLE_SEPARATOR.split(title, 2);
         if (parts.length == 2 && !parts[0].isBlank() && !parts[1].isBlank()) {
             String credit = cleanArtist(parts[0]);
+            if (artist.isBlank() && yandex) return new Query(cleanArtist(parts[1]), parts[0].strip(), title);
             if (artist.isBlank()) return new Query(credit, parts[1].strip(), title);
             if (normalize(credit).equals(normalize(artist))) title = parts[1].strip();
             else if (normalize(cleanArtist(parts[1])).equals(normalize(artist))) title = parts[0].strip();

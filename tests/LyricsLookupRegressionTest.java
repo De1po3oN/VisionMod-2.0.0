@@ -17,6 +17,11 @@ public final class LyricsLookupRegressionTest {
             var sparse=LyricsSearch.query("","Artist"+separator+"Song [Official Music Video 4K]");
             check(sparse.artist().equals("Artist")&&sparse.title().equals("Song"),"sparse browser separator "+separator);
         }
+        var shortPage = LyricsSearch.query("SoundCloud","▶ Песня (Remix) by Группа | SoundCloud");
+        check(shortPage.title().equals("Песня (Remix)") && shortPage.artist().equals("Группа"),"short SoundCloud page retains version");
+        var ya = LyricsSearch.query("Яндекс Музыка","Песня — Группа слушать онлайн на Яндекс Музыке");
+        check(ya.title().equals("Песня") && ya.artist().equals("Группа"),"Russian Yandex title has trailing artist");
+        check(LyricsSearch.query("Группа","Песня — Группа | Яндекс Музыка").title().equals("Песня"),"explicit Yandex artist retained");
         var soundcloud = LyricsSearch.query("", "Stream Lean On by Major Lazer | Listen online for free on SoundCloud");
         check(soundcloud.artist().equals("Major Lazer") && soundcloud.title().equals("Lean On"), "SoundCloud page fallback yields artist and song");
         check(LyricsSearch.query("Исполнитель", "Песня — Исполнитель | Яндекс Музыка").title().equals("Песня"), "service title with separately confirmed trailing artist");
