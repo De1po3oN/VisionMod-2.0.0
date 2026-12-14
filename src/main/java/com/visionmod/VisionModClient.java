@@ -49,7 +49,6 @@ public final class VisionModClient implements ClientModInitializer {
         TargetOutline.init();
         VisionVisualCapture.init();
         KeyMapping.Category category=KeyMapping.Category.register(Identifier.fromNamespaceAndPath("visionmod","general"));
-        VisionQuickUse.init(category);
         KeyMapping toggleAll=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.visionmod.toggle",InputConstants.Type.KEYSYM,InputConstants.KEY_END,category));
         KeyMapping openMenu=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.visionmod.menu",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_RIGHT_SHIFT,category));
         VisionMenuSession.bind(openMenu);

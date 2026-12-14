@@ -20,11 +20,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public abstract class QuickUseMixin {
-    @Inject(method="handleKeybinds",at=@At("HEAD"))
-    private void visionmod$chooseClutchItem(CallbackInfo ci) {
-        VisionQuickUse.handleSwap((Minecraft)(Object)this);
-    }
-
     @Unique private int visionmod$pearlUser = -1;
 
     // A new vanilla use starts a new delay, even if a block consumes the interaction.

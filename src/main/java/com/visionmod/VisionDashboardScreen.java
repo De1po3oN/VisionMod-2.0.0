@@ -590,7 +590,7 @@ public final class VisionDashboardScreen extends Screen {
             case "World Color" -> "Палитра: "+VisionExtendedFeatures.colorLabel();
             case "Hit Color" -> "Цвет: "+VisionTools2.hitColorName();
             case "World Lyrics" -> VisionMediaSession.state();
-            case "Pearl Clutch Helper" -> "Смена слота вручную или по "+VisionQuickUse.swapLabel()+"";
+            case "Pearl Clutch Helper" -> "Выбери заряд цифрой или колёсиком";
             case "Crystal Optimizer" -> "Удерживай ПКМ · повтор каждый тик";
             case "No Movement" -> "Только анимации · физика не меняется";
             case VisionExtendedFeatures.FRIEND_ZONE -> "В списке друзей: "+VisionExtendedFeatures.friendCount();

@@ -92,24 +92,18 @@ final class VisionQuickUseGameTest {
         });
         c.waitFor(mc->mc.player.getMainHandItem().is(Items.ENDER_PEARL) &&
             mc.player.getInventory().getItem(4).is(Items.WIND_CHARGE),80);
+        c.runOnClient(mc->VisionAdvanced.pearlClutch=true);
         c.getInput().pressKey(GLFW.GLFW_KEY_V);
         c.runOnClient(mc->{
-            check(mc.player.getInventory().getSelectedSlot()==0,"Disabled swap changed slot");
-            VisionAdvanced.pearlClutch=true;
-        });
-        c.getInput().pressKey(GLFW.GLFW_KEY_V);
-        c.runOnClient(mc->check(mc.player.getInventory().getSelectedSlot()==4,"Pearl to wind"));
-        c.getInput().pressKey(GLFW.GLFW_KEY_V);
-        c.runOnClient(mc->{
-            check(mc.player.getInventory().getSelectedSlot()==0,"Wind to pearl");
+            check(mc.player.getInventory().getSelectedSlot()==0,"V changed slot with clutch enabled");
             check(mc.player.getInventory().countItem(Items.ENDER_PEARL)==3 &&
-                mc.player.getInventory().countItem(Items.WIND_CHARGE)==3,"Swap consumed an item");
+                mc.player.getInventory().countItem(Items.WIND_CHARGE)==3,"V consumed an item");
             VisionAdvanced.pearlClutch=false;
             VisionAdvanced.crystalOptimizer=true;
             check(VisionQuickUse.repeatDelay(mc,3)==3,"Unrelated use accelerated");
             mc.player.getInventory().setSelectedSlot(6);
         });
-        System.out.println("[VisionMod][PEARL_SWAP] PASS: V disabled and both directions, no throws");
+        System.out.println("[VisionMod][CLUTCH_INPUT] PASS: V leaves hotbar unchanged");
         c.waitFor(mc->mc.hitResult instanceof BlockHitResult hit && hit.getBlockPos().getZ()==21,80);
         c.runOnClient(mc->{
             check(VisionQuickUse.repeatDelay(mc,4)==4 && VisionQuickUse.repeatDelay(mc,3)==0,"Repeat interval");
