@@ -1,6 +1,11 @@
 VISION MOD 2.0.0 · ПРОМТ ДЛЯ СЛЕДУЮЩЕЙ ИИ
 Актуализировано 14.12.2026
 
+14.12.2026 · codex/visual-refresh · 1a99fdb838509820f34dd3ccf357d551ecef43e2
+Убрана привязка V из Pearl Clutch Helper. Слот выбирается вручную.
+Прошли build и runClientGameTest, включая CLUTCH_INPUT и CLUTCH.
+Локальный JAR SHA-256 791e894fd7a81a7ed2f9d42cedea339fb7e51e63f0dd35a0eed61aa6408aa487.
+
 14.12.2026 · codex/visual-refresh · 75543a618b358102fce1cc3030140cb1dc6ae1d6
 Pearl Clutch Helper при удержании ПКМ позволяет бросить заряд ветра
 на следующем тике после броска перла основной рукой. V необязательна.
