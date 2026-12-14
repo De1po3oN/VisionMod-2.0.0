@@ -98,15 +98,19 @@ final class VisionQuickUseGameTest {
                     "Expected second obsidian block under crosshair");
             });
             c.waitTicks(1);
-            c.runOnClient(mc->check(mc.player.getMainHandItem().getCount()==1,"Expected two placements on consecutive ticks, remaining "+mc.player.getMainHandItem()+
-                " held="+mc.options.keyUse.isDown()+" delay="+GuiTestInput.field(mc,"rightClickDelay")+" target="+mc.hitResult));
+            c.runOnClient(mc->check((int)GuiTestInput.field(mc,"rightClickDelay")==4,
+                "Vanilla did not perform a second use on the next tick"));
         } finally {
             c.getInput().releaseMouse(1);
             c.runOnClient(mc->VisionAdvanced.crystalOptimizer=false);
         }
         c.waitTicks(5);
-        world.getServer().runOnServer(server->check(server.getPlayerList().getPlayers().getFirst()
-            .getInventory().countItem(Items.END_CRYSTAL)==1,"Server did not confirm both crystals"));
+        world.getServer().runOnServer(server->{
+            var crystals=server.overworld().getEntitiesOfClass(net.minecraft.world.entity.boss.enderdragon.EndCrystal.class,
+                new net.minecraft.world.phys.AABB(18,-60,16,26,-54,24));
+            check(crystals.size()==2 && server.getPlayerList().getPlayers().getFirst()
+                .getInventory().countItem(Items.END_CRYSTAL)==1,"Server confirmed "+crystals.size()+" crystals");
+        });
         System.out.println("[VisionMod][CRYSTAL] PASS: held use across two obsidian blocks on consecutive ticks, two server placements");
     }
 }
