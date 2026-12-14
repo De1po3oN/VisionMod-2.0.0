@@ -98,8 +98,22 @@ public final class VisionLyricsLookup {
                 }catch(RuntimeException problem){result.completeExceptionally(problem);}
             });
         };
-        catalog(catalogRequests(catalog,query,duration),duration,flight,0,LyricsResult.EMPTY,null).whenComplete(accept);
-        YandexLyricsClient.fetch(yandex,query,duration,token,flight,sourceUrl).whenComplete(accept);
+        // An exact recording ID or Cyrillic metadata merits a short preference window
+        // for Yandex timestamps. Keep the parallel fallback bounded on slow connections.
+        boolean prefer=!token.isBlank() && (!YandexLyricsClient.trackId(sourceUrl).isBlank() ||
+            (query.artist()+query.title()).codePoints().anyMatch(c->Character.UnicodeScript.of(c)==Character.UnicodeScript.CYRILLIC));
+        var priority=new CompletableFuture<Void>();
+        if(!prefer)priority.complete(null);
+        var other=catalog(catalogRequests(catalog,query,duration),duration,flight,0,LyricsResult.EMPTY,null);
+        YandexLyricsClient.fetch(yandex,query,duration,token,flight,sourceUrl).whenComplete((value,error)->{
+            accept.accept(value,error);
+            priority.complete(null);
+        });
+        other.whenComplete((value,error)->{
+            if(value!=null && !value.timed().isBlank() && !priority.isDone())
+                priority.completeOnTimeout(null,1200,TimeUnit.MILLISECONDS).thenRun(()->accept.accept(value,error));
+            else accept.accept(value,error);
+        });
         return result;
     }
     private record CatalogRequest(URI uri, LyricsSearch.Query validation) {}

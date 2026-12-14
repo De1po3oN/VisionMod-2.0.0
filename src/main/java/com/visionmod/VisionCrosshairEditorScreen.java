@@ -9,7 +9,7 @@ public final class VisionCrosshairEditorScreen extends VisionPanelScreen {
     private boolean painting,erase;
     public VisionCrosshairEditorScreen(){super("ПРИЦЕЛ");}
     @Override protected void build(){
-        int max=Math.min(192,layout.bodyBottom()-layout.bodyTop()-14);
+        int max=Math.min(Math.min(192,w-154),layout.bodyBottom()-layout.bodyTop()-14);
         cell=Math.max(1,max/VisionExtras.crosshairGrid);canvas=cell*VisionExtras.crosshairGrid;
         cx=x+16;cy=layout.bodyTop();
     }
@@ -22,6 +22,8 @@ public final class VisionCrosshairEditorScreen extends VisionPanelScreen {
         for(int i=0;i<3;i++)button(g,bx,cy+i*25,bw,21,(16<<i)+" × "+(16<<i),grid==(16<<i),mx,my);
         button(g,bx,cy+80,bw,21,"Размер: "+VisionExtras.crosshairSize,false,mx,my);
         button(g,bx,cy+106,bw,21,"Цвет",false,mx,my);
+        VisionHudTheme.round(g,bx+bw-22,cy+110,13,13,3,VisionExtras.crosshairColor);
+        button(g,x+101,y+h-29,w-200,20,VisionAdvanced.crosshairOutline?"Обводка вкл":"Обводка выкл",VisionAdvanced.crosshairOutline,mx,my);
         if(cy+155<layout.bodyBottom())button(g,bx,cy+132,bw,21,"Сбросить",false,mx,my);
         else button(g,x+16,y+h-29,80,20,"Сбросить",false,mx,my);
     }
@@ -41,10 +43,13 @@ public final class VisionCrosshairEditorScreen extends VisionPanelScreen {
             painting=true;erase=e.button()==1;lastX=lastY=-1;paint(e);return true;
         }
         if(e.button()==0){
+            if(hit(e.x(),e.y(),x+101,y+h-29,w-200,20)){
+                VisionAdvanced.crosshairOutline=!VisionAdvanced.crosshairOutline;VisionAdvanced.save();return true;
+            }
             int bx=cx+canvas+14,bw=x+w-16-bx;
             for(int i=0;i<3;i++)if(hit(e.x(),e.y(),bx,cy+i*25,bw,21)){VisionExtras.setCrosshairGrid(16<<i);build();return true;}
             if(hit(e.x(),e.y(),bx,cy+80,bw,21)){VisionExtras.setCrosshairSize(VisionExtras.crosshairSize%4+1);return true;}
-            if(hit(e.x(),e.y(),bx,cy+106,bw,21)){minecraft.setScreen(new OreColorPickerScreen("Прицел",()->VisionExtras.crosshairColor,color->{VisionExtras.crosshairColor=color;VisionExtras.save();},this));return true;}
+            if(hit(e.x(),e.y(),bx,cy+106,bw,21)){minecraft.setScreen(OreColorPickerScreen.reticle(this));return true;}
             if((cy+155<layout.bodyBottom()&&hit(e.x(),e.y(),bx,cy+132,bw,21))||
                 (cy+155>=layout.bodyBottom()&&hit(e.x(),e.y(),x+16,y+h-29,80,20))){VisionExtras.resetPixels();return true;}
         }

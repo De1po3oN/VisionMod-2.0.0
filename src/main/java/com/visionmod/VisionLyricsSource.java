@@ -14,6 +14,8 @@ public final class VisionLyricsSource {
     private static long lastPollNanos, loadedStamp = Long.MIN_VALUE, startedAt = System.nanoTime();
     private static String mediaArtist = "", mediaTitle = "", mediaProvider = "";
     private static long mediaPositionMs, mediaReceivedNanos;
+    private static long lastRawPosition, changedPositionAt;
+    private static long recording;
     private static long mediaDurationMs;
     private static double mediaRate=1;
     private static boolean mediaPaused,mediaPositionKnown=true;
@@ -72,7 +74,24 @@ public final class VisionLyricsSource {
         if (lastTrack != null && !identity.equals(lastTrack)) clearImport();
         lastTrack = identity;
         mediaArtist=track.artist();mediaTitle=track.title();mediaProvider=track.provider();mediaUrl=track.sourceUrl();
-        mediaPositionMs=track.positionMs();mediaPaused=track.paused();
+        long sample=Math.min(observedNanos,System.nanoTime());
+        long position=track.positionMs();
+        // Some Yandex sessions repeat a coarsely sampled position between updates.
+        // Never restart the interpolated clock on every poll. Pauses and seeks snap.
+        if(!changed && track.isYandex() && !mediaPaused && !track.paused() &&
+            track.positionKnown() && mediaPositionKnown && sample>=mediaReceivedNanos) {
+            long predicted=mediaPositionMs+(long)((sample-mediaReceivedNanos)/1_000_000.0*mediaRate);
+            if(position==lastRawPosition){
+                long hold=lastRawPosition+(long)(1250*mediaRate);
+                position=Math.min(predicted,hold);
+            } else if(position>lastRawPosition && Math.abs(position-predicted)<300 &&
+                    sample-changedPositionAt<1_500_000_000L) {
+                position=predicted+Math.round((position-predicted)*.24);
+            }
+        }
+        if(changed || lastRawPosition!=track.positionMs()) changedPositionAt=sample;
+        lastRawPosition=track.positionMs();
+        mediaPositionMs=position;mediaPaused=track.paused();
         // Ignore missing samples and rounding jitter, but revalidate a provisional lookup
         // as soon as the player identifies the length of this recording.
         boolean refined = !changed && track.durationMs() > 0 &&
@@ -80,8 +99,9 @@ public final class VisionLyricsSource {
         if (changed || refined) mediaDurationMs = track.durationMs();
         if (refined) VisionLyricsLookup.durationChanged();
         mediaRate=track.playbackRate();mediaPositionKnown=track.positionKnown();
-        mediaReceivedNanos=Math.min(System.nanoTime(),observedNanos);
+        mediaReceivedNanos=sample;
         if (changed) {
+            recording++;
             advanceMs = 0;
             mediaLines = LrcTimeline.EMPTY;
             plainLines = List.of();
@@ -185,15 +205,23 @@ public final class VisionLyricsSource {
         long position = playbackPosition();
         return position < 0 ? -1 : position + advanceMs;
     }
-    public record Caption(String text, String upcoming) {}
+    public record Caption(String text,String upcoming,Object source,long recording,long cue,long next) {
+        public Caption(String text,String upcoming){this(text,upcoming,null,0,0,-1);}
+    }
     public static Caption caption() {
         poll();
-        if (plainMode()) return new Caption(selectedWords().get(plainIndex), "");
+        if (plainMode()) {
+            var words=selectedWords();
+            int next=plainIndex+1;
+            return new Caption(words.get(plainIndex),next<words.size()?words.get(next):"",words,recording,plainIndex,next);
+        }
         long position = lyricPosition();
         LrcTimeline selected = selectedTimeline();
         String line = selected.at(position);
         if (line == null && (hasImport() || mediaConnected() || !selected.isEmpty())) line = "";
-        return new Caption(line, selected.upcoming(position));
+        if(!manualClock && !hasImport() && mediaConnected() && mediaDurationMs>0 && playbackPosition()>=mediaDurationMs)
+            return new Caption("","",selected,recording,-1,-1);
+        return new Caption(line,selected.upcoming(position),selected,recording,selected.cue(position),selected.nextCue(position));
     }
     public static String current() { return caption().text(); }
     public static float progress() {

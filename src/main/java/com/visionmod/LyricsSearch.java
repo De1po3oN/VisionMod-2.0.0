@@ -13,8 +13,8 @@ import java.util.regex.Pattern;
 /** Matches a catalog entry without flattening cover, live, acoustic or remix versions. */
 public final class LyricsSearch {
     private static final Pattern TITLE_SEPARATOR = Pattern.compile("\\s+(?:-|—|–|\\|)\\s+");
-    private static final Pattern FEATURING = Pattern.compile("(?iu)(?:^|\\s+|\\s*[\\[(]\\s*)(?:feat\\.?|ft\\.?|featuring)\\s+");
-    private static final Pattern FEATURED_TITLE = Pattern.compile("(?iu)\\s*[\\[(]\\s*(?:feat\\.?|ft\\.?|featuring)\\s+[^\\]\\r\\n)]+[\\])]");
+    private static final Pattern FEATURING = Pattern.compile("(?iu)(?:^|\\s+|\\s*[\\[(]\\s*)(?:feat\\.?|ft\\.?|featuring|при уч(?:астии|\\.)|совместно с)\\s+");
+    private static final Pattern FEATURED_TITLE = Pattern.compile("(?iu)\\s*[\\[(]\\s*(?:feat\\.?|ft\\.?|featuring|при уч(?:астии|\\.)|совместно с)\\s+[^\\]\\r\\n)]+[\\])]");
     private static final Pattern ARTIST_SEPARATOR = Pattern.compile("(?iu)(?:\\s+(?:&|x|×)\\s+|\\s*[,;]\\s*)");
 
     private static final Pattern SOUNDCLOUD_PAGE = Pattern.compile(
@@ -28,7 +28,7 @@ public final class LyricsSearch {
 
     public static Query query(String artist, String title) {
         artist = cleanArtist(artist == null ? "" : artist.strip());
-        title = title == null ? "" : title.strip();
+        title = title == null ? "" : title.replace('\u00a0',' ').replace('\u202f',' ').strip();
         title = title.replaceFirst("^[▶▷⏸⏵]\\uFE0F?\\s*", "");
         boolean yandex = title.matches("(?iu).*яндекс[ .]?музык[ае]$|.*yandex\\s*music$");
         if (artist.matches("(?iu)яндекс[ .]?музыка|yandex\\s*music|soundcloud")) artist = "";

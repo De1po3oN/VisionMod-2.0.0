@@ -48,12 +48,16 @@ public final class VisionMenuTheme {
         Properties p=new Properties();
         try(InputStream in=Files.newInputStream(FILE)) {
             p.load(in); palette=Math.floorMod(Integer.parseInt(p.getProperty("palette","0")),PRIMARY.length);
-            CYAN=PRIMARY[palette]; PURPLE=SECONDARY[palette];
+            CYAN=Integer.parseInt(p.getProperty("accent",Integer.toString(PRIMARY[palette])))|0xFF000000;
+            PURPLE=Integer.parseInt(p.getProperty("secondary",Integer.toString(SECONDARY[palette])))|0xFF000000;
         } catch(Exception e) { System.err.println("[VisionMod] Theme load failed: "+e); }
     }
+    static void colors(int a,int b){CYAN=a|0xFF000000;PURPLE=b|0xFF000000;save();}
+    static int secondary(int index){return SECONDARY[index];}
     private static void save() {
         try { Files.createDirectories(FILE.getParent());
             Properties p = new Properties(); p.setProperty("palette",Integer.toString(palette));
+            p.setProperty("accent",Integer.toString(CYAN));p.setProperty("secondary",Integer.toString(PURPLE));
             try(OutputStream out=Files.newOutputStream(FILE)){p.store(out,"Vision Mod theme");}
         } catch(Exception e) { System.err.println("[VisionMod] Theme save failed: "+e); }
     }

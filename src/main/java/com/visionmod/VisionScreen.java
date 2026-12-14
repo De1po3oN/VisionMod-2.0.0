@@ -511,7 +511,7 @@ public final class VisionScreen extends Screen {
                             minecraft.setScreen(new VisionCrosshairEditorScreen()); return true;
                         }
                         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && i == 4) { VisionExtras.cycleZoom(); return true; }
-                        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && i == 6) { VisionExtras.cycleOutlineColor(); return true; }
+                        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && i == 6) { minecraft.setScreen(OreColorPickerScreen.outline(this)); return true; }
                         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && (i == 7 || i == 8)) {
                             extrasPage = 2;
                             pageChangedAt = System.nanoTime();
@@ -528,6 +528,8 @@ public final class VisionScreen extends Screen {
                         }
                         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
                             switch (i) {
+                                case 1 -> minecraft.setScreen(OreColorPickerScreen.outline(this));
+                                case 2 -> minecraft.setScreen(OreColorPickerScreen.reticle(this));
                                 case 3 -> VisionExtras.cycleAmbientStyle();
                                 case 4 -> VisionExtras.cycleAmbientDensity();
                                 case 5 -> { FreeLook.smooth = !FreeLook.smooth; VisionExtras.save(); }
@@ -558,7 +560,7 @@ public final class VisionScreen extends Screen {
                         if (hit(mx, my, bx, by, 149, 41)) {
                             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) VisionExtendedFeatures.toggle(i);
                             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && i == 2)
-                                VisionExtendedFeatures.cycleWorldColor();
+                                minecraft.setScreen(new VisionGradientScreen(null));
                             return true;
                         }
                     }
@@ -576,7 +578,7 @@ public final class VisionScreen extends Screen {
                         if (hit(mx, my, bx, by, 149, 41)) {
                             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) VisionTools2.toggle(i);
                             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && i == 2)
-                                VisionTools2.cycleHitColor();
+                                minecraft.setScreen(OreColorPickerScreen.hitColor(this));
                             return true;
                         }
                     }

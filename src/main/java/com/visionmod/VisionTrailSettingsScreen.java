@@ -9,13 +9,13 @@ import net.minecraft.network.chat.Component;
 public final class VisionTrailSettingsScreen extends VisionPanelScreen {
     private static final int[][] PALETTES={{0xFF9CE4FF,0xFFC8A5FF},{0xFFFF99CC,0xFFFFD397},{0xFF99EDCE,0xFF91B8FF},{0xFFF4F0FF,0xFFAAA4D9},{0xFFFFAA91,0xFFE9A2FF}};
     private EditBox start,end;
-    private int palette;
+
     private String error="";
     public VisionTrailSettingsScreen(){super("ТРЕЙЛЫ");}
     @Override protected void build(){
         int half=(w-42)/2,top=layout.bodyTop();
-        start=new EditBox(font,x+16,top+12,half,20,Component.literal("Начало"));
-        end=new EditBox(font,x+26+half,top+12,half,20,Component.literal("Конец"));
+        start=new EditBox(font,x+16,top+12,half-26,20,Component.literal("Начало"));
+        end=new EditBox(font,x+26+half,top+12,half-26,20,Component.literal("Конец"));
         start.setMaxLength(20);end.setMaxLength(20);
         start.setValue(VisionWorldEffects.trailColorHex(VisionWorldEffects.trailStartColor()));
         end.setValue(VisionWorldEffects.trailColorHex(VisionWorldEffects.trailEndColor()));
@@ -37,7 +37,12 @@ public final class VisionTrailSettingsScreen extends VisionPanelScreen {
         for(int i=0;i<3;i++)button(g,x+16+i*(third+8),top+69,third,22,modes[i],VisionWorldEffects.trailMode()==i,mx,my);
         button(g,x+16,top+99,half,22,"Ширина: "+String.format(java.util.Locale.ROOT,"%.2f",VisionWorldEffects.trailWidth()),false,mx,my);
         button(g,x+26+half,top+99,half,22,"Плотность: "+VisionWorldEffects.trailOpacity(),false,mx,my);
-        button(g,x+16,y+h-29,Math.min(176,w-119),20,"Цветовая пара",false,mx,my);
+        for(int i=0;i<2;i++)VisionHudTheme.round(g,x+16+i*(half+10)+half-22,top+12,22,20,4,
+            i==0?VisionWorldEffects.trailStartColor():VisionWorldEffects.trailEndColor());
+        for(int i=0;i<PALETTES.length;i++){
+            int xx=x+16+i*35;
+            g.fillGradient(xx,y+h-28,xx+29,y+h-10,PALETTES[i][0],PALETTES[i][1]);
+        }
         if(h>280)VisionFonts.fit(g,font,error.isEmpty()?"Цвет и режим сохраняются автоматически":error,x+16,top+141,w-32,error.isEmpty()?VisionMenuTheme.MUTED:VisionMenuTheme.RED);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
@@ -46,8 +51,14 @@ public final class VisionTrailSettingsScreen extends VisionPanelScreen {
             for(int i=0;i<3;i++)if(hit(e.x(),e.y(),x+16+i*(third+8),top+69,third,22)){VisionWorldEffects.setTrailMode(i);return true;}
             if(hit(e.x(),e.y(),x+16,top+99,half,22)){VisionWorldEffects.cycleTrailWidth();return true;}
             if(hit(e.x(),e.y(),x+26+half,top+99,half,22)){VisionWorldEffects.cycleTrailOpacity();return true;}
-            if(hit(e.x(),e.y(),x+16,y+h-29,Math.min(176,w-119),20)){
-                int[] colors=PALETTES[(palette++)%PALETTES.length];start.setValue(VisionWorldEffects.trailColorHex(colors[0]));end.setValue(VisionWorldEffects.trailColorHex(colors[1]));return true;
+            for(int i=0;i<2;i++)if(hit(e.x(),e.y(),x+16+i*(half+10)+half-22,top+12,22,20)){
+                int idx=i;
+                minecraft.setScreen(new OreColorPickerScreen(i==0?"Начало следа":"Конец следа",
+                    i==0?VisionWorldEffects::trailStartColor:VisionWorldEffects::trailEndColor,
+                    rgb->VisionWorldEffects.setTrailColor(idx,rgb),this));return true;
+            }
+            for(int i=0;i<PALETTES.length;i++)if(hit(e.x(),e.y(),x+16+i*35,y+h-28,29,18)){
+                int[] colors=PALETTES[i];start.setValue(VisionWorldEffects.trailColorHex(colors[0]));end.setValue(VisionWorldEffects.trailColorHex(colors[1]));return true;
             }
         }
         return super.mouseClicked(e,doubled);

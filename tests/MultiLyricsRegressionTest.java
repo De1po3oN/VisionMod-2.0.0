@@ -24,6 +24,7 @@ public final class MultiLyricsRegressionTest {
         check(LyricsSearch.matches("Ёлка","Artist",LyricsSearch.query("Artist","Елка")),"Russian ё/е metadata matches");
         check(LyricsSearch.matches("Song","Artist, Guest",LyricsSearch.query("Artist feat. Guest","Song")),"collaboration metadata does not hide the actual track");
         check(!LyricsSearch.matches("Song","Artist Tribute Band",query),"a tribute performer is not treated as the requested artist");
+        check(LyricsSearch.matches("Небо","Группа, Гость",LyricsSearch.query("Группа при участии Гость","Небо (при уч. Гость)")),"Russian guest artist credits");
         var plain=LyricsSearch.selectResult(PLAIN,query,200000,"LRCLIB");
         check(plain.hasText()&&plain.timed().isBlank()&&!plain.plain().isBlank(),"plain words are retained without fabricated timestamps");
         check(LyricsSearch.select(PLAIN,query,200000).isEmpty(),"the legacy timed probe still requires timestamps");
@@ -79,6 +80,8 @@ public final class MultiLyricsRegressionTest {
             var found=VisionLyricsLookup.fetchAll(base,base,base,query,200000,"").get(5,TimeUnit.SECONDS);
             check(!found.timed().isBlank()&&found.source().equals("LRCLIB"),"timed catalog completes without a Yandex account");
             check(yandexHits.get()==0&&ovhHits.get()==0,"no credentialless private API requests or unnecessary plain lookup");
+            found=VisionLyricsLookup.fetchAll(base,base,base,query,200000,TOKEN,"https://music.yandex.ru/album/1/track/123").get(5,TimeUnit.SECONDS);
+            check(found.source().equals("Яндекс Музыка"),"Exact Yandex ID gets priority over parallel catalog timestamps");
             mode.set(1);found=VisionLyricsLookup.fetchAll(base,base,base,query,200000,"").get(5,TimeUnit.SECONDS);
             check(found.timed().isBlank()&&found.plain().contains("Real words")&&ovhHits.get()==0,"matching plain catalog result retained after searching for timed variants");
             mode.set(8);found=VisionLyricsLookup.fetchAll(base,base,base,query,200000,"").get(5,TimeUnit.SECONDS);

@@ -36,14 +36,18 @@ public final class VisionTools2 {
     public static boolean selected(int id) {
         return id >= 0 && id < FLAGS.length && FLAGS[id];
     }
-    public static int hitColor() { return enabled(2) ? PALETTE[colorIndex] : VisionMenuTheme.PURPLE; }
+    public static int selectedHitColor(){return VisionAdvanced.hitTint!=0?VisionAdvanced.hitTint:PALETTE[colorIndex];}
+    public static void setHitColor(int rgb){VisionAdvanced.hitTint=rgb|0xFF000000;VisionAdvanced.save();}
+    public static int hitColor() { return enabled(2) ? selectedHitColor() : VisionMenuTheme.PURPLE; }
     public static String hitColorName() {
+        if(VisionAdvanced.hitTint!=0)return VisionWorldEffects.trailColorHex(selectedHitColor());
         return switch (colorIndex) {
             case 1 -> "RED"; case 2 -> "MINT"; case 3 -> "GOLD";
             case 4 -> "BLUE"; default -> "LAVENDER";
         };
     }
     public static void cycleHitColor() {
+        VisionAdvanced.hitTint=0;VisionAdvanced.save();
         colorIndex = (colorIndex + 1) % PALETTE.length;
         save();
     }

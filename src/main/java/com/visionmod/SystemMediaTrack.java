@@ -38,7 +38,7 @@ public record SystemMediaTrack(String provider,String title,String artist,long p
     }
     public boolean isYandex(){
         String app=provider.toLowerCase(java.util.Locale.ROOT);
-        return app.matches("(?s).*(?:yandex[.a-z0-9_-]*music|music[.a-z0-9_-]*yandex).*")||
+        return app.matches(".*яндекс[ ._-]*музыка.*")||app.matches("(?s).*(?:yandex[.a-z0-9_-]*music|music[.a-z0-9_-]*yandex).*")||
             sourceUrl.toLowerCase(java.util.Locale.ROOT).matches("https?://music\\.yandex\\.[a-z.]+/.*")||
             title.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(?:яндекс[ .]?музык[ае]|yandex music)\\s*$");
     }

@@ -66,8 +66,12 @@ final class VisionWorldPlaneGameTest {
         world.getClientWorld().waitForChunksRender();context.waitTicks(6);
         VisualWorldGameTest.capture(context,"24-lyrics-world-wall-removed");
         check(glyphPixels("24-lyrics-world-wall-removed")>100,"Text did not reappear after the wall was removed");
+        world.getServer().runCommand("tp @p 10 -60 0 75 0");
+        context.waitTicks(6);assertFixed(context,anchor);
+        context.runOnClient(mc->check(Math.abs(VisionWorldLyrics.lastPose().yaw())<1,"Walking or turning rotated active line"));
+        world.getServer().runCommand("tp @p 8 -60 0 0 0");context.waitTicks(4);
         context.runOnClient(mc->FreeLook.smooth=true);
-        System.out.println("[VisionMod][WORLD_PLANE] PASS: fixed player-relative world position across F5/Free Look, perspective glyph sizes "+close+"/"+far+", wall occlusion "+hidden+", removal restores visible text");
+        System.out.println("[VisionMod][WORLD_PLANE] PASS: fixed world coordinates and yaw across F5/Free Look, perspective glyph sizes "+close+"/"+far+", wall occlusion "+hidden+", removal restores visible text");
     }
     private static void assertFixed(ClientGameTestContext context,Vec3 anchor){
         context.runOnClient(mc->check(VisionWorldLyrics.lastAnchor().distanceTo(anchor)<.02,"Turning or switching the camera moved the text model in the world"));

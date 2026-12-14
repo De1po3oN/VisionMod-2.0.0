@@ -176,46 +176,50 @@ public final class VisionExtras {
                 !VisionHudLayout.hudVisible(mc)) return;
             int y=12;
             if(cps){
-                var b=VisionHudLayout.place(VisionHudLayout.Widget.CPS,12,y,90,31);
-                VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.CYAN);
-                graphics.drawString(mc.font,"CPS",b.x()+10,b.y()+11,VisionMenuTheme.MUTED);
-                String value=Integer.toString(clickRate());
-                graphics.drawString(mc.font,value,b.x()+b.width()-mc.font.width(value)-10,b.y()+11,VisionMenuTheme.WHITE);
-                y+=38;
+                try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.CPS,12,y,90,31)){
+                    VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.CYAN);
+                    graphics.drawString(mc.font,"CPS",b.x()+10,b.y()+11,VisionMenuTheme.MUTED);
+                    String value=Integer.toString(clickRate());
+                    graphics.drawString(mc.font,value,b.x()+b.width()-mc.font.width(value)-10,b.y()+11,VisionMenuTheme.WHITE);
+                    y+=38;
+                }
             }
             if(hungerHud){
                 var food=mc.player.getFoodData();
-                var b=VisionHudLayout.place(VisionHudLayout.Widget.FOOD,12,y,146,39);
-                VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),0xFFF1CA90);
-                graphics.renderItem(FOOD_ICON,b.x()+8,b.y()+10);
-                graphics.drawString(mc.font,"Еда "+food.getFoodLevel()+" / 20",b.x()+31,b.y()+8,0xFFF4D6A4);
-                graphics.drawString(mc.font,"Насыщение "+Math.round(food.getSaturationLevel()*10)/10f,b.x()+31,b.y()+22,VisionMenuTheme.MUTED);
-                y+=46;
+                try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.FOOD,12,y,146,39)){
+                    VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),0xFFF1CA90);
+                    graphics.renderItem(FOOD_ICON,b.x()+8,b.y()+10);
+                    graphics.drawString(mc.font,"Еда "+food.getFoodLevel()+" / 20",b.x()+31,b.y()+8,0xFFF4D6A4);
+                    graphics.drawString(mc.font,"Насыщение "+Math.round(food.getSaturationLevel()*10)/10f,b.x()+31,b.y()+22,VisionMenuTheme.MUTED);
+                    y+=46;
+                }
             }
             if(armorHud){
-                var b=VisionHudLayout.place(VisionHudLayout.Widget.ARMOR,12,y,112,37);
-                VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),0xFF8FE2CA);
-                for(int i=0;i<ARMOR_SLOTS.length;i++){
-                    ItemStack item=mc.player.getItemBySlot(ARMOR_SLOTS[i]);int xx=b.x()+10+i*24;
-                    if(item.isEmpty()){VisionHudTheme.round(graphics,xx,b.y()+9,17,17,3,0xFF30364A);continue;}
-                    graphics.renderItem(item,xx,b.y()+7);
-                    float wear=item.isDamageableItem()?1-item.getDamageValue()/(float)Math.max(1,item.getMaxDamage()):1;
-                    VisionHudTheme.meter(graphics,xx,b.y()+27,16,3,wear,EffectMath.blend(0xFFFF829B,0xFF8FE2CA,wear));
+                try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.ARMOR,12,y,112,37)){
+                    VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),0xFF8FE2CA);
+                    for(int i=0;i<ARMOR_SLOTS.length;i++){
+                        ItemStack item=mc.player.getItemBySlot(ARMOR_SLOTS[i]);int xx=b.x()+10+i*24;
+                        if(item.isEmpty()){VisionHudTheme.round(graphics,xx,b.y()+9,17,17,3,0xFF30364A);continue;}
+                        graphics.renderItem(item,xx,b.y()+7);
+                        float wear=item.isDamageableItem()?1-item.getDamageValue()/(float)Math.max(1,item.getMaxDamage()):1;
+                        VisionHudTheme.meter(graphics,xx,b.y()+27,16,3,wear,EffectMath.blend(0xFFFF829B,0xFF8FE2CA,wear));
+                    }
+                    y+=44;
                 }
-                y+=44;
             }
             if(shulkerHud){
                 ItemStack held=mc.player.getMainHandItem();
                 if(held.getItem() instanceof BlockItem block&&block.getBlock() instanceof ShulkerBoxBlock){
                     ItemContainerContents stored=held.get(DataComponents.CONTAINER);int stacks=0,total=0;
                     if(stored!=null)for(ItemStack item:stored.nonEmptyItems()){stacks++;total+=item.getCount();}
-                    var b=VisionHudLayout.place(VisionHudLayout.Widget.SHULKER,12,y,170,55);
-                    VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.PURPLE);
-                    graphics.drawString(mc.font,"Шалькер · "+stacks+" / 27",b.x()+10,b.y()+8,0xFFD9C7FF);
-                    if(stored!=null){int n=0;for(ItemStack item:stored.nonEmptyItems()){
-                        if(n==7)break;graphics.renderItem(item,b.x()+10+n*21,b.y()+25);n++;
-                    }}
-                    if(stacks==0)graphics.drawString(mc.font,"Пусто",b.x()+10,b.y()+28,VisionMenuTheme.MUTED);
+                    try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.SHULKER,12,y,170,55)){
+                        VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.PURPLE);
+                        graphics.drawString(mc.font,"Шалькер · "+stacks+" / 27",b.x()+10,b.y()+8,0xFFD9C7FF);
+                        if(stored!=null){int n=0;for(ItemStack item:stored.nonEmptyItems()){
+                            if(n==7)break;graphics.renderItem(item,b.x()+10+n*21,b.y()+25);n++;
+                        }}
+                        if(stacks==0)graphics.drawString(mc.font,"Пусто",b.x()+10,b.y()+28,VisionMenuTheme.MUTED);
+                    }
                 }
             }
         });
@@ -228,7 +232,7 @@ public final class VisionExtras {
         int left = cx - (crosshairGrid/2)*step;
         int top = cy - (crosshairGrid/2)*step;
         int[] snapshot = runs;
-        for(int pass=0;pass<2;pass++)for(int i=0;i<snapshot.length;i+=3){
+        for(int pass=VisionAdvanced.crosshairOutline?0:1;pass<2;pass++)for(int i=0;i<snapshot.length;i+=3){
             int x=left+snapshot[i]*step,y=top+snapshot[i+1]*step;
             if(pass==0)g.fill(x-1,y-1,x+snapshot[i+2]*step+1,y+step+1,0x95070A15);
             else g.fill(x,y,x+snapshot[i+2]*step,y+step,crosshairColor);

@@ -68,6 +68,14 @@ public final class LrcTimeline {
         }
         return found;
     }
+    public long cue(long position) {
+        int i=index(position);
+        return i<0?-1:lines.get(i).millis;
+    }
+    public long nextCue(long position) {
+        int i=index(position);
+        return i+1<lines.size()?lines.get(i+1).millis:-1;
+    }
     public String at(long position) {
         int i = index(position);
         return i < 0 ? null : lines.get(i).text;
@@ -78,8 +86,7 @@ public final class LrcTimeline {
         if (i < 0 || lines.get(i).text.isBlank() || i + 1 >= lines.size()) return "";
         long next = lines.get(i + 1).millis;
         if (next - position > 1800) return "";
-        String text = at(next);
-        return lines.get(i).text.equals(text) ? "" : text;
+        return at(next);
     }
     /** -1 when the line has no known end; do not invent playback progress. */
     public float progress(long position) {

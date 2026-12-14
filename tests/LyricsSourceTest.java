@@ -122,6 +122,18 @@ public class LyricsSourceTest {
         VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Chromium","Song","Artist",0,true,120000,1,true,"https://soundcloud.com/artist/other"),System.nanoTime());
         check(VisionLyricsSource.current().isEmpty() && VisionLyricsSource.advanceMs()==0,"different upload resets displayed lyrics");
         check(new SystemMediaTrack("Chrome","Song","Artist",0,true,0,1,true,"https://soundcloud.com.example.org/user/song").soundCloudPath().isEmpty(),"unrelated host does not identify a track");
+        var ya=new SystemMediaTrack("Яндекс Музыка","Небо","Исполнитель",1000,false,180000,1,true);
+        long now=System.nanoTime();
+        VisionLyricsSource.receiveMediaTrack(ya,now-800_000_000L);
+        VisionLyricsSource.setMediaLyrics("Исполнитель","Небо","[00:01]Раз\n[00:01.50]Два\n[00:04]Два");
+        VisionLyricsSource.receiveMediaTrack(ya,now);
+        check(VisionLyricsSource.current().equals("Два"),"Duplicate Yandex timestamps cannot rewind playing lyrics");
+        VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack(ya.provider(),ya.title(),ya.artist(),500,false,180000,1,true),System.nanoTime());
+        check(VisionLyricsSource.current().isEmpty(),"Yandex backward seek is immediate");
+        VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Яндекс Музыка","Небо","Исполнитель",3500,true),System.nanoTime());
+        var repeat=VisionLyricsSource.caption();
+        check(repeat.text().equals(repeat.upcoming()) && repeat.cue()==1500 && repeat.next()==4000,"Repeated words have distinct cues");
+        check(VisionLyricsSource.playbackPosition()==3500,"Pause keeps the exact position");
         System.out.println("PASS: "+checks+" lyric source assertions (test scheduler, not Minecraft)");
     }
 }

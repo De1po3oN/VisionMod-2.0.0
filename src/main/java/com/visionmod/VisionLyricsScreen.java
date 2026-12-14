@@ -15,7 +15,9 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
     }
     @Override protected void draw(GuiGraphics g,int mx,int my,float delta){
         int top=layout.bodyTop();
-        button(g,x+16,top,w-32,24,VisionExtendedFeatures.enabled(3)?"Включено · музыка определяется системой":"Включить World Lyrics",VisionExtendedFeatures.enabled(3),mx,my);
+        button(g,x+16,top,w-140,24,VisionExtendedFeatures.enabled(3)?"World Lyrics · вкл":"Включить World Lyrics",VisionExtendedFeatures.enabled(3),mx,my);
+        button(g,x+w-118,top,102,24,"Вид текста",false,mx,my);
+        VisionHudTheme.round(g,x+w-37,top+6,12,12,3,VisionAdvanced.lyricColor);
         line(g,VisionMediaSession.state(),top+35,VisionMenuTheme.WHITE);
         line(g,VisionLyricsSource.mediaConnected()?VisionLyricsSource.trackLabel():"Включи музыку и возвращайся в игру.",top+53,VisionMenuTheme.MUTED);
         line(g,VisionLyricsSource.hasImport()||VisionLyricsSource.manualClock()?VisionLyricsSource.status():VisionLyricsLookup.status(),top+71,VisionMenuTheme.CYAN);
@@ -44,7 +46,8 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
     private void line(GuiGraphics g,String text,int top,int color){VisionFonts.fit(g,font,text,x+16,top,w-32,color);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
         if(e.button()==0&&hit(e.x(),e.y(),x+16,y+h-29,w-125,20)){minecraft.setScreen(new VisionManualLyricsScreen(this));return true;}
-        if(e.button()==0&&hit(e.x(),e.y(),x+16,layout.bodyTop(),w-32,24)){VisionExtendedFeatures.toggle(3);return true;}
+        if(e.button()==0&&hit(e.x(),e.y(),x+w-118,layout.bodyTop(),102,24)){minecraft.setScreen(new VisionLyricStyleScreen(this));return true;}
+        if(e.button()==0&&hit(e.x(),e.y(),x+16,layout.bodyTop(),w-140,24)){VisionExtendedFeatures.toggle(3);return true;}
         int row=layout.bodyBottom()-47,half=(w-42)/2,right=x+26+half;
         if(e.button()==0&&hit(e.x(),e.y(),x+16,row,half,22)){minecraft.setScreen(new VisionYandexScreen());return true;}
         if(e.button()==0&&VisionLyricsSource.plainMode()){

@@ -60,6 +60,12 @@ public abstract class VisionOptionsScreen extends VisionPanelScreen {
             if(page<maxPage()&&hit(e.x(),e.y(),x+51,y+h-29,30,20)){page++;return true;}
         }
         for(int i=0;i<layout.pageSize()&&page*layout.pageSize()+i<entries.size();i++)if(hit(e.x(),e.y(),layout.rowX(i),layout.rowY(i),layout.rowWidth(),37)){
+            if(this instanceof VisionAppearanceScreen && page==0 && i==0 && e.button()==0 && layout.rowWidth()>=198){
+                int left=layout.rowX(i)+layout.rowWidth()-74;
+                for(int j=0;j<VisionMenuTheme.paletteSize();j++)if(hit(e.x(),e.y(),left+j*11,layout.rowY(i)+9,11,20)){
+                    VisionMenuTheme.setPalette(j);return true;
+                }
+            }
             Entry entry=entries.get(page*layout.pageSize()+i);
             if(e.button()==0)entry.action.run();else if(e.button()==2&&entry.binding>=0)capture=entry.binding;
             return true;

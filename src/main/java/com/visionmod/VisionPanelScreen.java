@@ -18,6 +18,7 @@ public abstract class VisionPanelScreen extends Screen {
         VisionMenuSession.entered(this);
     }
     protected void build(){}
+    protected String closeLabel(){return "Готово";}
     protected abstract void draw(GuiGraphics g,int mx,int my,float delta);
     @Override public final void renderBackground(GuiGraphics g,int mx,int my,float delta){}
     @Override public final void render(GuiGraphics g,int mx,int my,float delta){
@@ -27,7 +28,7 @@ public abstract class VisionPanelScreen extends Screen {
         VisionGuiTheme.mark(g,x+14,y+13,20);
         VisionFonts.heading(g,font,caption,x+44,y+18,w-60,VisionGuiTheme.WHITE);
         draw(g,mx,my,delta);
-        button(g,x+w-93,y+h-29,77,20,"Готово",false,mx,my);
+        button(g,x+w-93,y+h-29,77,20,closeLabel(),false,mx,my);
         VisionGuiTheme.branding(g,font,x,y,w,h);
         super.render(g,mx,my,delta);
     }

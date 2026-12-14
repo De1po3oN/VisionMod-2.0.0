@@ -109,6 +109,9 @@ public final class VisionDashboardScreen extends Screen {
         extended(m,WORLD,0); extended(m,WORLD,2);
         extended(m,WORLD,3); extended(m,WORLD,4);
         extended(m,WORLD,7);
+        m.add(new Module(WORLD,"Точки · Waypoints","Метки мира с координатами, цветом и расстоянием",
+            ()->VisionAdvanced.waypoints,()->{VisionAdvanced.waypoints=!VisionAdvanced.waypoints;VisionAdvanced.save();},
+            ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionWaypointScreen())));
         extras(m,MOTION,"Zoom","Плавное приближение по клавише",4);
         motion(m,MOTION,0); motion(m,MOTION,1); motion(m,MOTION,2);
         motion(m,MOTION,3); motion(m,MOTION,4);
@@ -181,7 +184,7 @@ public final class VisionDashboardScreen extends Screen {
         Runnable options = switch(id) {
             case 3 -> ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionCrosshairEditorScreen());
             case 4 -> VisionExtras::cycleZoom;
-            case 6 -> ()->net.minecraft.client.Minecraft.getInstance().setScreen(new OreColorPickerScreen("Контур блока",()->VisionExtras.outlineColor,color->{VisionExtras.outlineColor=color;VisionExtras.save();},null));
+            case 6 -> ()->net.minecraft.client.Minecraft.getInstance().setScreen(OreColorPickerScreen.outline(null));
             case 7,8 -> VisionExtras::cycleAmbientStyle;
             default -> null;
         };
@@ -222,7 +225,7 @@ public final class VisionDashboardScreen extends Screen {
                 case 0 -> "Подсветка выбранных блоков";
                 case 1 -> "Уведомление о поражении цели";
                 case 2 -> "Тёплые и холодные оттенки мира";
-                case 3 -> "Музыка из системного плеера · без расширений";
+                case 3 -> "Строки песен в мире · размер и цвет текста";
                 case 4 -> "Плавное следование за камерой и прыжками";
                 case 5 -> "Список друзей и игроков рядом · до 48 блоков";
                 case 6 -> "Звуковой отклик на попадание";
@@ -232,8 +235,8 @@ public final class VisionDashboardScreen extends Screen {
             ()->VisionExtendedFeatures.toggle(id),
             id==6 ? VisionExtendedFeatures::cycleSound :
             id==3 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionLyricsScreen()) :
-            id==2 ? VisionExtendedFeatures::cycleWorldColor :
-                id==4 ? VisionExtendedFeatures::cyclePetColor :
+            id==2 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionGradientScreen(null)) :
+                id==4 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new OreColorPickerScreen("Питомец",VisionExtendedFeatures::petColor,VisionExtendedFeatures::setPetColor,null)) :
                 id==5 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionFriendZoneScreen()) : null));
     }
 
@@ -259,7 +262,7 @@ public final class VisionDashboardScreen extends Screen {
                 default -> "Цвет попаданий и контура цели";
             },
             ()->VisionTools2.selected(id),()->VisionTools2.toggle(id),
-            id==2 ? VisionTools2::cycleHitColor : null));
+            id==2 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(OreColorPickerScreen.hitColor(null)) : null));
     }
 
     private static void openOres() {
@@ -593,6 +596,7 @@ public final class VisionDashboardScreen extends Screen {
             case "Hit Color" -> "Цвет: "+VisionTools2.hitColorName();
             case "World Lyrics" -> VisionMediaSession.state();
             case "Таймер фейерверка" -> "На сервере ~ означает оценку времени";
+            case "Точки · Waypoints" -> "В этом измерении · "+VisionWaypoints.all().size();
             case "Pearl Clutch Helper" -> "Выбери заряд цифрой или колёсиком";
             case "Crystal Optimizer" -> "Удерживай ПКМ · повтор каждый тик";
             case "No Movement" -> "Только анимации · физика не меняется";

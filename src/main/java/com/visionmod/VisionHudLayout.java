@@ -44,7 +44,9 @@ public final class VisionHudLayout {
         public final String label;
         private boolean moved;
         private float xRatio,yRatio;
-        private int x,y,w,h;
+        private int x,y,w,h,baseW,baseH;
+        private int percent=100;
+        private float scale=1;
         Widget(String label) { this.label=label; }
     }
     public record Bounds(int x,int y,int width,int height) {
@@ -54,6 +56,7 @@ public final class VisionHudLayout {
     }
     private static final Path CONFIG=FabricLoader.getInstance().getConfigDir()
         .resolve("visionmod/hud-layout.properties");
+    private static final java.util.EnumSet<Widget> drawn=java.util.EnumSet.noneOf(Widget.class);
     private static Widget dragging;
     private static double gripX,gripY;
     private static boolean initiated;
@@ -64,6 +67,7 @@ public final class VisionHudLayout {
         load();
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("visionmod","hud_layout_frame"),(g,t)->{
             occupied.clear();
+            drawn.clear();
             for(Widget id:Widget.values())if(id.moved&&id.w>0&&shown(id)){
                 int px=Math.round(id.xRatio*Math.max(0,g.guiWidth()-id.w));
                 int py=Math.round(id.yRatio*Math.max(0,g.guiHeight()-id.h));
@@ -73,6 +77,8 @@ public final class VisionHudLayout {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof ChatScreen)) return;
             ScreenEvents.afterRender(screen).register((scr,g,mx,my,delta) -> renderEditor(g,mx,my));
+            ScreenMouseEvents.allowMouseScroll(screen).register((scr,mx,my,horizontal,vertical) ->
+                !resize(mx,my,vertical));
             ScreenMouseEvents.allowMouseClick(screen).register((scr,click) ->
                 !begin(click));
             ScreenMouseEvents.allowMouseDrag(screen).register((scr,click,dx,dy) ->
@@ -92,11 +98,28 @@ public final class VisionHudLayout {
     }
     public static boolean moved(Widget id){return id.moved;}
 
+    // Keep drawing coordinates in the widget's native units. Only hit testing and
+    // packing use scaled screen pixels. Every scope restores the GUI transform.
+    record Drawing(GuiGraphics graphics,int width,int height) implements AutoCloseable {
+        int x(){return 0;}
+        int y(){return 0;}
+        public void close(){graphics.pose().popMatrix();}
+    }
+    static Drawing draw(GuiGraphics g,Widget id,int x,int y,int width,int height){
+        drawn.add(id);
+        Bounds box=place(id,x,y,width,height);
+        g.pose().pushMatrix();
+        g.pose().translate(box.x(),box.y());
+        g.pose().scale(id.scale,id.scale);
+        return new Drawing(g,width,height);
+    }
     public static Bounds place(Widget widget,int defaultX,int defaultY,int width,int height){
         Minecraft mc=Minecraft.getInstance();
         int screenW=mc.getWindow().getGuiScaledWidth();
         int screenH=mc.getWindow().getGuiScaledHeight();
-        int ww=Math.max(16,Math.min(screenW, width)), hh=Math.max(12,Math.min(screenH,height));
+        widget.baseW=width;widget.baseH=height;
+        widget.scale=Math.min(widget.percent/100f,Math.min(screenW/(float)width,screenH/(float)height));
+        int ww=Math.round(width*widget.scale), hh=Math.round(height*widget.scale);
         int x=widget.moved ? Math.round(widget.xRatio*Math.max(0,screenW-ww)):defaultX;
         int y=widget.moved ? Math.round(widget.yRatio*Math.max(0,screenH-hh)):defaultY;
         x=Math.max(0,Math.min(Math.max(0,screenW-ww),x));
@@ -146,7 +169,7 @@ public final class VisionHudLayout {
             int rh=switch(id){case ARMOR_COLOR -> 66;case TARGET -> 45;case LYRICS -> 29;case TAB -> 45;default -> 13;};
             return place(id,xx,yy,rw,rh);
         }
-        return place(id,id.x,id.y,id.w,id.h);
+        return new Bounds(id.x,id.y,id.w,id.h);
     }
     private static boolean shown(Widget id) {
         if(!VisionModClient.enabled)return false;
@@ -167,58 +190,83 @@ public final class VisionHudLayout {
         };
     }
 
+    // Actual HUD panels take precedence over placeholders for effects that are
+    // currently inactive. Leave the vanilla input line and its clicks alone.
+    private static Widget pick(double mx,double my,int w,int h){
+        if(my>=h-16)return null;
+        Widget candidate=null;
+        for(Widget id:Widget.values()){
+            if(!shown(id)||!get(id,w,h).contains(mx,my))continue;
+            if(candidate==null||drawn.contains(id)||!drawn.contains(candidate))candidate=id;
+        }
+        return candidate;
+    }
+
     private static void renderEditor(GuiGraphics g,int mouseX,int mouseY) {
         Minecraft mc=Minecraft.getInstance();
-        if(mc.player==null || mc.level==null)return;
+        if(mc.player==null||mc.level==null||!VisionModClient.enabled)return;
         int screenW=g.guiWidth(),screenH=g.guiHeight();
-        g.drawString(mc.font,"VISION HUD / LMB drag | RMB reset position | ESC closes chat",
-            Math.max(7,screenW/2-140),5,0xFF9AE7EF);
+        Widget selected=dragging!=null?dragging:pick(mouseX,mouseY,screenW,screenH);
         for(Widget id:Widget.values()){
             if(!shown(id))continue;
             Bounds b=get(id,screenW,screenH);
-            // Do not obscure the chat input at the bottom of the screen.
-            if(b.y()>=screenH-34)continue;
-            boolean hover=b.contains(mouseX,mouseY);
-            int color=(id==dragging)?0xFFE8B6FF:hover?0xFF81E6DD:0xFF686A8E;
+            if(b.y()>=screenH-16)continue;
+            int color=id==dragging?0xFFE8B6FF:id==selected?0xFF81E6DD:drawn.contains(id)?0xAA888DB0:0x557A83AA;
+            int bottom=Math.min(screenH-16,b.y()+b.height());
             g.fill(b.x()-2,b.y()-2,b.x()+b.width()+2,b.y(),color);
-            g.fill(b.x()-2,b.y()+b.height(),b.x()+b.width()+2,b.y()+b.height()+2,color);
-            g.fill(b.x()-2,b.y(),b.x(),b.y()+b.height(),color);
-            g.fill(b.x()+b.width(),b.y(),b.x()+b.width()+2,b.y()+b.height(),color);
-            if(hover || id==dragging) {
-                int tw=mc.font.width(id.label)+10;
-                int ty=Math.max(12,b.y()-12);
-                g.fill(b.x(),ty,b.x()+tw,ty+11,0xE51A1A30);
-                g.drawString(mc.font,id.label,b.x()+4,ty+2,0xFFFFFFFF);
-            }
+            g.fill(b.x()-2,bottom,b.x()+b.width()+2,bottom+2,color);
+            g.fill(b.x()-2,b.y(),b.x(),bottom,color);
+            g.fill(b.x()+b.width(),b.y(),b.x()+b.width()+2,bottom,color);
         }
+        String hint="ЛКМ · двигать   Колесо · размер   ПКМ · сброс";
+        if(selected!=null){
+            String name=selected.label+"  "+Math.round(selected.scale*100)+"%";
+            hint=mc.font.width(name+"    "+hint)<=screenW-16?name+"    "+hint:name+"   ·   Колесо меняет размер";
+        }
+        int half=mc.font.width(hint)/2+6;
+        VisionHudTheme.round(g,screenW/2-half,0,half*2,13,3,0xF5121828);
+        g.drawCenteredString(mc.font,hint,screenW/2,3,0xFF9AE7EF);
+    }
+
+    static boolean resize(double mx,double my,double delta){
+        if(delta==0)return false;
+        Minecraft mc=Minecraft.getInstance();
+        int w=mc.getWindow().getGuiScaledWidth(),h=mc.getWindow().getGuiScaledHeight();
+        if(!chatOpen(mc)||mc.player==null||mc.level==null)return false;
+        Widget id=dragging!=null?dragging:pick(mx,my,w,h);
+        if(id==null)return false;
+        Bounds b=get(id,w,h);
+        int limit=Math.min(250,(int)(100*Math.min(w/(double)id.baseW,h/(double)id.baseH)));
+        int next=Math.clamp(id.percent+(delta>0?10:-10),50,Math.max(50,limit));
+        if(next==id.percent)return true;
+        id.percent=next;
+        float factor=next/(100f*id.scale);
+        int nw=Math.round(id.baseW*next/100f),nh=Math.round(id.baseH*next/100f);
+        id.moved=true;
+        id.xRatio=Math.clamp((float)(mx-(mx-b.x)*factor)/Math.max(1,w-nw),0f,1f);
+        id.yRatio=Math.clamp((float)(my-(my-b.y)*factor)/Math.max(1,h-nh),0f,1f);
+        Bounds changed=place(id,b.x,b.y,id.baseW,id.baseH);
+        if(dragging==id){gripX=mx-changed.x;gripY=my-changed.y;}
+        save();
+        return true;
     }
 
     private static boolean begin(MouseButtonEvent e) {
-        if (e.button()!=GLFW.GLFW_MOUSE_BUTTON_LEFT &&
-            e.button()!=GLFW.GLFW_MOUSE_BUTTON_RIGHT)return false;
+        if(e.button()!=GLFW.GLFW_MOUSE_BUTTON_LEFT&&e.button()!=GLFW.GLFW_MOUSE_BUTTON_RIGHT)return false;
         Minecraft mc=Minecraft.getInstance();
-        if(mc.player==null || mc.level==null)return false;
-        // Pick the topmost overlay in case two widgets overlap.
-        Widget[] widgets=Widget.values();
-        for(int i=widgets.length-1;i>=0;i--){
-            Widget id=widgets[i];
-            if(!shown(id))continue;
-            Bounds b=get(id,mc.getWindow().getGuiScaledWidth(),mc.getWindow().getGuiScaledHeight());
-            if(e.y()>=mc.getWindow().getGuiScaledHeight()-34)continue;
-            if(b.contains(e.x(),e.y())){
-                if(e.button()==GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                    id.moved=false;
-                    id.w=id.h=0;
-                    save();
-                    return true;
-                }
-                dragging=id;
-                gripX=e.x()-b.x();gripY=e.y()-b.y();
-                initiated=true;
-                return true;
-            }
+        if(mc.player==null||mc.level==null)return false;
+        Widget id=pick(e.x(),e.y(),mc.getWindow().getGuiScaledWidth(),mc.getWindow().getGuiScaledHeight());
+        if(id==null)return false;
+        if(e.button()==GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            id.moved=false;id.percent=100;
+            id.w=id.h=0;
+            save();
+            return true;
         }
-        return false;
+        dragging=id;
+        gripX=e.x()-id.x;gripY=e.y()-id.y;
+        initiated=true;
+        return true;
     }
     private static boolean drag(MouseButtonEvent e){
         if(dragging==null || e.button()!=GLFW.GLFW_MOUSE_BUTTON_LEFT)return false;
@@ -226,7 +274,7 @@ public final class VisionHudLayout {
         int w=mc.getWindow().getGuiScaledWidth(),h=mc.getWindow().getGuiScaledHeight();
         int usableW=Math.max(1,w-dragging.w),usableH=Math.max(1,h-dragging.h);
         int xx=(int)Math.round(Math.max(0,Math.min(usableW,e.x()-gripX)));
-        int yy=(int)Math.round(Math.max(0,Math.min(usableH,e.y()-gripY)));
+        int yy=(int)Math.round(Math.max(0,Math.min(Math.min(usableH,h-22),e.y()-gripY)));
         dragging.moved=true;
         dragging.xRatio=xx/(float)usableW; dragging.yRatio=yy/(float)usableH;
         dragging.x=xx;dragging.y=yy;
@@ -246,6 +294,8 @@ public final class VisionHudLayout {
             p.load(in);
             for(Widget id:Widget.values()){
                 String prefix=id.name().toLowerCase(java.util.Locale.ROOT)+".";
+                try{id.percent=Math.clamp(Integer.parseInt(p.getProperty(prefix+"size","100")),50,250);}
+                catch(NumberFormatException ignored){id.percent=100;}
                 if(!Boolean.parseBoolean(p.getProperty(prefix+"moved","false")))continue;
                 float x=Float.parseFloat(p.getProperty(prefix+"x","0"));
                 float y=Float.parseFloat(p.getProperty(prefix+"y","0"));
@@ -259,6 +309,7 @@ public final class VisionHudLayout {
         Properties p=new Properties();
         for(Widget id:Widget.values()){
             String prefix=id.name().toLowerCase(java.util.Locale.ROOT)+".";
+            p.setProperty(prefix+"size",Integer.toString(id.percent));
             p.setProperty(prefix+"moved",Boolean.toString(id.moved));
             p.setProperty(prefix+"x",Float.toString(id.xRatio));
             p.setProperty(prefix+"y",Float.toString(id.yRatio));
@@ -271,7 +322,7 @@ public final class VisionHudLayout {
         }catch(Exception ex){System.err.println("[VisionMod] HUD layout save: "+ex);}
     }
     public static void reset() {
-        for(Widget id:Widget.values()){id.moved=false;id.w=0;id.h=0;}
+        for(Widget id:Widget.values()){id.moved=false;id.percent=100;id.w=0;id.h=0;}
         save();
     }
 }

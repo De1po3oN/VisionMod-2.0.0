@@ -19,6 +19,13 @@ public final class VisionAdvanced {
     public static boolean noMovement;
     public static boolean pearlClutch;
     public static boolean crystalOptimizer;
+    public static boolean crosshairOutline=true;
+    public static boolean waypoints=false;
+    public static int lyricSize=100;
+    public static int lyricColor=0xFFF4F1FF;
+    public static int hitTint=0;
+    public static int worldTop=0;
+    public static int worldBottom=0;
     public static boolean rocketTimer;
     public static boolean shulkerGrid = false;
 
@@ -33,6 +40,13 @@ public final class VisionAdvanced {
             noMovement = Boolean.parseBoolean(p.getProperty("noMovement", "false"));
             pearlClutch = Boolean.parseBoolean(p.getProperty("pearlClutch", "false"));
             crystalOptimizer = Boolean.parseBoolean(p.getProperty("crystalOptimizer", "false"));
+            crosshairOutline=Boolean.parseBoolean(p.getProperty("crosshairOutline","true"));
+            waypoints=Boolean.parseBoolean(p.getProperty("waypoints","false"));
+            lyricSize=Math.clamp(Integer.parseInt(p.getProperty("lyricSize",Integer.toString(100))),50,200);
+            lyricColor=Integer.parseInt(p.getProperty("lyricColor",Integer.toString(0xFFF4F1FF)));
+            hitTint=Integer.parseInt(p.getProperty("hitTint",Integer.toString(0)));
+            worldTop=Integer.parseInt(p.getProperty("worldTop",Integer.toString(0)));
+            worldBottom=Integer.parseInt(p.getProperty("worldBottom",Integer.toString(0)));
             rocketTimer = Boolean.parseBoolean(p.getProperty("rocketTimer", "false"));
             shulkerGrid = Boolean.parseBoolean(p.getProperty("shulkerGrid", "false"));
             int n = Integer.parseInt(p.getProperty("totemAnimationPercent", "75"));
@@ -48,6 +62,13 @@ public final class VisionAdvanced {
             p.setProperty("noMovement", Boolean.toString(noMovement));
             p.setProperty("pearlClutch", Boolean.toString(pearlClutch));
             p.setProperty("crystalOptimizer", Boolean.toString(crystalOptimizer));
+            p.setProperty("crosshairOutline",String.valueOf(crosshairOutline));
+            p.setProperty("waypoints",String.valueOf(waypoints));
+            p.setProperty("lyricSize",String.valueOf(lyricSize));
+            p.setProperty("lyricColor",String.valueOf(lyricColor));
+            p.setProperty("hitTint",String.valueOf(hitTint));
+            p.setProperty("worldTop",String.valueOf(worldTop));
+            p.setProperty("worldBottom",String.valueOf(worldBottom));
             p.setProperty("rocketTimer", Boolean.toString(rocketTimer));
             p.setProperty("shulkerGrid", Boolean.toString(shulkerGrid));
             p.setProperty("totemAnimationPercent", Integer.toString(totemAnimationPercent));

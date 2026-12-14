@@ -53,7 +53,7 @@ public final class VisionExtrasScreen extends Screen {
         }
         if (VisionMenuTheme.inside(mx,my,x+12,y+165,312,19)) { secondPage=!secondPage;return true; }
         if (VisionMenuTheme.inside(mx,my,x+12,y+190,99,19)) { minecraft.setScreen(new VisionCrosshairEditorScreen()); return true; }
-        if (VisionMenuTheme.inside(mx,my,x+119,y+190,99,19)) { VisionExtras.cycleOutlineColor(); return true; }
+        if (VisionMenuTheme.inside(mx,my,x+119,y+190,99,19)) { minecraft.setScreen(OreColorPickerScreen.outline(this)); return true; }
         if (VisionMenuTheme.inside(mx,my,x+226,y+190,98,19)) { VisionExtras.cycleZoom(); return true; }
         if (VisionMenuTheme.inside(mx,my,x+12,y+209,312,18)) { minecraft.setScreen(new VisionScreen()); return true; }
         return super.mouseClicked(click,doubled);

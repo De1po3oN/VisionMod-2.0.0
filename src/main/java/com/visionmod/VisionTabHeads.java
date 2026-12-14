@@ -37,21 +37,22 @@ public final class VisionTabHeads {
             var infos=mc.getConnection().getOnlinePlayers();
             int max=Math.min(12,infos.size());
             if(max==0)return;
-            var pos=VisionHudLayout.place(VisionHudLayout.Widget.TAB,
-                8,26,118,22+max*16);
-            int x=pos.x(),y=pos.y(),w=pos.width(),h=pos.height();
-            VisionHudTheme.panel(g,x,y,w,h,VisionMenuTheme.PURPLE);
-            g.drawString(mc.font,"ИГРОКИ  "+infos.size(),x+7,y+7,VisionMenuTheme.CYAN);
-            int index=0;
-            for(PlayerInfo info:infos){
-                if(index>=max)break;
-                int py=y+19+index*16;
-                PlayerFaceRenderer.draw(g,info.getSkin(),x+6,py,13);
-                String name=info.getProfile().name();
-                while(!name.isEmpty()&&mc.font.width(name)>w-27)
-                    name=name.substring(0,name.length()-1);
-                g.drawString(mc.font,name,x+24,py+3,0xFFF2F4FC);
-                index++;
+            try(var pos=VisionHudLayout.draw(g,VisionHudLayout.Widget.TAB,
+                8,26,118,22+max*16)){
+                int x=pos.x(),y=pos.y(),w=pos.width(),h=pos.height();
+                VisionHudTheme.panel(g,x,y,w,h,VisionMenuTheme.PURPLE);
+                g.drawString(mc.font,"ИГРОКИ  "+infos.size(),x+7,y+7,VisionMenuTheme.CYAN);
+                int index=0;
+                for(PlayerInfo info:infos){
+                    if(index>=max)break;
+                    int py=y+19+index*16;
+                    PlayerFaceRenderer.draw(g,info.getSkin(),x+6,py,13);
+                    String name=info.getProfile().name();
+                    while(!name.isEmpty()&&mc.font.width(name)>w-27)
+                        name=name.substring(0,name.length()-1);
+                    g.drawString(mc.font,name,x+24,py+3,0xFFF2F4FC);
+                    index++;
+                }
             }
         });
     }
