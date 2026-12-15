@@ -21,7 +21,9 @@ public record SystemMediaTrack(String provider,String title,String artist,long p
         playbackRate=Double.isFinite(playbackRate)&&playbackRate>0?Math.clamp(playbackRate,.25,4):1;
     }
     /** Stable public track path, without playlist context, playback time or tracking parameters. */
-    public String soundCloudPath() {
+    public String soundCloudPath() { return soundCloudPath(sourceUrl); }
+    static String soundCloudPath(String sourceUrl) {
+        if (sourceUrl == null || sourceUrl.isBlank()) return "";
         try {
             URI url = URI.create(sourceUrl);
             String host = url.getHost();

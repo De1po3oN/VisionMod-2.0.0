@@ -13,7 +13,7 @@ else
 fi
 printf '527175ca6d81050b53bdd4c457a6d6e017626b0e  %s\n' "$gson" | sha1sum -c -
 "$javac_bin" -encoding UTF-8 --release 21 -cp "$gson" -d "$work/classes" \
-  src/main/java/com/visionmod/{LrcTimeline,LyricsResult,LyricsSearch,SystemMediaTrack,SystemMediaReader,BoundedLyricsBody,DashboardLayout,PanelLayout,EffectMath,HudPacking,HotbarTween,FastScrollGesture,PetMotion,WorldLyricMotion,LyricEntrance,SpearLungeTrigger}.java tests/CoreRegressionTest.java tests/PetMotionRegressionTest.java tests/WorldLyricMotionTest.java tests/LyricEntranceTest.java tests/SpearLungeTriggerTest.java
+  src/main/java/com/visionmod/{LrcTimeline,LyricsResult,LyricsSearch,LyricVersions,SystemMediaTrack,SystemMediaReader,BoundedLyricsBody,DashboardLayout,PanelLayout,EffectMath,HudPacking,HotbarTween,FastScrollGesture,PetMotion,WorldLyricMotion,LyricEntrance,SpearLungeTrigger}.java tests/CoreRegressionTest.java tests/PetMotionRegressionTest.java tests/WorldLyricMotionTest.java tests/LyricEntranceTest.java tests/SpearLungeTriggerTest.java
 "$java_bin" -ea -cp "$work/classes:$gson" CoreRegressionTest "$@"
 "$java_bin" -ea -cp "$work/classes" PetMotionRegressionTest
 "$java_bin" -ea -cp "$work/classes" WorldLyricMotionTest
@@ -22,10 +22,11 @@ printf '527175ca6d81050b53bdd4c457a6d6e017626b0e  %s\n' "$gson" | sha1sum -c -
 
 "$javac_bin" -encoding UTF-8 --release 21 -cp "$gson:$work/classes" -d "$work/classes" \
   tests/stubs/net/minecraft/client/Minecraft.java tests/stubs/net/fabricmc/loader/api/FabricLoader.java \
-  src/main/java/com/visionmod/{VisionLyricsSource,VisionLyricsLookup,LyricsHttp,YandexLyricsClient,YandexMusicAccess}.java tests/LyricsSourceTest.java tests/LyricsLookupRegressionTest.java tests/MultiLyricsRegressionTest.java
+  src/main/java/com/visionmod/{VisionLyricsSource,VisionLyricsLookup,LyricsHttp,YandexLyricsClient,YandexMusicAccess}.java tests/LyricsSourceTest.java tests/LyricsLookupRegressionTest.java tests/MultiLyricsRegressionTest.java tests/LyricVersionsTest.java
 "$java_bin" -ea -Dvisionmod.test.config="$work/config" -cp "$work/classes:$gson" LyricsSourceTest
 "$java_bin" -ea -cp "$work/classes:$gson" com.visionmod.LyricsLookupRegressionTest
 "$java_bin" -ea -cp "$work/classes:$gson" com.visionmod.MultiLyricsRegressionTest
+"$java_bin" -ea -Dvisionmod.test.config="$work/config" -cp "$work/classes:$gson" com.visionmod.LyricVersionsTest
 
 "$javac_bin" -encoding UTF-8 --release 21 -cp "$work/classes" -d "$work/classes" \
   tests/stubs/com/mojang/blaze3d/vertex/*.java tests/stubs/net/minecraft/resources/Identifier.java \

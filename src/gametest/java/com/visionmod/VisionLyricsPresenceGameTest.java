@@ -94,6 +94,7 @@ final class VisionLyricsPresenceGameTest {
             check(!YandexMusicAccess.connected(),"Editing a token field submitted it before connection");
         });
         VisualWorldGameTest.capture(context,"25-yandex-access-editor");
+        runVocals(context);
         runManualImport(context);
         context.setScreen(()->null);
         context.runOnClient(mc->{VisionLyricsSource.clearMediaTrack();VisionExtendedFeatures.setCustomText("");mc.options.hideGui=false;});
@@ -130,6 +131,67 @@ final class VisionLyricsPresenceGameTest {
         });
         context.waitFor(mc->VisionPresenceClient.confirmed(mc.player.getUUID()),100);
         System.out.println("[VisionMod][LYRICS_PRESENCE] PASS: player-anchored world plane, immediate timed seek, blank interval, plain words and actual paging/Yandex editor, server handshake/withdraw/restore, real name tag/TAB hooks and unknown-player exclusion");
+    }
+
+    private static void runVocals(ClientGameTestContext context) throws Exception {
+        context.runOnClient(mc -> {
+            var vocals=java.util.List.of(
+                new LyricsResult.Vocal("Север — Рассвет",new LyricsResult("[00:01]Утро\n[00:04]Рассвет","","Fixture",90000)),
+                new LyricsResult.Vocal("Юг — Море",new LyricsResult("[00:01]Волны\n[00:08]Море\n[00:10]Прибой\n[00:28]Прилив\n[00:48]Отлив","","Fixture",110000)));
+            var mix=LyricVersions.parse(LyricsSearch.query("SoundCloud","Север — Рассвет x Юг — Море (мешап)")).combine(vocals,0);
+            try {
+                var field=VisionLyricsLookup.class.getDeclaredField("CACHE");field.setAccessible(true);
+                @SuppressWarnings("unchecked") var cache=(java.util.Map<String,LyricsResult>)field.get(null);
+                cache.put("Микс\nРассвет x Море\n0",mix);
+            } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            VisionLyricsSource.receiveMediaTrack("Test","Микс","Рассвет x Море",37000,true);
+        });
+        context.setScreen(VisionLyricsScreen::new);
+        context.waitTicks(2);
+        double[] open=context.computeOnClient(mc->{
+            var screen=(VisionLyricsScreen)mc.screen;
+            return new double[]{screen.x+screen.w-140,screen.y+screen.h-19};
+        });
+        GuiTestInput.click(context,open[0],open[1],0);
+        context.waitTicks(2);
+        double[] pos=context.computeOnClient(mc->{
+            check(mc.screen instanceof VisionVocalScreen,"Vocal picker missing");
+            var screen=(VisionVocalScreen)mc.screen;
+            return new double[]{screen.x+screen.w-29,screen.layout.bodyTop(),screen.x+screen.w*.75};
+        });
+        GuiTestInput.click(context,pos[0],pos[1]+54,0);
+        GuiTestInput.click(context,pos[0],pos[1]+81,0);
+        context.waitTicks(2);
+        VisualWorldGameTest.capture(context,"57-vocal-picker");
+        GuiTestInput.click(context,pos[2],pos[1]+110,0);
+        context.waitTicks(2);
+        context.runOnClient(mc->{
+            check(mc.screen instanceof VisionLyricsScreen && "Море".equals(VisionWorldLyrics.lastRenderedText()),"Vocal cue alignment failed");
+            VisionLyricsSource.receiveMediaTrack("Test","Микс","Рассвет x Море",39000,true);
+        });
+        context.waitTicks(2);
+        context.runOnClient(mc -> check("Прибой".equals(VisionWorldLyrics.lastRenderedText()),"Selected vocal failed to follow seek"));
+        context.runOnClient(mc->VisionLyricsSource.receiveMediaTrack("Test","Микс","Рассвет x Море",53000,true));
+        GuiTestInput.click(context,open[0],open[1],0);
+        context.waitTicks(2);
+        GuiTestInput.click(context,pos[0],pos[1]+81,0);
+        context.waitTicks(2);
+        VisualWorldGameTest.capture(context,"59-vocal-tempo");
+        double left=context.computeOnClient(mc->{
+            var screen=(VisionVocalScreen)mc.screen;
+            return screen.x+screen.w*.25;
+        });
+        GuiTestInput.click(context,left,pos[1]+110,0);
+        context.waitTicks(2);
+        context.runOnClient(mc->{
+            check(mc.screen instanceof VisionLyricsScreen && "Прилив".equals(VisionWorldLyrics.lastRenderedText()),"Second anchor");
+            VisionLyricsSource.receiveMediaTrack("Test","Микс","Рассвет x Море",69000,true);
+        });
+        context.setScreen(()->null);
+        context.waitTicks(2);
+        context.runOnClient(mc -> check("Отлив".equals(VisionWorldLyrics.lastRenderedText()),"Two-point tempo did not follow later seek"));
+        VisualWorldGameTest.capture(context,"58-vocal-world");
+        System.out.println("[VisionMod][VOCALS] PASS: second song and line, alignment at 37s and 53s, seek to 69s, world text");
     }
 
     private static void runManualImport(ClientGameTestContext context)throws Exception{

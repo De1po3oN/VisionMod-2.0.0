@@ -16,6 +16,16 @@ final class LyricsHttp {
         private final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(14);
         private final ArrayList<CompletableFuture<?>> requests=new ArrayList<>();
         private boolean cancelled;
+        private volatile boolean catalogBlocked, yandexBlocked;
+        boolean catalogBlocked() { return catalogBlocked; }
+        boolean yandexBlocked() { return yandexBlocked; }
+        boolean deniedCatalog(int code) {
+            if (code == 401 || code == 403 || code == 429 || code == 451) catalogBlocked = true;
+            return catalogBlocked;
+        }
+        void yandexStatus(int code) {
+            if (code == 401 || code == 403 || code == 429 || code == 451) yandexBlocked = true;
+        }
         synchronized <T> CompletableFuture<T> watch(CompletableFuture<T> request){if(cancelled)request.cancel(true);else requests.add(request);return request;}
         synchronized boolean cancelled(){return cancelled;}
         long remainingNanos(){return deadline-System.nanoTime();}

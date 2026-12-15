@@ -48,6 +48,8 @@ while ($true) {
                 $position = 0
                 $duration = 0
                 $positionKnown = $false
+                $stampMs = 0
+                $ageMs = 0
                 try {
                     $timeline = $session.GetTimelineProperties()
                     if ($null -ne $timeline) {
@@ -56,14 +58,15 @@ while ($true) {
                         $stamp = [DateTimeOffset]$timeline.LastUpdatedTime
                         $positionKnown = $stamp.Year -ge 2000
                         if (-not $paused -and $positionKnown) {
-                            $position += [Math]::Max(0, ([DateTimeOffset]::Now - $stamp).TotalMilliseconds) * $rate
+                            $stampMs = $stamp.ToUnixTimeMilliseconds()
+                            $ageMs = [Math]::Max(0, ([DateTimeOffset]::Now - $stamp).TotalMilliseconds)
                         }
                         if ($duration -gt 0) { $position = [Math]::Min($position, $duration) }
                     }
                 } catch { $positionKnown = $false; $position = 0 }
                 $artist = $media.Artist
                 if ([string]::IsNullOrWhiteSpace($artist)) { $artist = $media.AlbumArtist }
-                $payload = @{ provider=$session.SourceAppUserModelId; title=$title; artist=[string]$artist; positionMs=[long]$position; paused=$paused; durationMs=[long][Math]::Max(0,$duration); rate=[double]$rate; positionKnown=$positionKnown }
+                $payload = @{ provider=$session.SourceAppUserModelId; title=$title; artist=[string]$artist; positionMs=[long]$position; paused=$paused; durationMs=[long][Math]::Max(0,$duration); rate=[double]$rate; positionKnown=$positionKnown; stampMs=[long]$stampMs; ageMs=[long]$ageMs }
                 break
             } catch { continue }
         }
@@ -72,5 +75,5 @@ while ($true) {
     } catch {
         [Console]::WriteLine('{}') # Transient session change; poll again without restarting the worker.
     }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 250
 }

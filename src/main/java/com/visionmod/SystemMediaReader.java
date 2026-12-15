@@ -59,13 +59,30 @@ public final class SystemMediaReader implements AutoCloseable {
             }
         }
     }
-    private static SystemMediaTrack decodeWindows(String line)throws IOException{
+    private SystemMediaTrack lastWindows;
+    private long lastStamp;
+    private boolean movingPosition;
+
+    SystemMediaTrack decodeWindows(String line)throws IOException{
         JsonObject doc=JsonParser.parseString(line).getAsJsonObject();
         if(doc.has("error"))throw new IOException("Windows media API returned an error");
-        if(!doc.has("title"))return null;
-        return new SystemMediaTrack(text(doc,"provider"),text(doc,"title"),text(doc,"artist"),
+        if(!doc.has("title")){lastWindows=null;return null;}
+        var track = new SystemMediaTrack(text(doc,"provider"),text(doc,"title"),text(doc,"artist"),
             doc.get("positionMs").getAsLong(),doc.get("paused").getAsBoolean(),doc.get("durationMs").getAsLong(),
             doc.get("rate").getAsDouble(),doc.get("positionKnown").getAsBoolean(),text(doc,"url"));
+        // WinRT usually gives a fixed position and its observation time. Some players advance
+        // Position themselves while keeping the timestamp. Adding age then counts playback twice.
+        long stamp = doc.has("stampMs") ? doc.get("stampMs").getAsLong() : 0;
+        if (lastWindows == null || stamp != lastStamp || !track.title().equals(lastWindows.title())
+                || !track.artist().equals(lastWindows.artist()) || !track.provider().equals(lastWindows.provider())) {
+            movingPosition = false;
+        } else if (track.positionMs() != lastWindows.positionMs()) movingPosition = true;
+        lastWindows = track;
+        lastStamp = stamp;
+        if (!track.positionKnown() || track.paused() || movingPosition || !doc.has("ageMs")) return track;
+        long age = Math.clamp(doc.get("ageMs").getAsLong(), 0, 86_400_000L);
+        long position = track.positionMs() + Math.round(age*track.playbackRate());
+        return track.atPosition(track.durationMs() > 0 ? Math.min(position,track.durationMs()) : position);
     }
     private static String text(JsonObject doc,String key){
         if(!doc.has(key)||doc.get(key).isJsonNull())return "";
@@ -125,7 +142,7 @@ public final class SystemMediaReader implements AutoCloseable {
             if(choice!=null)preferred=choice.provider();
             if(closed)return;
             sink.accept(choice,observedNanos);
-            if(!closed)Thread.sleep(500);
+            if(!closed)Thread.sleep(choice == null ? 500 : 300);
         }
     }
     private String property(String player,String method,String... properties)throws IOException,InterruptedException{

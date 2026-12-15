@@ -12,7 +12,7 @@ public final class LrcTimeline {
     private static final Pattern TAG = Pattern.compile("\\[" + TIMESTAMP + "\\]");
     private static final Pattern WORD_TAG = Pattern.compile("<" + TIMESTAMP + ">");
     private static final Pattern OFFSET = Pattern.compile("(?im)^\\s*\\[offset:([+-]?\\d{1,8})\\]\\s*$");
-    private record Line(long millis, String text) {}
+    record Line(long millis, String text) {}
     public static final LrcTimeline EMPTY = new LrcTimeline(List.of());
     private final List<Line> lines;
     private LrcTimeline(List<Line> lines) { this.lines = List.copyOf(lines); }
@@ -21,6 +21,22 @@ public final class LrcTimeline {
     public boolean hasWords() { return lines.stream().anyMatch(line -> !line.text.isBlank()); }
     public String words() {
         return String.join("\n", lines.stream().map(Line::text).filter(line -> !line.isBlank()).toList());
+    }
+
+    List<Line> vocalLines() {
+        return lines.stream().filter(line -> !line.text.isBlank()).toList();
+    }
+
+    /** Apply a uniform tempo change to real, offset-corrected cues, including silent gaps. */
+    String retime(double scale) {
+        var text = new StringBuilder();
+        var format = new java.util.Formatter(text, java.util.Locale.ROOT);
+        for (Line line : lines) {
+            long ms = Math.round(line.millis * scale);
+            if (ms >= 60_000_000) return "";
+            format.format("[%02d:%02d.%03d]%s\n", ms / 60000, ms / 1000 % 60, ms % 1000, line.text);
+        }
+        return text.toString();
     }
 
     public static LrcTimeline parse(String lrc) {

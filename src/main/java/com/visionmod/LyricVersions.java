@@ -1,0 +1,100 @@
+package com.visionmod;
+
+import com.visionmod.LyricsResult.Vocal;
+import com.visionmod.LyricsSearch.Query;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/** The exact recording is always searched before any of these alternatives. */
+record LyricVersions(Kind kind, List<Query> parts) {
+    enum Kind { ORIGINAL, TAGGED, FASTER, SLOWER, EDIT, MASHUP }
+    private static final String FAST = "sped[ -]*up|speed[ -]*up|speeded[ -]*up|nightcore|ускоренн[а-яё]*|ускорено|спидап";
+    private static final String SLOW = "slow(?:ed)?(?:[ -]*down)?|замедлен[а-яё]*|слоу(?:д)?";
+    private static final String MIX = "mash[ -]*up|м[еэ]ш[ -]*ап";
+    private static final String EDIT = "remix|rmx|ремикс|edit|эдит|bootleg|rework|flip|radio edit";
+    private static final String TAG = "tik[ -]*tok|тик[ -]*ток|bass[ -]*boosted|reverb|8d";
+    private static final String ALL = FAST + "|" + SLOW + "|" + MIX + "|" + EDIT + "|" + TAG;
+    private static final Pattern BRACKET = Pattern.compile("[\\[(]([^\\[\\]()]+)[\\])]");
+    private static final Pattern TRAILING = Pattern.compile("(?iu)(?:\\s+[-–—|]\\s+|\\s+)(?:(?:super|ultra|very|сильно)\\s+)?(?:"
+        + ALL + ")(?:(?:\\s*[+&]\\s*|\\s+and\\s+)reverb)?(?:\\s+(?:version|версия|audio|mix))?\\s*$");
+    private static final Pattern TITLE_PAIR = Pattern.compile("(?iu)\\s+(?:x|х|vs\\.?|versus)\\s+|\\s*×\\s*");
+    private static final Pattern MIX_PAIR = Pattern.compile("(?iu)\\s+(?:x|х|vs\\.?|versus|&|\\+|/|и)\\s+|\\s*×\\s*");
+    private static final Pattern DASH = Pattern.compile("\\s+[-–—|]\\s+");
+    private static final Pattern FASTER = word(FAST), SLOWER = word(SLOW), MASHUP = word(MIX), REMIX = word(EDIT), MOD = word(ALL);
+
+    private static Pattern word(String options) {
+        return Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])(?:" + options + ")(?![\\p{L}\\p{N}])");
+    }
+
+    static LyricVersions parse(Query input) {
+        String name = input.title();
+        // Browsers sometimes turn "Song - Sped Up" into an inferred artist and title.
+        if (!input.unsplitTitle().isBlank() && MOD.matcher(name).matches()) name = input.unsplitTitle();
+        var tags = new StringBuilder();
+        name = BRACKET.matcher(name).replaceAll(match -> {
+            if (!MOD.matcher(match.group(1)).find()) return java.util.regex.Matcher.quoteReplacement(match.group());
+            tags.append(' ').append(match.group(1));
+            return " ";
+        }).strip().replaceAll("\\s+", " ");
+        for (int i = 0; i < 3; i++) {
+            var suffix = TRAILING.matcher(name);
+            if (!suffix.find()) break;
+            tags.append(' ').append(suffix.group());
+            name = name.substring(0, suffix.start()).strip();
+        }
+        boolean mix = MASHUP.matcher(tags).find();
+        boolean fast = FASTER.matcher(tags).find(), slow = SLOWER.matcher(tags).find();
+        Kind kind = mix ? Kind.MASHUP : REMIX.matcher(tags).find() || (fast && slow) ? Kind.EDIT
+            : fast ? Kind.FASTER : slow ? Kind.SLOWER : !tags.isEmpty() ? Kind.TAGGED : Kind.ORIGINAL;
+
+        String artist = name.equals(input.artist()) && !input.unsplitTitle().isBlank() ? "" : input.artist();
+        Pattern separator = mix ? MIX_PAIR : TITLE_PAIR;
+        // Distinguish "A x B - One x Two" from "A - One x B - Two".
+        String[] pair = DASH.split(name, -1);
+        if (pair.length == 2 && (!separator.matcher(name).find() || separator.matcher(pair[1]).find())) {
+            artist = pair[0];
+            name = pair[1];
+        }
+        String[] songs = separator.split(name);
+        if (songs.length > 1) {
+            String[] artists = MIX_PAIR.split(artist);
+            var parts = new ArrayList<Query>();
+            for (int i = 0; i < Math.min(3, songs.length); i++) {
+                String credit = artists.length == songs.length ? artists[i] : "";
+                // The first artist may already have been extracted from a browser title.
+                if (i == 0 && DASH.matcher(songs[1]).find() && !DASH.matcher(songs[0]).find()) credit = artist;
+                Query song = LyricsSearch.query(credit, songs[i]);
+                if (!song.title().isBlank() && !parts.contains(song)) parts.add(song);
+            }
+            return new LyricVersions(Kind.MASHUP, List.copyOf(parts));
+        }
+        if (name.isBlank() || (kind == Kind.ORIGINAL && name.equals(input.title()))) return new LyricVersions(Kind.ORIGINAL, List.of());
+        return new LyricVersions(kind, List.of(new Query(artist, name)));
+    }
+
+    static String label(Query q) {
+        return q.artist().isBlank() ? q.title() : q.artist() + " — " + q.title();
+    }
+
+    /** Never splice the clocks of different recordings or time a plain text by line count. */
+    LyricsResult combine(List<Vocal> found, long length) {
+        if (found.isEmpty()) return LyricsResult.EMPTY;
+        Vocal first = found.getFirst();
+        LyricsResult song = first.song();
+        String timed = "";
+        if (kind != Kind.MASHUP && !song.timed().isBlank() && length > 0 && song.durationMs() > 0) {
+            double ratio = (double)length / song.durationMs();
+            if ((kind == Kind.FASTER && ratio >= .60 && ratio < 1) || (kind == Kind.SLOWER && ratio > 1 && ratio <= 1.65)) {
+                timed = LrcTimeline.parse(song.timed()).retime(ratio);
+                // A subsequent manual offset must retain the corrected tempo.
+                if (!timed.isEmpty()) found = List.of(new Vocal(first.label(),
+                    new LyricsResult(timed, song.plain(), song.source(), length)));
+            } else if (Math.abs(length - song.durationMs()) <= 5000 && Math.abs(1-ratio) <= .04) {
+                timed = song.timed();
+            }
+        }
+        String source = (timed.isEmpty() ? "Вокал · " : "≈ ") + first.label();
+        return new LyricsResult(timed, song.plain(), source, length, found);
+    }
+}

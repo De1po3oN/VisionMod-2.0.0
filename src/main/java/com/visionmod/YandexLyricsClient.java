@@ -20,11 +20,12 @@ final class YandexLyricsClient {
         return fetch(service,query,duration,token,flight,"");
     }
     static CompletableFuture<LyricsResult> fetch(URI service,LyricsSearch.Query query,long duration,String token,LyricsHttp.Flight flight,String sourceUrl){
-        if(token.isBlank())return CompletableFuture.completedFuture(LyricsResult.EMPTY);
+        if(token.isBlank() || flight.yandexBlocked())return CompletableFuture.completedFuture(LyricsResult.EMPTY);
         String known=trackId(sourceUrl);
         if(!known.isBlank())return bothFormats(service,known,token,flight);
         URI search=service.resolve("/search?type=track&page=0&nocorrect=true&text="+LyricsHttp.encode(query.artist()+" "+query.title()));
         return LyricsHttp.get(search,token,flight).thenCompose(reply->{
+            flight.yandexStatus(reply.code());
             if(!allowed(reply.code(),token))return CompletableFuture.completedFuture(LyricsResult.EMPTY);
             return selectLyrics(service,tracks(reply.text(),query,duration),0,token,flight,LyricsResult.EMPTY);
         });
@@ -37,6 +38,7 @@ final class YandexLyricsClient {
         if (index >= tracks.size() || flight.cancelled() || flight.remainingNanos() <= 0)
             return CompletableFuture.completedFuture(plain);
         return bothFormats(service, tracks.get(index).id(), token, flight).thenCompose(found -> {
+            found = found.withDuration(tracks.get(index).durationMs());
             if (!found.timed().isBlank()) return CompletableFuture.completedFuture(found);
             return selectLyrics(service, tracks, index + 1, token, flight, plain.hasText() ? plain : found);
         }).exceptionallyCompose(error -> plain.hasText() && !flight.cancelled()
@@ -54,7 +56,7 @@ final class YandexLyricsClient {
         var candidates = tracks(json, query, duration);
         return candidates.isEmpty() ? "" : candidates.getFirst().id();
     }
-    private record Candidate(String id, List<String> artists, double difference, int penalty) {}
+    private record Candidate(String id, List<String> artists, double difference, int penalty, long durationMs) {}
 
     private static List<Candidate> tracks(String json,LyricsSearch.Query query,long duration){
         JsonObject root=JsonParser.parseString(json).getAsJsonObject();
@@ -77,7 +79,7 @@ final class YandexLyricsClient {
             double difference=LyricsSearch.durationDifference(item,"durationMs",duration);
             if(difference>5000)continue;
             String id=text(item,"id");if(!id.matches("[0-9]{1,20}"))continue;
-            matches.add(new Candidate(id,artists,difference,penalty));
+            matches.add(new Candidate(id,artists,difference,penalty,LyricsSearch.lengthMs(item,"durationMs",1)));
         }
         matches.sort(Comparator.comparingDouble(candidate -> candidate.difference() + candidate.penalty() * 500));
         if (matches.isEmpty()) return List.of();
@@ -98,9 +100,11 @@ final class YandexLyricsClient {
         return selected;
     }
     private static CompletableFuture<LyricsResult> words(URI service,String id,String format,String token,LyricsHttp.Flight flight){
+        if (flight.yandexBlocked()) return CompletableFuture.completedFuture(LyricsResult.EMPTY);
         long timestamp=Instant.now().getEpochSecond();
         URI uri=service.resolve("/tracks/"+id+"/lyrics?format="+format+"&timeStamp="+timestamp+"&sign="+LyricsHttp.encode(sign(id,timestamp)));
         return LyricsHttp.get(uri,token,flight).thenCompose(reply->{
+            flight.yandexStatus(reply.code());
             if(!allowed(reply.code(),token))return CompletableFuture.completedFuture(LyricsResult.EMPTY);
             var root=JsonParser.parseString(reply.text());
             if(!root.isJsonObject()||!root.getAsJsonObject().has("result")||!root.getAsJsonObject().get("result").isJsonObject())return CompletableFuture.completedFuture(LyricsResult.EMPTY);

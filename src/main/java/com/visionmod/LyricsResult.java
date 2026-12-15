@@ -1,9 +1,19 @@
 package com.visionmod;
 
 /** Actual words and their provenance. Plain words never acquire invented timestamps. */
-public record LyricsResult(String timed,String plain,String source) {
+public record LyricsResult(String timed, String plain, String source, long durationMs, java.util.List<Vocal> vocals) {
+    /** An original is not a timeline for the whole mix. Keep its cues available for manual alignment. */
+    public record Vocal(String label, LyricsResult song) {}
+    public LyricsResult(String timed, String plain, String source) { this(timed, plain, source, 0); }
+    public LyricsResult(String timed, String plain, String source, long durationMs) {
+        this(timed, plain, source, durationMs, java.util.List.of());
+    }
+    public LyricsResult withDuration(long ms) {
+        return hasText() && ms > 0 ? new LyricsResult(timed, plain, source, ms, vocals) : this;
+    }
     public static final LyricsResult EMPTY=new LyricsResult("","","");
     public LyricsResult {
+        vocals = java.util.List.copyOf(vocals);
         timed=timed==null?"":timed;plain=plain==null?"":plain;source=source==null?"":source;
         LrcTimeline timeline=LrcTimeline.parse(timed);
         if(!timeline.hasWords())timed="";

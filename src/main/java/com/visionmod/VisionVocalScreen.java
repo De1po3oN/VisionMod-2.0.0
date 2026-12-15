@@ -1,0 +1,133 @@
+package com.visionmod;
+
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+/** Select a vocal without mixing unrelated timelines, or correct missing catalog credits. */
+final class VisionVocalScreen extends VisionPanelScreen {
+    private final VisionLyricsScreen parent;
+    private List<LyricsResult.Vocal> vocals;
+    private List<String> lines = List.of();
+    private int vocal, row;
+    private boolean timed;
+    private EditBox query;
+    private String message = "";
+
+    VisionVocalScreen(VisionLyricsScreen parent) {
+        super("ПОИСК И СИНХРОНИЗАЦИЯ");
+        this.parent = parent;
+    }
+
+    @Override protected void build() {
+        String previous = query == null ? "" : query.getValue();
+        query = new EditBox(font, x+16, layout.bodyTop(), w-171, 20, Component.literal("Исполнитель — Название"));
+        query.setHint(Component.literal("Артист — Трек"));
+        query.setMaxLength(140);
+        query.setValue(previous);
+        addRenderableWidget(query);
+        refresh();
+    }
+
+    private void refresh() {
+        if (vocals == VisionLyricsSource.vocals()) return;
+        vocals = VisionLyricsSource.vocals();
+        message = "";
+        choose(VisionLyricsSource.vocalIndex());
+    }
+
+    private void choose(int index) {
+        if (vocals.isEmpty()) { lines = List.of(); return; }
+        vocal = Math.floorMod(index, vocals.size());
+        var song = vocals.get(vocal).song();
+        timed = !song.timed().isBlank();
+        var cues = LrcTimeline.parse(song.timed()).vocalLines();
+        lines = timed ? cues.stream().map(LrcTimeline.Line::text).toList() : song.plainLines();
+        row = vocal == VisionLyricsSource.vocalIndex() ? Math.min(lines.size()-1,VisionLyricsSource.activeRow(cues)) : 0;
+        message = "";
+    }
+
+    @Override protected void draw(GuiGraphics g,int mx,int my,float delta) {
+        refresh();
+        int top = layout.bodyTop(), half = (w-42)/2;
+        button(g,x+w-147,top,63,20,"Найти",false,mx,my);
+        boolean anchored = VisionLyricsSource.anchored(vocal);
+        button(g,x+w-79,top,63,20,"Авто",!VisionLyricsLookup.manualSearch() && !anchored,mx,my);
+        String status = !message.isEmpty() ? message : !VisionLyricsSource.mediaConnected()
+            ? "Включи песню в плеере." : VisionLyricsLookup.status();
+        if (!lines.isEmpty() && message.isEmpty() && VisionLyricsSource.mediaConnected() && !VisionLyricsLookup.manualSearch()) {
+            status = !timed ? "Без таймкодов · листай строки вручную"
+                : !VisionLyricsSource.positionKnown() ? "Плеер не передаёт позицию песни"
+                : anchored ? "Через 8 с или позже отметь другую строку для темпа"
+                : "Нажми «С этой строки», когда услышишь её";
+        }
+        VisionFonts.fit(g,font,status,x+16,top+27,w-32,VisionMenuTheme.CYAN);
+        if (lines.isEmpty()) {
+            VisionFonts.fit(g,font,"Введи исполнителя и название оригинала.",x+16,top+50,w-32,VisionMenuTheme.WHITE);
+            VisionFonts.fit(g,font,"Для мешапа укажи песню, из которой взят вокал.",x+16,top+68,w-32,VisionMenuTheme.MUTED);
+            return;
+        }
+        selector(g,top+43,vocal,vocals.size(),vocals.get(vocal).label(),mx,my);
+        selector(g,top+70,row,lines.size(),lines.get(row),mx,my);
+        button(g,x+16,top+99,half,22,anchored?"Уточнить темп":"Показать строку",anchored,mx,my);
+        button(g,x+26+half,top+99,half,22,anchored?"Задать заново":"С этой строки",!anchored && timed && VisionLyricsSource.positionKnown(),mx,my);
+        if (layout.bodyBottom()-top >= 151) {
+            String hint = "Колесо мыши над строкой листает текст. «Авто» сбрасывает привязку.";
+            VisionFonts.fit(g,font,hint,x+16,top+135,w-32,VisionMenuTheme.MUTED);
+        }
+    }
+
+    private void selector(GuiGraphics g,int y,int index,int count,String value,int mx,int my) {
+        motion.arrow(g,x+16,y,28,22,false,count>1,mx,my);
+        motion.arrow(g,x+w-44,y,28,22,true,count>1,mx,my);
+        VisionFonts.fit(g,font,(index+1)+"/"+count+"   "+value,x+51,y+7,w-102,VisionMenuTheme.WHITE);
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled) {
+        refresh();
+        int top=layout.bodyTop(), half=(w-42)/2;
+        double mx=e.x(), my=e.y();
+        if (e.button()==0) {
+            if (hit(mx,my,x+w-147,top,63,20)) {
+                message=VisionLyricsLookup.searchOriginal(query.getValue()) ? "" : "Включи песню и введи название оригинала.";
+                return true;
+            }
+            if (hit(mx,my,x+w-79,top,63,20)) {
+                VisionLyricsLookup.automaticSearch();
+                query.setValue("");
+                message="";
+                return true;
+            }
+            if (!lines.isEmpty()) {
+                for (int dir : new int[]{-1,1}) {
+                    int arrow=dir<0 ? x+16 : x+w-44;
+                    if (hit(mx,my,arrow,top+43,28,22)) { if(vocals.size()>1) choose(vocal+dir); return true; }
+                    if (hit(mx,my,arrow,top+70,28,22)) { row=Math.floorMod(row+dir,lines.size()); return true; }
+                }
+                boolean align=hit(mx,my,x+26+half,top+99,half,22);
+                if (!align && hit(mx,my,x+16,top+99,half,22) && VisionLyricsSource.anchored(vocal)) {
+                    if (VisionLyricsSource.refineTempo(vocal,row)) onClose();
+                    else message="Выбери более позднюю строку через 8 с или позже.";
+                    return true;
+                }
+                if (align || hit(mx,my,x+16,top+99,half,22)) {
+                    if (VisionLyricsSource.chooseVocal(vocal,row,align)) onClose();
+                    else message="Нужны таймкоды и позиция плеера.";
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(e,doubled);
+    }
+    @Override public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+        refresh();
+        if (!lines.isEmpty() && dy != 0 && hit(mx,my,x+16,layout.bodyTop()+70,w-32,22)) {
+            row = Math.clamp(row+(dy > 0 ? -1 : 1),0,lines.size()-1);
+            return true;
+        }
+        return super.mouseScrolled(mx,my,dx,dy);
+    }
+    @Override public void onClose() { minecraft.setScreen(parent); }
+}

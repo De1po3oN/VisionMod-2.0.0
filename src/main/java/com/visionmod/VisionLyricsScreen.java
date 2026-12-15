@@ -24,7 +24,9 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
         int row=layout.bodyBottom()-47,half=(w-42)/2;
         boolean timed = !VisionLyricsSource.plainMode() && VisionLyricsSource.hasTimedLyrics();
         if (row > top+117) {
-            String hint = timed ? "+ раньше, − позже · нажми на число для сброса"
+            String hint = VisionLyricsSource.anchored(VisionLyricsSource.vocalIndex()) ? "Для коррекции темпа выбери вторую строку в «Поиске»."
+                : timed ? "+ раньше, − позже · привязка по строкам в «Поиске»"
+                : !VisionLyricsSource.vocals().isEmpty() ? "Выбери вокал и привяжи строку в разделе «Поиск»."
                 : VisionLyricsSource.plainMode() ? "Листай строки стрелками или задай позицию песни."
                 : "Текст появится в мире, когда начнутся слова.";
             line(g,hint,top+91,VisionMenuTheme.MUTED);
@@ -41,11 +43,13 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
             button(g,right+half-28,row,28,22,"+",false,mx,my);
             button(g,right+30,row,half-60,22,(shift>0?"+":"")+shift+" мс",shift!=0,mx,my);
         }
-        button(g,x+16,y+h-29,w-125,20,"Импорт текста и синхронизация",VisionLyricsSource.hasImport(),mx,my);
+        button(g,x+16,y+h-29,w-211,20,w<400?"Импорт":"Импорт и синхронизация",VisionLyricsSource.hasImport(),mx,my);
+        button(g,x+w-187,y+h-29,78,20,"Поиск",!VisionLyricsSource.vocals().isEmpty(),mx,my);
     }
     private void line(GuiGraphics g,String text,int top,int color){VisionFonts.fit(g,font,text,x+16,top,w-32,color);}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
-        if(e.button()==0&&hit(e.x(),e.y(),x+16,y+h-29,w-125,20)){minecraft.setScreen(new VisionManualLyricsScreen(this));return true;}
+        if(e.button()==0&&hit(e.x(),e.y(),x+w-187,y+h-29,78,20)){minecraft.setScreen(new VisionVocalScreen(this));return true;}
+        if(e.button()==0&&hit(e.x(),e.y(),x+16,y+h-29,w-211,20)){minecraft.setScreen(new VisionManualLyricsScreen(this));return true;}
         if(e.button()==0&&hit(e.x(),e.y(),x+w-118,layout.bodyTop(),102,24)){minecraft.setScreen(new VisionLyricStyleScreen(this));return true;}
         if(e.button()==0&&hit(e.x(),e.y(),x+16,layout.bodyTop(),w-140,24)){VisionExtendedFeatures.toggle(3);return true;}
         int row=layout.bodyBottom()-47,half=(w-42)/2,right=x+26+half;
