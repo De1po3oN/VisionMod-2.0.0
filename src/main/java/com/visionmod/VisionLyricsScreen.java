@@ -24,8 +24,8 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
         int row=layout.bodyBottom()-47,half=(w-42)/2;
         boolean timed = !VisionLyricsSource.plainMode() && VisionLyricsSource.hasTimedLyrics();
         if (row > top+117) {
-            String hint = VisionLyricsSource.anchored(VisionLyricsSource.vocalIndex()) ? "Для коррекции темпа выбери вторую строку в «Поиске»."
-                : timed ? "+ раньше, − позже · привязка по строкам в «Поиске»"
+            String hint = VisionLyricsSource.anchored(VisionLyricsSource.vocalIndex()) ? "Изменился темп? Добавь ещё одну метку в «Поиске»."
+                : timed ? "+ раньше, − позже · колесо над сдвигом — шаг 50 мс"
                 : !VisionLyricsSource.vocals().isEmpty() ? "Выбери вокал и привяжи строку в разделе «Поиск»."
                 : VisionLyricsSource.plainMode() ? "Листай строки стрелками или задай позицию песни."
                 : "Текст появится в мире, когда начнутся слова.";
@@ -47,6 +47,15 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
         button(g,x+w-187,y+h-29,78,20,"Поиск",!VisionLyricsSource.vocals().isEmpty(),mx,my);
     }
     private void line(GuiGraphics g,String text,int top,int color){VisionFonts.fit(g,font,text,x+16,top,w-32,color);}
+    @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
+        int half=(w-42)/2;
+        if(dy!=0 && hit(mx,my,x+26+half,layout.bodyBottom()-47,half,22) &&
+                !VisionLyricsSource.plainMode() && VisionLyricsSource.hasTimedLyrics()){
+            VisionLyricsSource.setAdvanceMs(VisionLyricsSource.advanceMs()+(dy>0?50:-50));
+            return true;
+        }
+        return super.mouseScrolled(mx,my,dx,dy);
+    }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
         if(e.button()==0&&hit(e.x(),e.y(),x+w-187,y+h-29,78,20)){minecraft.setScreen(new VisionVocalScreen(this));return true;}
         if(e.button()==0&&hit(e.x(),e.y(),x+16,y+h-29,w-211,20)){minecraft.setScreen(new VisionManualLyricsScreen(this));return true;}

@@ -24,9 +24,9 @@ final class VisionWorldPlaneGameTest {
         context.runOnClient(mc->VisionExtendedFeatures.setCustomText("Текст в мире"));context.waitTicks(1);
         context.runOnClient(mc->{
             check(VisionWorldLyrics.renderedFrames()>before&&VisionWorldLyrics.lastRenderedText().equals("Текст в мире"),"World text did not appear on the next rendered frame");
-            var delta=VisionWorldLyrics.lastAnchor().subtract(mc.player.position());
-            var forward=Vec3.directionFromRotation(0,mc.player.getYRot());
-            check(Math.abs(delta.dot(forward)-WorldLyricMotion.DISTANCE)<.06&&Math.abs(delta.y-WorldLyricMotion.HEIGHT)<.06,"Text is not anchored ahead of the player in world coordinates");
+            assertPlacement(mc,WorldLyricMotion.spot(0));
+            check(Math.abs(mc.gameRenderer.projectPointToScreen(VisionWorldLyrics.lastAnchor()).x)>.4,
+                "Text obscures the crosshair");
         });
         // The first-frame assertion above checks immediate submission. Bright pixel
         // comparisons measure settled geometry, after the 280 ms entrance fade.
@@ -35,6 +35,7 @@ final class VisionWorldPlaneGameTest {
         int close=glyphPixels("19-lyrics-world-first-person");
         check(close>100,"World model produced no visible glyphs: "+close);
         Vec3 anchor=context.computeOnClient(mc->VisionWorldLyrics.lastAnchor());
+        var rotation=context.computeOnClient(mc->VisionWorldLyrics.lastRotation());
         for(CameraType type:new CameraType[]{CameraType.THIRD_PERSON_FRONT,CameraType.THIRD_PERSON_BACK}){
             context.runOnClient(mc->{
                 mc.options.setCameraType(type);
@@ -68,10 +69,19 @@ final class VisionWorldPlaneGameTest {
         check(glyphPixels("24-lyrics-world-wall-removed")>100,"Text did not reappear after the wall was removed");
         world.getServer().runCommand("tp @p 10 -60 0 75 0");
         context.waitTicks(6);assertFixed(context,anchor);
-        context.runOnClient(mc->check(Math.abs(VisionWorldLyrics.lastPose().yaw())<1,"Walking or turning rotated active line"));
+        context.runOnClient(mc->check(rotation.equals(VisionWorldLyrics.lastRotation()),"Walking or turning rotated active line"));
         world.getServer().runCommand("tp @p 8 -60 0 0 0");context.waitTicks(4);
         context.runOnClient(mc->FreeLook.smooth=true);
         System.out.println("[VisionMod][WORLD_PLANE] PASS: fixed world coordinates and yaw across F5/Free Look, perspective glyph sizes "+close+"/"+far+", wall occlusion "+hidden+", removal restores visible text");
+    }
+    static void assertPlacement(net.minecraft.client.Minecraft mc,WorldLyricMotion.Spot spot){
+        var pos=VisionWorldLyrics.lastAnchor();
+        var clip=mc.gameRenderer.projectPointToScreen(pos);
+        check(Math.abs((1+clip.x)*.5-spot.u())<.01&&Math.abs((1-clip.y)*.5-spot.v())<.01,
+            "Projected cue missed the hint: "+clip+" / "+spot);
+        var toward=mc.gameRenderer.getMainCamera().position().subtract(pos).normalize();
+        var normal=new Vec3(VisionWorldLyrics.lastRotation().transform(new org.joml.Vector3f(0,0,1)));
+        check(normal.dot(toward)>.999,"The plane did not face the viewer on arrival");
     }
     private static void assertFixed(ClientGameTestContext context,Vec3 anchor){
         context.runOnClient(mc->check(VisionWorldLyrics.lastAnchor().distanceTo(anchor)<.02,"Turning or switching the camera moved the text model in the world"));

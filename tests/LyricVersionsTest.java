@@ -109,12 +109,26 @@ public class LyricVersionsTest {
         check(VisionLyricsSource.caption().cue()==43000,"later repeated line uses correct timestamp");
         paused(110000);
         check(VisionLyricsSource.current().equals("Three"),"tempo remains aligned at a distant cue");
+        paused(71000);
+        check(VisionLyricsSource.refineTempo(0,2) && VisionLyricsSource.caption().cue()==43000,"third mark applies new tempo");
+        paused(46000);
+        check(VisionLyricsSource.caption().cue()==23000,"later tempo change preserves second anchor");
+        paused(70999);
+        check(VisionLyricsSource.caption().cue()==23000,"previous segment ends at the correct millisecond");
         paused(30000);
         check(VisionLyricsSource.caption().cue()==3000,"backward seek restores first anchor");
         paused(29999);
         check(VisionLyricsSource.current().isEmpty(),"silence before anchor");
         VisionLyricsSource.receiveMediaTrack("Chrome","DJ","New",0,true);
         check(!VisionLyricsSource.anchored(0) && VisionLyricsSource.vocals().isEmpty(),"switch clears anchors and vocal selection");
+        VisionLyricsSource.setMediaLyrics("DJ","New","[00:00]One\n[00:04]Two");
+        for(double rate:new double[]{.5,1,1.5,2}) {
+            long edge=4000-Math.round(1800*rate);
+            for(int step=-1;step<=0;step++) {
+                VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Chrome","New","DJ",edge+step,true,0,rate,true),System.nanoTime());
+                check(VisionLyricsSource.caption().upcoming().equals(step==0?"Two":""),"real time hint at "+rate+"x");
+            }
+        }
     }
 
     private static void paused(long time) {
@@ -124,6 +138,6 @@ public class LyricVersionsTest {
     public static void main(String[] args) throws Exception {
         versions();
         sync();
-        System.out.println("PASS: "+checks+" modified lyric, mashup, native position and two-point sync assertions");
+        System.out.println("PASS: "+checks+" modified lyric, mashup, native position and multi-point sync assertions");
     }
 }

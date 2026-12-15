@@ -26,6 +26,8 @@ final class VisionLyricsPresenceGameTest {
             VisionLyricsSource.clearMediaTrack();VisionExtendedFeatures.setCustomText("VISION · Текст перед камерой");
         });
         VisionWorldPlaneGameTest.run(context,world);
+        context.runOnClient(mc->mc.options.hideGui=false);
+        context.waitTicks(3);
         context.runOnClient(mc->{
             VisionLyricsSource.receiveMediaTrack("Test","Artist","Synced song",1500,true);
             String fixture="[00:01.00]FIRST TIMED LINE\n[00:02.00]SECOND TIMED LINE\n[00:03.00]";
@@ -40,9 +42,24 @@ final class VisionLyricsPresenceGameTest {
             check(VisionWorldLyrics.lastRenderedText().equals("FIRST TIMED LINE"),"Timed world line did not render");
             check(VisionLyricsSource.caption().upcoming().equals("SECOND TIMED LINE"),"Missing preview");
         });
-        var reserved=context.computeOnClient(mc->VisionWorldLyrics.previewAnchor());
-        check(reserved!=null,"Missing preview plane");
+        var reserved=context.computeOnClient(mc->VisionWorldLyrics.previewSpot());
+        check(reserved!=null && reserved.u()>.6f,"Missing right-hand screen hint");
+        var first=context.computeOnClient(mc->VisionWorldLyrics.lastAnchor());
+        context.waitTicks(6);
         VisualWorldGameTest.capture(context,"lyrics-preview");
+        long hints=context.computeOnClient(mc->VisionWorldLyrics.previewFrames());
+        context.runOnClient(mc->{
+            mc.player.setYRot(73);mc.player.yRotO=73;
+            mc.player.setXRot(-16);mc.player.xRotO=-16;
+        });
+        context.waitTicks(5);
+        context.runOnClient(mc->{
+            check(first.equals(VisionWorldLyrics.lastAnchor()),"Turning dragged the active lyric");
+            check(reserved.equals(VisionWorldLyrics.previewSpot()) && VisionWorldLyrics.previewFrames()>hints,
+                "The hint did not stay on the HUD when turning");
+            check(Math.abs(mc.gameRenderer.getMainCamera().yRot()-73)<1,"Camera did not turn");
+        });
+        VisualWorldGameTest.capture(context,"65-hint-turned");
         context.setScreen(VisionLyricsScreen::new);
         context.waitTicks(2);
         double[] sync=context.computeOnClient(mc->{
@@ -50,12 +67,22 @@ final class VisionLyricsPresenceGameTest {
             int half=(screen.w-42)/2;
             return new double[]{screen.x+26+half*2-14,screen.layout.bodyBottom()-36,screen.x+26+half+half/2};
         });
+        GuiTestInput.move(context,sync[2],sync[1]);context.getInput().scroll(1);context.waitTicks(1);
+        context.runOnClient(mc->check(VisionLyricsSource.advanceMs()==50,"Fine adjustment missed"));
+        context.getInput().scroll(-1);context.waitTicks(1);
         GuiTestInput.click(context,sync[0],sync[1],0);
         GuiTestInput.click(context,sync[0],sync[1],0);
         context.waitTicks(2);
-        context.runOnClient(mc->check(reserved.equals(VisionWorldLyrics.lastAnchor()) && VisionWorldLyrics.scattering(),"Preview promotion and dust"));
+        context.runOnClient(mc->{
+            VisionWorldPlaneGameTest.assertPlacement(mc,reserved);
+            check(VisionWorldLyrics.previewSpot()==null && VisionWorldLyrics.scattering(),"Hint should disappear on promotion with dust");
+        });
         context.runOnClient(mc->check(VisionLyricsSource.advanceMs()==500 &&
             VisionLyricsSource.current().equals("SECOND TIMED LINE"),"Two + clicks should advance by 500ms"));
+        context.setScreen(()->null);context.waitTicks(6);
+        VisualWorldGameTest.capture(context,"66-hint-promoted");
+        System.out.println("[VisionMod][LYRIC_HINT] PASS: HUD during turn, projection on cue, camera-facing plane, 50ms wheel, 250ms buttons");
+        context.setScreen(VisionLyricsScreen::new);context.waitTicks(2);
         GuiTestInput.click(context,sync[2],sync[1],0);
         context.setScreen(()->null);
         context.waitTicks(2);
@@ -65,11 +92,32 @@ final class VisionLyricsPresenceGameTest {
         });context.waitTicks(4);
         VisualWorldGameTest.capture(context,"lyrics-dust");
         context.runOnClient(mc->{
+            mc.options.hideGui=true;
+            mc.player.setYRot(0);mc.player.yRotO=0;
+            mc.player.setXRot(0);mc.player.xRotO=0;
+        });
+        context.runOnClient(mc->{
             check(VisionWorldLyrics.lastRenderedText().equals("SECOND TIMED LINE"),"World text retained a stale line after seek");
             VisionLyricsSource.receiveMediaTrack("Test","Artist","Synced song",3500,true);
         });context.waitTicks(2);
         long blank=context.computeOnClient(mc->VisionWorldLyrics.renderedFrames());context.waitTicks(2);
         context.runOnClient(mc->check(blank==VisionWorldLyrics.renderedFrames(),"Instrumental gap submitted a placeholder world panel"));
+        context.getInput().resizeWindow(1440,900);
+        int oldScale=context.computeOnClient(mc->mc.options.guiScale().get());
+        context.runOnClient(mc->{mc.options.guiScale().set(2);mc.options.hideGui=false;});
+        context.waitTicks(4);
+        context.runOnClient(mc->VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:01]Погасли фонари\n[00:05]А город всё не спит"));
+        context.waitTicks(8);
+        VisualWorldGameTest.capture(context,"67-lyrics-ru");
+        int originalFov=context.computeOnClient(mc->mc.options.fov().get());
+        context.runOnClient(mc->{mc.options.fov().set(110);mc.options.hideGui=true;});
+        context.waitTicks(3);
+        context.runOnClient(mc->VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:01]Погасли фонари, а город всё не спит"));
+        context.waitTicks(8);
+        context.runOnClient(mc->VisionWorldPlaneGameTest.assertPlacement(mc,WorldLyricMotion.spot(0)));
+        VisualWorldGameTest.capture(context,"68-lyrics-fov110");
+        context.runOnClient(mc->{mc.options.fov().set(originalFov);mc.options.guiScale().set(oldScale);mc.options.hideGui=true;});
+        context.getInput().resizeWindow(854,480);context.waitTicks(3);
         context.runOnClient(mc->VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:00]"+"Слова песни ".repeat(10).strip()));context.waitTicks(2);
         context.runOnClient(mc->check(VisionWorldLyrics.lastRenderedRows()>3,"A long timed line was truncated to three render rows"));
         VisualWorldGameTest.capture(context,"26-complete-long-lyric-line");

@@ -60,7 +60,7 @@ final class VisionVocalScreen extends VisionPanelScreen {
         if (!lines.isEmpty() && message.isEmpty() && VisionLyricsSource.mediaConnected() && !VisionLyricsLookup.manualSearch()) {
             status = !timed ? "Без таймкодов · листай строки вручную"
                 : !VisionLyricsSource.positionKnown() ? "Плеер не передаёт позицию песни"
-                : anchored ? "Через 8 с или позже отметь другую строку для темпа"
+                : anchored ? "Добавляй метки с интервалом от 8 с при смене темпа"
                 : "Нажми «С этой строки», когда услышишь её";
         }
         VisionFonts.fit(g,font,status,x+16,top+27,w-32,VisionMenuTheme.CYAN);

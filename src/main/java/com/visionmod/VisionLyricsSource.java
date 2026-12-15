@@ -13,8 +13,8 @@ public final class VisionLyricsSource {
     private static LrcTimeline timeline = LrcTimeline.EMPTY, mediaLines = LrcTimeline.EMPTY;
     private static long lastPollNanos, loadedStamp = Long.MIN_VALUE, startedAt = System.nanoTime();
     private static String mediaArtist = "", mediaTitle = "", mediaProvider = "";
-    private static long mediaPositionMs, mediaReceivedNanos;
-    private static long lastRawPosition, changedPositionAt;
+    private static long mediaReceivedNanos;
+    private static final MediaClock clock=new MediaClock();
     private static long recording;
     private static long mediaDurationMs;
     private static double mediaRate=1;
@@ -23,11 +23,34 @@ public final class VisionLyricsSource {
     private static int plainIndex;
     private static List<LyricsResult.Vocal> vocals = List.of();
     private static int vocalIndex;
-    private record Alignment(long player, long cue, double tempo) {
-        long at(long position) { return cue + Math.round((position - player) * tempo); }
+    private record Anchor(long player,long cue) {}
+    /** Consecutive marks describe individual sections of a tempo-changing edit. */
+    private static final class Alignment {
+        private final java.util.ArrayList<Anchor> marks=new java.util.ArrayList<>();
+        Alignment(long player,long cue){marks.add(new Anchor(player,cue));}
+        double append(long player,long cue){
+            var last=marks.getLast();
+            long elapsed=player-last.player;
+            if(elapsed<8000)return 0;
+            double tempo=(cue-last.cue)/(double)elapsed;
+            if(tempo<.5 || tempo>2)return 0;
+            marks.add(new Anchor(player,cue));
+            return tempo;
+        }
+        long at(long position){
+            Anchor first=marks.getFirst();
+            if(marks.size()==1)return first.cue+(position-first.player);
+            int lo=0,hi=marks.size()-1;
+            while(hi-lo>1){
+                int mid=(lo+hi)>>>1;
+                if(marks.get(mid).player<=position)lo=mid;
+                else hi=mid;
+            }
+            Anchor a=marks.get(lo),b=marks.get(hi);
+            return a.cue+Math.round((position-a.player)*(double)(b.cue-a.cue)/(b.player-a.player));
+        }
     }
     private static Alignment alignment;
-    private static boolean repeatedSample;
     static boolean anchored(int index) { return alignment != null && vocalIndex == index; }
     private static int advanceMs;
     public static int advanceMs() { return advanceMs; }
@@ -87,25 +110,9 @@ public final class VisionLyricsSource {
         lastTrack = identity;
         mediaArtist=track.artist();mediaTitle=track.title();mediaProvider=track.provider();mediaUrl=track.sourceUrl();
         long sample=Math.min(observedNanos,System.nanoTime());
-        long position=track.positionMs();
-        // A browser can repeat a coarsely sampled position regardless of the service.
-        // Do not assume a Windows browser will identify SoundCloud or Yandex by name.
-        // Never restart the interpolated clock on every poll. Pauses and seeks snap.
-        repeatedSample = false;
-        if(!changed && !mediaPaused && !track.paused() &&
-            track.positionKnown() && mediaPositionKnown && sample>=mediaReceivedNanos) {
-            long predicted=mediaPositionMs+(long)((sample-mediaReceivedNanos)/1_000_000.0*mediaRate);
-            if(position==lastRawPosition){
-                repeatedSample = true;
-                position=predicted;
-            } else if(position>lastRawPosition && Math.abs(position-predicted)<300 &&
-                    sample-changedPositionAt<1_500_000_000L) {
-                position=predicted+Math.round((position-predicted)*.24);
-            }
-        }
-        if(changed || lastRawPosition!=track.positionMs()) changedPositionAt=sample;
-        lastRawPosition=track.positionMs();
-        mediaPositionMs=position;mediaPaused=track.paused();
+        boolean continuous=!changed && !mediaPaused && !track.paused() && mediaPositionKnown && track.positionKnown();
+        clock.observe(track.positionMs(),sample,track.playbackRate(),continuous);
+        mediaPaused=track.paused();
         // Ignore missing samples and rounding jitter, but revalidate a provisional lookup
         // as soon as the player identifies the length of this recording.
         boolean refined = !changed && track.durationMs() > 0 &&
@@ -153,16 +160,13 @@ public final class VisionLyricsSource {
         return 0;
     }
 
-    /** Measure a tempo against the same first anchor. No timestamps are inferred for plain words. */
+    /** Keep the timing of earlier sections when adding a new mark. No timestamps are inferred for plain words. */
     static boolean refineTempo(int index, int line) {
         if (!mediaConnected() || !mediaPositionKnown || !anchored(index) || hasImport() || manualClock) return false;
         var rows = mediaLines.vocalLines();
         if (line < 0 || line >= rows.size()) return false;
-        long elapsed = livePosition() - alignment.player();
-        if (elapsed < 8000) return false;
-        double tempo = (rows.get(line).millis() - alignment.cue()) / (double)elapsed;
-        if (tempo < 0.5 || tempo > 2) return false;
-        alignment = new Alignment(alignment.player(), alignment.cue(), tempo);
+        double tempo=alignment.append(livePosition(),rows.get(line).millis());
+        if(tempo==0)return false;
         advanceMs = 0;
         lyricProvider = "Темп " + Math.round(tempo*1000)/10.0 + "% · " + vocals.get(index).label();
         return true;
@@ -182,7 +186,7 @@ public final class VisionLyricsSource {
         plainLines = words;
         plainIndex = line;
         mediaLines = align ? cues : LrcTimeline.EMPTY;
-        alignment = align ? new Alignment(livePosition(), rows.get(line).millis(), 1) : null;
+        alignment = align ? new Alignment(livePosition(), rows.get(line).millis()) : null;
         lyricProvider = (align ? "По строке · " : "Вокал · ") + vocal.label();
         return true;
     }
@@ -202,9 +206,7 @@ public final class VisionLyricsSource {
         VisionLyricsLookup.trackChanged();
     }
     private static long livePosition() {
-        long position=mediaPositionMs+(mediaPaused?0:(long)(Math.max(0,(System.nanoTime()-mediaReceivedNanos)/1_000_000.0)*mediaRate));
-        // Bound a frozen native estimate once, including interpolation between repeated polls.
-        if (repeatedSample) position = Math.min(position, lastRawPosition + Math.round(1250*mediaRate));
+        long position=clock.position(mediaPaused?mediaReceivedNanos:System.nanoTime());
         return mediaDurationMs>0?Math.min(position,mediaDurationMs):position;
     }
     public static void poll() {
@@ -272,8 +274,8 @@ public final class VisionLyricsSource {
         if (hasImport() || timeline.isEmpty()) return -1;
         return Math.max(0, (System.nanoTime() - startedAt) / 1_000_000L);
     }
-    private static long lyricPosition() {
-        long position = playbackPosition();
+    private static long lyricPosition() {return lyricPosition(playbackPosition());}
+    private static long lyricPosition(long position) {
         if (position < 0) return -1;
         position += advanceMs;
         return alignment != null && mediaConnected() && !manualClock && !hasImport()
@@ -284,18 +286,21 @@ public final class VisionLyricsSource {
     }
     public static Caption caption() {
         poll();
-        if (plainMode()) {
-            var words=selectedWords();
+        long playback=playbackPosition();
+        LrcTimeline selected=selectedTimeline();
+        var words=selectedWords();
+        if (!words.isEmpty() && (selected.isEmpty() || playback<0)) {
             int next=plainIndex+1;
             return new Caption(words.get(plainIndex),next<words.size()?words.get(next):"",words,recording,plainIndex,next);
         }
-        long position = lyricPosition();
-        LrcTimeline selected = selectedTimeline();
+        long position=lyricPosition(playback);
         String line = selected.at(position);
         if (line == null && (hasImport() || mediaConnected() || !selected.isEmpty())) line = "";
-        if(!manualClock && !hasImport() && mediaConnected() && mediaDurationMs>0 && playbackPosition()>=mediaDurationMs)
+        if(!manualClock && !hasImport() && mediaConnected() && mediaDurationMs>0 && playback>=mediaDurationMs)
             return new Caption("","",selected,recording,-1,-1);
-        return new Caption(line,selected.upcoming(position),selected,recording,selected.cue(position),selected.nextCue(position));
+        double speed=manualClock || !mediaConnected()?1:mediaRate;
+        long until=playback<0?-1:lyricPosition(playback+Math.round(1800*speed));
+        return new Caption(line,selected.upcomingThrough(position,until),selected,recording,selected.cue(position),selected.nextCue(position));
     }
     public static String current() { return caption().text(); }
     public static float progress() {

@@ -96,6 +96,10 @@ public final class VisionHudLayout {
     public static boolean hudVisible(Minecraft mc) {
         return !mc.options.hideGui && (mc.screen == null || chatOpen(mc));
     }
+    // World rendering precedes the HUD. Reserve the last completed HUD's visible rectangles.
+    static java.util.Collection<HudPacking.Rect> occupiedBounds(){
+        return occupied.values();
+    }
     public static boolean moved(Widget id){return id.moved;}
 
     // Keep drawing coordinates in the widget's native units. Only hit testing and

@@ -54,8 +54,13 @@ public final class SystemMediaReader implements AutoCloseable {
                 if(line.isEmpty()||line.length()>16384)continue;
                 if(!line.startsWith("{"))continue;
                 SystemMediaTrack track;
-                try{track=decodeWindows(line);}catch(RuntimeException ignored){continue;}
-                sink.accept(track,observedNanos);
+                long transit;
+                try{
+                    var doc=JsonParser.parseString(line).getAsJsonObject();
+                    transit=doc.has("observedMs")?Math.clamp(System.currentTimeMillis()-doc.get("observedMs").getAsLong(),0L,2000L):0;
+                    track=decodeWindows(doc);
+                }catch(RuntimeException ignored){continue;}
+                sink.accept(track,observedNanos-transit*1_000_000L);
             }
         }
     }
@@ -64,7 +69,9 @@ public final class SystemMediaReader implements AutoCloseable {
     private boolean movingPosition;
 
     SystemMediaTrack decodeWindows(String line)throws IOException{
-        JsonObject doc=JsonParser.parseString(line).getAsJsonObject();
+        return decodeWindows(JsonParser.parseString(line).getAsJsonObject());
+    }
+    private SystemMediaTrack decodeWindows(JsonObject doc)throws IOException{
         if(doc.has("error"))throw new IOException("Windows media API returned an error");
         if(!doc.has("title")){lastWindows=null;return null;}
         var track = new SystemMediaTrack(text(doc,"provider"),text(doc,"title"),text(doc,"artist"),
@@ -122,14 +129,16 @@ public final class SystemMediaReader implements AutoCloseable {
             for(String source:players){
                 if(closed||count++>=8||System.nanoTime()>=deadline)break;
                 try{
+                    long start=System.nanoTime();
                     String data=property(source,"GetAll");
-                    long sampledAt=System.nanoTime();
+                    long sampledAt=start+(System.nanoTime()-start)/2;
                     SystemMediaTrack track=SystemMediaTrack.fromMpris(source,data);
                     if(track.title().isBlank())continue;
                     if(!track.positionKnown()&&System.nanoTime()<deadline){
                         try{
+                            start=System.nanoTime();
                             long millis=SystemMediaTrack.positionFromMprisProperty(property(source,"Get","Position"));
-                            if(millis>=0){track=track.atPosition(millis);sampledAt=System.nanoTime();}
+                            if(millis>=0){sampledAt=start+(System.nanoTime()-start)/2;track=track.atPosition(millis);}
                         }catch(IOException ignored){/* Position may be unsupported by this session. */}
                     }
                     if(choice==null||track.selectionScore()>choice.selectionScore()){
@@ -142,7 +151,7 @@ public final class SystemMediaReader implements AutoCloseable {
             if(choice!=null)preferred=choice.provider();
             if(closed)return;
             sink.accept(choice,observedNanos);
-            if(!closed)Thread.sleep(choice == null ? 500 : 300);
+            if(!closed)Thread.sleep(choice == null ? 500 : 200);
         }
     }
     private String property(String player,String method,String... properties)throws IOException,InterruptedException{

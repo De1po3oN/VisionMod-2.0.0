@@ -62,7 +62,18 @@ public final class LrcTimeline {
                 if (times.size() == 32) break;
             }
             if (times.isEmpty()) continue;
-            String text = WORD_TAG.matcher(input.substring(end)).replaceAll("")
+            String content=input.substring(end);
+            // In enhanced LRC a line can start before the singer enters. Use the first
+            // explicit syllable when it belongs to this line, keeping repeated tags intact.
+            var first=WORD_TAG.matcher(content);
+            if(times.size()==1 && first.lookingAt() && Integer.parseInt(first.group(2))<60){
+                String fraction=first.group(3);
+                int ms=fraction==null?0:Integer.parseInt((fraction+"00").substring(0,3));
+                long onset=(Long.parseLong(first.group(1))*60+Integer.parseInt(first.group(2)))*1000+ms+offset;
+                if(onset>times.getFirst() && onset-times.getFirst()<=5000 && !content.substring(first.end()).isBlank())
+                    times.set(0,onset);
+            }
+            String text = WORD_TAG.matcher(content).replaceAll("")
                 .replaceAll("[\\p{Cntrl}§]", "").strip();
             if (text.codePointCount(0, text.length()) > 140) text = text.substring(0, text.offsetByCodePoints(0, 140));
             for (long time : times) {
@@ -97,11 +108,12 @@ public final class LrcTimeline {
         return i < 0 ? null : lines.get(i).text;
     }
     /** Preview only the immediate cue. A blank cue is a hard boundary. */
-    public String upcoming(long position) {
+    public String upcoming(long position) {return upcomingThrough(position,position+1800);}
+    String upcomingThrough(long position,long until) {
         int i = index(position);
         if (i < 0 || lines.get(i).text.isBlank() || i + 1 >= lines.size()) return "";
         long next = lines.get(i + 1).millis;
-        if (next - position > 1800) return "";
+        if (next > until) return "";
         return at(next);
     }
     /** -1 when the line has no known end; do not invent playback progress. */

@@ -17,6 +17,7 @@ public abstract class CameraBlurMixin {
     @ModifyArg(method="renderLevel",at=@At(value="INVOKE",target="Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(F)Lorg/joml/Matrix4f;"),index=0)
     private float visionmod$captureFov(float fov){
         visionmod$worldFov=fov;
+        com.visionmod.VisionWorldLyrics.captureFov(fov);
         return fov;
     }
     @Inject(method="renderLevel",at=@At(value="INVOKE",target="Lnet/minecraft/client/renderer/GameRenderer;renderItemInHand(FZLorg/joml/Matrix4f;)V"))

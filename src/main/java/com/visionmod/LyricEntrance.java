@@ -15,6 +15,6 @@ public final class LyricEntrance {
         double t = Math.clamp((now - changedAt) / 280_000_000.0, 0, 1);
         float remaining = (float)Math.pow(1 - t, 3);
         // Every word is visible on the first frame, including during a seek.
-        return new Frame(1 - .48f * remaining, 5 * remaining, 1 - .025f * remaining);
+        return new Frame(1 - .17f * remaining, 5 * remaining, 1 - .025f * remaining);
     }
 }
