@@ -41,15 +41,15 @@ final class VisionFriendZoneGameTest {
                 var layout = DashboardLayout.of(screen.width, screen.height);
                 int left = (screen.width-layout.width())/2, top = (screen.height-layout.height())/2;
                 return new double[]{left+layout.searchLeft()+35, top+layout.searchTop()+13,
-                    left+layout.cardLeft(0)+16, top+layout.cardTop(0)+12,
-                    left+44+(layout.width()-58)/2, top+layout.height()-59};
+                    left+layout.cardLeft(0)+16, top+layout.cardTop(0)+12};
             });
             GuiTestInput.click(context, dashboard[0], dashboard[1], 0);
             context.getInput().typeChars("Friend Zone");
             context.waitTicks(2);
             GuiTestInput.click(context, dashboard[2], dashboard[3], 1);
             context.waitTicks(2);
-            GuiTestInput.click(context, dashboard[4], dashboard[5], 0);
+            var details=context.computeOnClient(mc->((VisionDashboardScreen)mc.screen).detailLayout());
+            GuiTestInput.click(context,details.x()+details.w()/2,details.center(2),0);
             context.waitTicks(2);
             double[] panel = context.computeOnClient(mc -> {
                 check(mc.screen instanceof VisionFriendZoneScreen, "Friend Zone settings did not open from the module card");

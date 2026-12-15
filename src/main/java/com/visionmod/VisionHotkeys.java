@@ -16,10 +16,11 @@ import java.util.Properties;
 /**
  * Single assignment table for nearly every gameplay-facing Vision Mod control.
  * Existing 0.8.1 slots (0..32) have not been renumbered: old configs keep
- * exactly the same bindings. Mod menus use MMB to start capture.
+ * exactly the same bindings. New actions are appended, independent of card order.
  *
  * IDs: visuals 7, extras 16, ores 10, particle filters 4, FPS presets 3,
- * performance values 5, performance switches 3, extra adjustments 3, booster 2, advanced 3 = 56.
+ * performance values 5, performance switches 3, extra adjustments 3, booster 2, advanced 3,
+ * remaining dashboard actions 37 = 93.
  */
 public final class VisionHotkeys {
     public static final int VISUAL_COUNT = 7;
@@ -34,7 +35,16 @@ public final class VisionHotkeys {
     public static final int PREVIOUS_COUNT = LEGACY_COUNT + PARTICLE_COUNT + PRESET_COUNT
         + PERFORMANCE_VALUE_COUNT + PERFORMANCE_TOGGLE_COUNT + EXTRA_SETTING_COUNT;
     public static final int PREVIOUS_53_COUNT = PREVIOUS_COUNT + 2;
-    private static final int COUNT = PREVIOUS_53_COUNT + 3; // Three new advanced controls.
+    private static final int PREVIOUS_56_COUNT = PREVIOUS_53_COUNT + 3;
+    // These ranges are part of the persisted format. Append new slots at the end.
+    static int feature(int i) { return 56+i; }
+    static int world(int i) { return 64+i; }
+    static int extended(int i) { return 68+i; }
+    static int motion(int i) { return 76+i; }
+    static int tools(int i) { return 81+i; }
+    static final int HIDE_NAMES=84, CAMERA_BLUR=85, TAB_HEADS=86, ROCKET_TIMER=87, WAYPOINTS=88,
+        VAULT=89, NO_MOVEMENT=90, PEARL_CLUTCH=91, CRYSTAL_OPTIMIZER=92;
+    private static final int COUNT=93;
 
     private static final int[] bindings = new int[COUNT];
     private static final boolean[] lastDown = new boolean[COUNT];
@@ -42,8 +52,7 @@ public final class VisionHotkeys {
         .resolve("visionmod/hotkeys.properties");
 
     static {
-        bindings[visual(6)] = GLFW.GLFW_KEY_LEFT_ALT;
-        bindings[extra(4)] = GLFW.GLFW_KEY_C;
+        for (int id=0; id<COUNT; id++) bindings[id]=defaultCode(id);
     }
 
     private VisionHotkeys() { }
@@ -71,9 +80,22 @@ public final class VisionHotkeys {
             || binding <= -1 && binding >= -8;
     }
 
-    /** Import older 33/51-slot arrays and current 53-slot arrays. */
+    static int code(int id) { return bindings[id]; }
+    static int defaultCode(int id) {
+        if (id==visual(6)) return GLFW.GLFW_KEY_LEFT_ALT;
+        if (id==extra(4)) return GLFW.GLFW_KEY_C;
+        return 0;
+    }
+    static int owner(int code) {
+        if (code!=0) for (int i=0; i<COUNT; i++) if (bindings[i]==code) return i;
+        return -1;
+    }
+    static boolean supportedCount(int n) {
+        return n==LEGACY_COUNT || n==PREVIOUS_COUNT || n==PREVIOUS_53_COUNT || n==PREVIOUS_56_COUNT || n==COUNT;
+    }
+
     public static void replaceAll(int[] preset) {
-        if (preset == null || preset.length != LEGACY_COUNT && preset.length != PREVIOUS_COUNT && preset.length != PREVIOUS_53_COUNT && preset.length != COUNT)
+        if (preset == null || !supportedCount(preset.length))
             throw new IllegalArgumentException("Invalid hotkey count");
         int[] complete = Arrays.copyOf(preset, COUNT);
         HashSet<Integer> used = new HashSet<>();
@@ -124,31 +146,40 @@ public final class VisionHotkeys {
     }
 
     public static String label(int id) {
-        boolean held = isHold(id);
-        if (id < 0 || id >= COUNT || bindings[id] == 0)
-            return held ? "Hold: unbound" : "MMB: bind";
-        int code = bindings[id];
-        if (code < 0) return (held ? "Hold: " : "") + "Mouse " + (-code);
-        String readable = switch (code) {
+        return id < 0 || id >= COUNT ? "Не назначена" : keyName(bindings[id]);
+    }
+    static String keyName(int code) {
+        if (code == 0) return "Не назначена";
+        if (code < 0) return switch(code) {
+            case -1 -> "ЛКМ";
+            case -2 -> "ПКМ";
+            case -3 -> "СКМ";
+            default -> "Мышь " + (-code);
+        };
+        if (code >= GLFW.GLFW_KEY_F1 && code <= GLFW.GLFW_KEY_F25) return "F"+(code-GLFW.GLFW_KEY_F1+1);
+        if (code >= GLFW.GLFW_KEY_A && code <= GLFW.GLFW_KEY_Z) return Character.toString(code);
+        return switch (code) {
             case GLFW.GLFW_KEY_LEFT_SHIFT -> "L Shift";
             case GLFW.GLFW_KEY_RIGHT_SHIFT -> "R Shift";
             case GLFW.GLFW_KEY_LEFT_ALT -> "L Alt";
             case GLFW.GLFW_KEY_RIGHT_ALT -> "R Alt";
             case GLFW.GLFW_KEY_SPACE -> "Space";
+            case GLFW.GLFW_KEY_UP -> "Вверх";
+            case GLFW.GLFW_KEY_RIGHT -> "Вправо";
+            case GLFW.GLFW_KEY_LEFT -> "Влево";
+            case GLFW.GLFW_KEY_DOWN -> "Вниз";
             case GLFW.GLFW_KEY_TAB -> "Tab";
             case GLFW.GLFW_KEY_ENTER -> "Enter";
             case GLFW.GLFW_KEY_LEFT_CONTROL -> "L Ctrl";
             case GLFW.GLFW_KEY_RIGHT_CONTROL -> "R Ctrl";
             default -> {
-                String name = GLFW.glfwGetKeyName(code, 0);
-                yield name != null ? name.toUpperCase(java.util.Locale.ROOT) : "Key " + code;
+                yield InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
             }
         };
-        return held ? "Hold: " + readable : readable;
     }
 
     /** Only Free Look and Zoom are held; everything else fires once per key press. */
-    private static boolean isHold(int id) {
+    static boolean isHold(int id) {
         return id == visual(6) || id == extra(4);
     }
 
@@ -177,6 +208,7 @@ public final class VisionHotkeys {
     }
 
     private static void trigger(int id) {
+        if (id >= PREVIOUS_56_COUNT) { VisionDashboardScreen.triggerModule(id); return; }
         if (id == totemAnimationToggle()) { VisionAdvanced.smallTotemAnimation = !VisionAdvanced.smallTotemAnimation; VisionAdvanced.save(); return; }
         if (id == totemAnimationSize()) { VisionAdvanced.cycleTotemSize(); return; }
         if (id == shulkerGridToggle()) { VisionAdvanced.shulkerGrid = !VisionAdvanced.shulkerGrid; VisionAdvanced.save(); return; }
@@ -296,7 +328,7 @@ public final class VisionHotkeys {
                 properties.setProperty("binding." + i, Integer.toString(bindings[i]));
             }
             try (OutputStream output = Files.newOutputStream(FILE)) {
-                properties.store(output, "Vision Mod 1.0.0 - MMB to bind a module");
+                properties.store(output, "Vision Mod - module hotkeys");
             }
         } catch (Exception ex) {
             System.err.println("[VisionMod] Could not save hotkeys: " + ex);

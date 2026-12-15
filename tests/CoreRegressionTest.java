@@ -55,6 +55,8 @@ public class CoreRegressionTest {
         check(new String(small.getBody().toCompletableFuture().join()).equals("lyrics"),"HTTP chunks collected");
         for(int[] viewport:new int[][]{{320,240},{426,240},{640,360},{854,480},{960,540},{1920,1080}}){
             var layout=DashboardLayout.of(viewport[0],viewport[1]);
+            check(layout.searchLeft()+layout.searchWidth()+6<=layout.closeLeft(),"clear query and close dashboard stay separate");
+            check(layout.closeSize()>=24 && layout.closeTop()+layout.closeSize()<=layout.banner(),"dashboard X has room");
             check(layout.searchLeft()>=140 && layout.searchLeft()+layout.searchWidth()<layout.width(),"search stays clear of wordmark");
             check(layout.searchTop()>=0 && layout.searchTop()+layout.searchHeight()<=layout.banner(),"search within landscape");
             check(layout.gridTop()>layout.banner() && layout.tabTop(0)>=layout.gridTop(),"controls below the header");

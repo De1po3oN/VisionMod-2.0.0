@@ -268,8 +268,7 @@ public final class VisionProfiles {
         int[] profileHotkeys = null;
         if (data.has("hotkeys")) {
             com.google.gson.JsonArray keys = data.getAsJsonArray("hotkeys");
-            if (keys == null || keys.size() != VisionHotkeys.count() &&
-                keys.size() != VisionHotkeys.PREVIOUS_COUNT && keys.size() != VisionHotkeys.LEGACY_COUNT && keys.size() != VisionHotkeys.PREVIOUS_53_COUNT)
+            if (keys == null || !VisionHotkeys.supportedCount(keys.size()))
                 throw new IllegalArgumentException("Invalid hotkeys list");
             profileHotkeys = new int[VisionHotkeys.count()];
             java.util.HashSet<Integer> seenKeys = new java.util.HashSet<>();

@@ -71,6 +71,18 @@ public final class VisionGuiTheme {
             }
         }
     }
+    /** Shade just the title where it crosses the bright part of the banner. */
+    static void editorSkyline(GuiGraphics g,int x,int y,int w,int h,int titleEnd){
+        skyline(g,x,y,w,h);
+        if(titleEnd<x+w*2/5)return;
+        int end=Math.min(titleEnd-x,w-30);
+        g.pose().pushMatrix();
+        g.pose().translate(x,y);
+        g.pose().rotate(-(float)Math.PI/2);
+        g.fillGradient(-h,10,0,end-10,0x000E101B,0xAC0E101B);
+        g.fillGradient(-h,end-10,0,end+26,0xAC0E101B,0x000E101B);
+        g.pose().popMatrix();
+    }
     public static void mark(GuiGraphics g,int x,int y,int size){
         g.blit(RenderPipelines.GUI_TEXTURED,MARK,x,y,0f,0f,size,size*9/10,160,144,160,144);
     }

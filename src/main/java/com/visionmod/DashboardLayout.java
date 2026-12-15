@@ -13,7 +13,10 @@ public record DashboardLayout(int width,int height,int sidebar,int contentWidth,
     }
     public int banner(){return dense()?36:Math.min(76,width/9);}
     public int searchWidth(){return Math.min(196,Math.max(112,width/3));}
-    public int searchLeft(){return width-14-searchWidth();}
+    public int closeSize(){return dense() || banner()<42 ? 24 : 30;}
+    public int closeLeft(){return width-12-closeSize();}
+    public int closeTop(){return (banner()-closeSize())/2;}
+    public int searchLeft(){return closeLeft()-8-searchWidth();}
     public int cards(){return columns*rows;}
     public int cardWidth(){return (contentWidth-10*(columns-1))/columns;}
     public boolean dense(){return height<330;}

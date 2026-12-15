@@ -33,6 +33,23 @@ final class MenuMotion {
         VisionGuiTheme.button(g,x,y,w,h,selected,light(x,y,hover));
     }
 
+    void close(GuiGraphics g, int x, int y, int size, int mx, int my) {
+        boolean over = mx >= x && mx < x+size && my >= y && my < y+size;
+        float hover = light(x,y,over);
+        int edge = VisionGeometry.blendRgb(0xFF68627F,0xFFFF91A8,hover);
+        int face = VisionGeometry.blendRgb(0xFF242238,0xFF983850,hover);
+        int r = Math.min(9,size/3);
+        VisionGuiTheme.round(g,x,y,size,size,r,edge);
+        VisionGuiTheme.round(g,x+1,y+1,size-2,size-2,r-1,face);
+        int arm = size/4;
+        g.pose().pushMatrix();
+        g.pose().translate(x+size/2f,y+size/2f);
+        g.pose().rotate((float)Math.PI/4);
+        VisionGuiTheme.round(g,-arm,-1,2*arm,2,1,0xFFFFFFFF);
+        VisionGuiTheme.round(g,-1,-arm,2,2*arm,1,0xFFFFFFFF);
+        g.pose().popMatrix();
+    }
+
     void arrow(GuiGraphics g,int x,int y,int w,int h,boolean right,boolean available,int mx,int my) {
         boolean hover = available && mx >= x && mx < x+w && my >= y && my < y+h;
         float amount = light(x,y,hover);

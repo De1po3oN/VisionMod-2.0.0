@@ -34,14 +34,15 @@ final class VisionCameraBlurGameTest {
         var l=c.computeOnClient(mc->(DashboardLayout)field(mc.screen,"layout"));
         int x=c.computeOnClient(mc->(int)field(mc.screen,"left")),y=c.computeOnClient(mc->(int)field(mc.screen,"top"));
         click(c,x+l.cardLeft(0)+18,y+l.cardTop(0)+15,1);
+        var p=c.computeOnClient(mc->((VisionDashboardScreen)mc.screen).detailLayout());
         for(int i:new int[]{0,1,2}){
-            click(c,x+34+i*((l.width()-60)/3+6),y+126,0);
+            click(c,p.optionX(i,3)+p.optionWidth(3)/2,p.optionY(2)+10,0);
             int expected=i;
             c.runOnClient(mc->check(VisionAdvanced.blurStrength==expected,"Blur strength button "+expected));
         }
-        click(c,x+40,y+l.height()-30,0);
+        click(c,p.x()+p.w()-24,p.center(0),0);
         c.runOnClient(mc->check(!VisionAdvanced.cameraBlur,"Blur disable button"));
-        click(c,x+40,y+l.height()-30,0);
+        click(c,p.x()+p.w()-24,p.center(0),0);
         c.runOnClient(mc->{
             VisionAdvanced.blurStrength=0;
             VisionAdvanced.load();

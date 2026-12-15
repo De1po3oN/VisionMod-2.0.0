@@ -70,7 +70,8 @@ public final class VisionExtendedFeatures {
     private static int soundPreset;
     public static String soundLabel(){return switch(soundPreset){case 1->"AMETHYST";case 2->"CHIME";default->"SOFT";};}
     public static int soundPreset(){return soundPreset;}
-    public static void cycleSound(){soundPreset=(soundPreset+1)%3;save();}
+    static void setSoundPreset(int index){soundPreset=Math.clamp(index,0,2);save();}
+    public static void cycleSound(){setSoundPreset((soundPreset+1)%3);}
     private static int worldColor = 0;
     private static int petColor = 0xFFE6CAFC;
     private static final int[] PET_PALETTE={

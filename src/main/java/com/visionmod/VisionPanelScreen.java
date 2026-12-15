@@ -24,9 +24,10 @@ public abstract class VisionPanelScreen extends Screen {
     @Override public final void render(GuiGraphics g,int mx,int my,float delta){
         motion.begin(System.nanoTime());
         VisionGuiTheme.backdrop(g,width,height);VisionGuiTheme.frame(g,x,y,w,h);
-        VisionGuiTheme.skyline(g,x,y,w,44);
+        VisionGuiTheme.editorSkyline(g,x,y,w,44,x+44+Math.min(w-94,VisionFonts.headingWidth(font,caption)));
         VisionGuiTheme.mark(g,x+14,y+13,20);
-        VisionFonts.heading(g,font,caption,x+44,y+18,w-60,VisionGuiTheme.WHITE);
+        VisionFonts.heading(g,font,caption,x+44,y+18,w-94,VisionGuiTheme.WHITE);
+        motion.close(g,x+w-40,y+8,28,mx,my);
         draw(g,mx,my,delta);
         button(g,x+w-93,y+h-29,77,20,closeLabel(),false,mx,my);
         VisionGuiTheme.branding(g,font,x,y,w,h);
@@ -39,7 +40,7 @@ public abstract class VisionPanelScreen extends Screen {
     }
     protected static boolean hit(double mx,double my,int x,int y,int w,int h){return mx>=x&&my>=y&&mx<x+w&&my<y+h;}
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
-        if(e.button()==0&&hit(e.x(),e.y(),x+w-93,y+h-29,77,20)){onClose();return true;}
+        if(e.button()==0&&(hit(e.x(),e.y(),x+w-40,y+8,28,28)||hit(e.x(),e.y(),x+w-93,y+h-29,77,20))){onClose();return true;}
         return super.mouseClicked(e,doubled);
     }
     @Override public boolean keyPressed(KeyEvent event){return VisionMenuSession.closeFromKey(this,event)||super.keyPressed(event);}

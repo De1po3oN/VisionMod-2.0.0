@@ -22,7 +22,7 @@ import java.util.function.BooleanSupplier;
  * a visual refresh does not silently reset the user's configurations.
  */
 public final class VisionDashboardScreen extends Screen {
-    private record Module(int category, String title, String info,
+    record Module(int category, String title, String info, int binding,
                           BooleanSupplier enabled, Runnable toggle, Runnable options) { }
 
     private static final int VISUAL = 0;
@@ -40,24 +40,22 @@ public final class VisionDashboardScreen extends Screen {
         "Детали, которые оживляют мир", "Плавность, камера и анимации", "Повседневные удобства", "Баланс качества и скорости"
     };
     private static final int WHITE=VisionGuiTheme.WHITE, MUTED=VisionGuiTheme.MUTED;
-    private static final String CAMERA_BLUR="Размытие камеры";
-    private static final String[] BLUR_LEVELS={"Лёгкое","Среднее","Сильное"};
-    private static final String ROCKET_TIMER="Таймер фейерверка";
-    private static final VisionAdvanced.RocketMode[] ROCKET_MODES=VisionAdvanced.RocketMode.values();
+    static final String CAMERA_BLUR="Размытие камеры";
+    static final String ROCKET_TIMER="Таймер фейерверка";
     private static final List<Module> CATALOG = catalog();
 
     private int category;
     private int page;
     private Module details;
+    private VisionModulePanel detailPanel;
     private int modal = 0; // 0: cards; 1: ore settings; 2: advanced tools
     private static final String[] ORE_NAMES = {
         "DIAMOND", "DEBRIS", "IRON", "GOLD", "REDSTONE",
         "EMERALD", "LAPIS", "COPPER", "COAL", "QUARTZ"
     };
     private static final String[] ADVANCED_TOOLS = {
-        "ORE COLORS", "PARTICLES", "CROSSHAIR", "PERFORMANCE", "CONFIGS"
+        "Цвета руд", "Частицы", "Прицел", "Производительность", "Профили"
     };
-    private int captureBind = -1;
     private EditBox search;
     private List<Module> cachedModules = List.of();
     private String cachedQuery = null;
@@ -84,12 +82,12 @@ public final class VisionDashboardScreen extends Screen {
         visual(m,"Clear Lava","Чёткий обзор в лаве",3);
         visual(m,"Player Hearts","Здоровье рядом с ником игрока",4);
         visual(m,"Particles","Частицы блоков, порталов и движения",5);
-        m.add(new Module(VISUAL,"Free Look","Зажми Alt, чтобы осмотреться",
+        m.add(new Module(VISUAL,"Free Look","Удерживай клавишу, чтобы осмотреться",VisionHotkeys.visual(6),
             ()->FreeLook.enabled,()->FreeLook.setEnabled(!FreeLook.enabled),
-            ()->{FreeLook.smooth=!FreeLook.smooth;VisionExtras.save();}));
-        m.add(new Module(VISUAL,"Скрыть ники и бирки","Подписи над игроками и мобами в мире",
+            null));
+        m.add(new Module(VISUAL,"Скрыть ники и бирки","Подписи над игроками и мобами в мире",VisionHotkeys.HIDE_NAMES,
             ()->VisionAppearance.hideEntityNames,VisionAppearance::toggleEntityNames,null));
-        m.add(new Module(VISUAL,CAMERA_BLUR,"Motion Blur при поворотах камеры",
+        m.add(new Module(VISUAL,CAMERA_BLUR,"Motion Blur при поворотах камеры",VisionHotkeys.CAMERA_BLUR,
             ()->VisionAdvanced.cameraBlur,()->{VisionAdvanced.cameraBlur=!VisionAdvanced.cameraBlur;VisionAdvanced.save();},null));
         extras(m,HUD,"CPS Counter","Текущая скорость кликов",0);
         extras(m,HUD,"Armor HUD","Состояние надетой брони",1);
@@ -98,12 +96,12 @@ public final class VisionDashboardScreen extends Screen {
         extras(m,HUD,"Shulker Summary","Содержимое шалкеров в одном списке",9);
         extras(m,HUD,"Snowflakes","Лёгкие снежинки вокруг игрока",7);
         extras(m,HUD,"Air Hearts","Плавные воздушные сердечки",8);
-        m.add(new Module(HUD,"Tab Heads","Головы игроков в списке Tab",
+        m.add(new Module(HUD,"Tab Heads","Головы игроков в списке Tab",VisionHotkeys.TAB_HEADS,
             ()->VisionTabHeads.enabled,VisionTabHeads::toggle,null));
         extras(m,HUD,"Shulker Tooltip","Предпросмотр содержимого шалкера",15);
         feature(m,HUD,0); feature(m,HUD,1); feature(m,HUD,2);
         feature(m,HUD,4); feature(m,HUD,5);
-        m.add(new Module(HUD,ROCKET_TIMER,"Остаток тяги на элитрах или время полёта твоей ракеты",
+        m.add(new Module(HUD,ROCKET_TIMER,"Остаток тяги на элитрах или время полёта твоей ракеты",VisionHotkeys.ROCKET_TIMER,
             ()->VisionAdvanced.rocketTimer,()->{VisionAdvanced.rocketTimer=!VisionAdvanced.rocketTimer;VisionAdvanced.save();},null));
         feature(m,COMBAT,3); feature(m,COMBAT,6); feature(m,COMBAT,7);
         world(m,COMBAT,0);
@@ -115,7 +113,7 @@ public final class VisionDashboardScreen extends Screen {
         extended(m,WORLD,0); extended(m,WORLD,2);
         extended(m,WORLD,3); extended(m,WORLD,4);
         extended(m,WORLD,7);
-        m.add(new Module(WORLD,"Точки · Waypoints","Метки мира с координатами, цветом и расстоянием",
+        m.add(new Module(WORLD,"Точки · Waypoints","Метки мира с координатами, цветом и расстоянием",VisionHotkeys.WAYPOINTS,
             ()->VisionAdvanced.waypoints,()->{VisionAdvanced.waypoints=!VisionAdvanced.waypoints;VisionAdvanced.save();},
             ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionWaypointScreen())));
         extras(m,MOTION,"Zoom","Плавное приближение по клавише",4);
@@ -124,42 +122,42 @@ public final class VisionDashboardScreen extends Screen {
         extras(m,TOOLS,"Fast Scroller","Shift + колесо или Shift + ЛКМ по слотам",5);
         tools(m,TOOLS,0); tools(m,TOOLS,1);
         extended(m,TOOLS,5);
-        m.add(new Module(TOOLS,"Зловещее хранилище","Автоключ при показе выбранной награды",
+        m.add(new Module(TOOLS,"Зловещее хранилище","Автоключ при показе выбранной награды",VisionHotkeys.VAULT,
             VisionVault::enabled,VisionVault::toggle,
             ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionVaultScreen())));
         extras(m,TOOLS,"Arrow Hit Sound","Звук попадания стрелой",10);
         extras(m,TOOLS,"Small Sword","Компактный меч в руке",11);
         extras(m,TOOLS,"Small Shield","Компактный щит в руке",12);
         extras(m,TOOLS,"Small Totem","Компактный тотем в руке",13);
-        m.add(new Module(TOOLS,"Totem Animation","Компактная анимация активации тотема",()->VisionAdvanced.smallTotemAnimation,
-            ()->{VisionAdvanced.smallTotemAnimation=!VisionAdvanced.smallTotemAnimation;VisionAdvanced.save();},VisionAdvanced::cycleTotemSize));
-        m.add(new Module(TOOLS,"Shulker Grid","Предпросмотр 9 × 3 в инвентаре",()->VisionAdvanced.shulkerGrid,
+        m.add(new Module(TOOLS,"Totem Animation","Компактная анимация активации тотема",VisionHotkeys.totemAnimationToggle(),()->VisionAdvanced.smallTotemAnimation,
+            ()->{VisionAdvanced.smallTotemAnimation=!VisionAdvanced.smallTotemAnimation;VisionAdvanced.save();},null));
+        m.add(new Module(TOOLS,"Shulker Grid","Предпросмотр 9 × 3 в инвентаре",VisionHotkeys.shulkerGridToggle(),()->VisionAdvanced.shulkerGrid,
             ()->{VisionAdvanced.shulkerGrid=!VisionAdvanced.shulkerGrid;VisionAdvanced.save();},null));
         m.add(new Module(PERFORMANCE,"Real FPS Boost",
-            "Удобный баланс качества и скорости",
+            "Удобный баланс качества и скорости",VisionHotkeys.boostToggle(),
             ()->VisionRenderBoost.enabled,VisionRenderBoost::toggle,null));
         m.add(new Module(PERFORMANCE,"Adaptive Budgets",
-            "Меньше нагрузки в сложных сценах",
+            "Меньше нагрузки в сложных сценах",VisionHotkeys.performanceToggle(0),
             ()->VisionPerformance.adaptive,()->VisionHotkeys.togglePerformance(0),null));
         m.add(new Module(PERFORMANCE,"HUD Throttle",
-            "Лёгкий интерфейс в людных местах",
+            "Лёгкий интерфейс в людных местах",VisionHotkeys.performanceToggle(1),
             ()->VisionPerformance.limitHudOnBusySpawn,
             ()->VisionHotkeys.togglePerformance(1),null));
         m.add(new Module(PERFORMANCE,"Ambient Throttle",
-            "Меньше фоновых эффектов при просадках",
+            "Меньше фоновых эффектов при просадках",VisionHotkeys.performanceToggle(2),
             ()->VisionPerformance.reduceAmbientOnBusySpawn,
             ()->VisionHotkeys.togglePerformance(2),null));
-        m.add(new Module(VISUAL,"No Movement","Почти неподвижные модели игроков и лёгкий кивок при уроне",
+        m.add(new Module(VISUAL,"No Movement","Почти неподвижные модели игроков и лёгкий кивок при уроне",VisionHotkeys.NO_MOVEMENT,
             ()->VisionAdvanced.noMovement,()->{VisionAdvanced.noMovement=!VisionAdvanced.noMovement;VisionAdvanced.save();},null));
-        m.add(new Module(TOOLS,"Pearl Clutch Helper","Удерживай ПКМ и выбери заряд сразу после броска перла",
+        m.add(new Module(TOOLS,"Pearl Clutch Helper","Удерживай ПКМ и выбери заряд сразу после броска перла",VisionHotkeys.PEARL_CLUTCH,
             ()->VisionAdvanced.pearlClutch,()->{VisionAdvanced.pearlClutch=!VisionAdvanced.pearlClutch;VisionAdvanced.save();},null));
-        m.add(new Module(COMBAT,"Crystal Optimizer","Ускоренное размещение кристаллов при удержании ПКМ",
+        m.add(new Module(COMBAT,"Crystal Optimizer","Ускоренное размещение кристаллов при удержании ПКМ",VisionHotkeys.CRYSTAL_OPTIMIZER,
             ()->VisionAdvanced.crystalOptimizer,()->{VisionAdvanced.crystalOptimizer=!VisionAdvanced.crystalOptimizer;VisionAdvanced.save();},null));
         return List.copyOf(m);
     }
 
     private static void visual(List<Module> m,String name,String info,int i) {
-        m.add(new Module(VISUAL,name,info,
+        m.add(new Module(VISUAL,name,info,VisionHotkeys.visual(i),
             ()->switch(i) {
                 case 0 -> VisionModClient.fullBright;
                 case 1 -> VisionModClient.oreHighlight;
@@ -181,7 +179,7 @@ public final class VisionDashboardScreen extends Screen {
                 }
                 VisionPerformance.custom();
             },
-            i==0 ? VisionAppearance::cycleBrightness : i==1 ? VisionDashboardScreen::openOres
+            i==1 ? VisionDashboardScreen::openOres
                 : i==5 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new ParticleSettingsScreen())
                 : null));
     }
@@ -189,12 +187,10 @@ public final class VisionDashboardScreen extends Screen {
     private static void extras(List<Module> m,int category,String title,String info,int id) {
         Runnable options = switch(id) {
             case 3 -> ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionCrosshairEditorScreen());
-            case 4 -> VisionExtras::cycleZoom;
             case 6 -> ()->net.minecraft.client.Minecraft.getInstance().setScreen(OreColorPickerScreen.outline(null));
-            case 7,8 -> VisionExtras::cycleAmbientStyle;
             default -> null;
         };
-        m.add(new Module(category,title,info,()->VisionExtras.enabled(id),
+        m.add(new Module(category,title,info,VisionHotkeys.extra(id),()->VisionExtras.enabled(id),
             ()->VisionExtras.toggle(id),options));
     }
 
@@ -209,7 +205,7 @@ public final class VisionDashboardScreen extends Screen {
                 case 5 -> "Метка рядом с летящей стрелой";
                 case 6 -> "Эффект успешного попадания";
                 default -> "Мягкая виньетка при попадании";
-            },
+            },VisionHotkeys.feature(id),
             ()->VisionFeaturePack.enabled(id),()->VisionFeaturePack.toggle(id),null));
     }
 
@@ -220,7 +216,7 @@ public final class VisionDashboardScreen extends Screen {
                 case 1 -> "Плавный след с цветовым переходом";
                 case 2 -> "Расходящиеся кольца при приземлении";
                 default -> "Декоративная шляпа для вида от третьего лица";
-            },
+            },VisionHotkeys.world(id),
             ()->VisionWorldEffects.enabled(id),()->VisionWorldEffects.toggle(id),
             id==1 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionTrailSettingsScreen()) : null));
     }
@@ -236,10 +232,9 @@ public final class VisionDashboardScreen extends Screen {
                 case 5 -> "Список друзей и игроков рядом · до 48 блоков";
                 case 6 -> "Звуковой отклик на попадание";
                 default -> "Настройка погодных частиц";
-            },
+            },VisionHotkeys.extended(id),
             ()->VisionExtendedFeatures.enabled(id),
             ()->VisionExtendedFeatures.toggle(id),
-            id==6 ? VisionExtendedFeatures::cycleSound :
             id==3 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionLyricsScreen()) :
             id==2 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionGradientScreen(null)) :
                 id==4 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(new OreColorPickerScreen("Питомец",VisionExtendedFeatures::petColor,VisionExtendedFeatures::setPetColor,null)) :
@@ -254,7 +249,7 @@ public final class VisionDashboardScreen extends Screen {
                 case 2 -> "Световой след при реальном рывке копьём";
                 case 3 -> "Импульс в точке попадания копьём · включая разгон";
                 default -> "Лёгкие штрихи при движении камеры";
-            },
+            },VisionHotkeys.motion(id),
             ()->VisionMotionEffects.selected(id),
             ()->VisionMotionEffects.toggle(id),id==2||id==3?
                 ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionSpearSettingsScreen()):null));
@@ -266,7 +261,7 @@ public final class VisionDashboardScreen extends Screen {
                 case 0 -> "Повторное использование предметов";
                 case 1 -> "JSON-модель на теле · пример: рюкзак";
                 default -> "Цвет попаданий и контура цели";
-            },
+            },VisionHotkeys.tools(id),
             ()->VisionTools2.selected(id),()->VisionTools2.toggle(id),
             id==2 ? ()->net.minecraft.client.Minecraft.getInstance().setScreen(OreColorPickerScreen.hitColor(null)) : null));
     }
@@ -276,42 +271,35 @@ public final class VisionDashboardScreen extends Screen {
         if (screen instanceof VisionDashboardScreen dashboard) dashboard.modal = 1;
     }
 
-    /** Keep all original hotkey IDs, never renumber older player configs. */
-    private static int bindingId(Module m) {
-        return switch(m.title) {
-            case "FullBright" -> VisionHotkeys.visual(0);
-            case "Ore Highlight" -> VisionHotkeys.visual(1);
-            case "Clear Water" -> VisionHotkeys.visual(2);
-            case "Clear Lava" -> VisionHotkeys.visual(3);
-            case "Player Hearts" -> VisionHotkeys.visual(4);
-            case "Particles" -> VisionHotkeys.visual(5);
-            case "Free Look" -> VisionHotkeys.visual(6);
-            case "CPS Counter" -> VisionHotkeys.extra(0);
-            case "Armor HUD" -> VisionHotkeys.extra(1);
-            case "Food + Sat" -> VisionHotkeys.extra(2);
-            case "Crosshair Editor" -> VisionHotkeys.extra(3);
-            case "Zoom" -> VisionHotkeys.extra(4);
-            case "Fast Scroller" -> VisionHotkeys.extra(5);
-            case "Block Outline" -> VisionHotkeys.extra(6);
-            case "Snowflakes" -> VisionHotkeys.extra(7);
-            case "Air Hearts" -> VisionHotkeys.extra(8);
-            case "Shulker Summary" -> VisionHotkeys.extra(9);
-            case "Arrow Hit Sound" -> VisionHotkeys.extra(10);
-            case "Small Sword" -> VisionHotkeys.extra(11);
-            case "Small Shield" -> VisionHotkeys.extra(12);
-            case "Small Totem" -> VisionHotkeys.extra(13);
-            case "Low Fire" -> VisionHotkeys.extra(14);
-            case "Shulker Tooltip" -> VisionHotkeys.extra(15);
-            case "Totem Animation" -> VisionHotkeys.totemAnimationToggle();
-            case "Shulker Grid" -> VisionHotkeys.shulkerGridToggle();
-            case "Real FPS Boost" -> VisionHotkeys.boostToggle();
-            case "Adaptive Budgets" -> VisionHotkeys.performanceToggle(0);
-            case "HUD Throttle" -> VisionHotkeys.performanceToggle(1);
-            case "Ambient Throttle" -> VisionHotkeys.performanceToggle(2);
-            default -> -1;
-        };
+    // Resolve new hotkeys through the same action as clicking the card.
+    static void triggerModule(int id) {
+        for (Module module : CATALOG) if (module.binding == id) { module.toggle.run(); return; }
     }
 
+    static String actionName(int id) {
+        for (Module module : CATALOG) if (module.binding == id) return module.title;
+        if (id >= VisionHotkeys.ore(0) && id < VisionHotkeys.particle(0)) return "Руды · "+ORE_NAMES[id-VisionHotkeys.ore(0)];
+        if (id == VisionHotkeys.totemAnimationSize()) return "Размер тотема";
+        if (id == VisionHotkeys.boostCap()) return "Лимит чанков";
+        return switch (id) {
+            case 33 -> "Частицы блоков";
+            case 34 -> "Частицы бега";
+            case 35 -> "Частицы портала";
+            case 36 -> "Все частицы";
+            case 37 -> "Max FPS";
+            case 38 -> "Баланс";
+            case 39 -> "Качество";
+            case 40 -> "Радиус руд";
+            case 41 -> "Проверок за тик";
+            case 42 -> "Секций за тик";
+            case 43 -> "Целевой FPS";
+            case 44 -> "Порог игроков";
+            case 48 -> "Сила приближения";
+            case 49 -> "Цвет обводки";
+            case 50 -> "Цвет прицела";
+            default -> "Другое действие";
+        };
+    }
 
     @Override protected void init() {
         String previousQuery=search==null?"":search.getValue();
@@ -359,20 +347,19 @@ public final class VisionDashboardScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float delta){
         long now=System.nanoTime();
         float approach=motion.begin(now);
-        VisionGuiTheme.backdrop(g,width,height);VisionGuiTheme.frame(g,left,top,w,h);
-        search.visible=details==null&&modal==0&&captureBind<0;
+        VisionGuiTheme.backdrop(g,width,height);
+        search.visible=details==null && modal==0;
         search.active=search.visible;
-        if(!search.visible){
+        if (!search.visible) {
             hoverLabel="";
-            if(captureBind>=0){
-                overlay(g,"Горячая клавиша");
-                textFit(g,"Нажми клавишу или кнопку мыши.",left+24,top+64,w-48,WHITE);
-                textFit(g,"Esc — убрать привязку",left+24,top+85,w-48,MUTED);
-            }else if(details!=null)renderDetails(g,mx,my);
-            else renderModal(g,mx,my);
-            VisionGuiTheme.branding(g,font,left,top,w,h);
+            if (modal!=0) {
+                VisionGuiTheme.frame(g,left,top,w,h);
+                renderModal(g,mx,my);
+                VisionGuiTheme.branding(g,font,left,top,w,h);
+            } else detailPanel.draw(g,font,mx,my);
             return;
         }
+        VisionGuiTheme.frame(g,left,top,w,h);
         int banner=layout.banner();
         round(g,left+1,top+banner,sidebar-1,h-banner-1,10,VisionGuiTheme.RAIL);
         g.fill(left+1,top+banner,left+sidebar,top+banner+12,VisionGuiTheme.RAIL);
@@ -400,7 +387,8 @@ public final class VisionDashboardScreen extends Screen {
                 VisionFonts.centered(g,font,"Ctrl F",sx+sw-28,sy+(sh-8)/2,MUTED);
             }
         }
-        if(!search.getValue().isBlank())VisionGuiTheme.icon(g,VisionGuiTheme.CLOSE,sx+sw-18,sy+(sh-10)/2,10,MUTED);
+        if(!search.getValue().isBlank())motion.close(g,sx+sw-21,sy+(sh-18)/2,18,mx,my);
+        motion.close(g,left+layout.closeLeft(),top+layout.closeTop(),layout.closeSize(),mx,my);
         List<Module> modules=filtered();page=Math.min(page,maxPage(modules));
         String title=search.getValue().isBlank()?TABS[category]:"Результаты поиска";
         int ty=top+layout.titleTop();
@@ -531,12 +519,9 @@ public final class VisionDashboardScreen extends Screen {
         VisionGuiTheme.glyph(g,17,dx+2,dy+2,ds-4,gear?WHITE:MUTED);
         if(gear)return "Параметры · ПКМ по карточке";
         if(!hover)return null;
-        int bind=bindingId(m);
-        if(bind>=0 && my>=dy && !single){
-            String key=VisionHotkeys.label(bind);
-            return key.contains("unbound")?"СКМ — назначить клавишу":key+" · СКМ — изменить";
-        }
-        return m.title+" · "+m.info;
+        String key=VisionHotkeys.code(m.binding)==0?"СКМ — назначить клавишу":
+            (VisionHotkeys.isHold(m.binding)?"Удерживать ":"Клавиша · ")+VisionHotkeys.label(m.binding);
+        return single ? m.title+" · "+m.info+" · "+key : key+" · ПКМ — настройки";
     }
     private String renderFooter(GuiGraphics g,int mx,int my,List<Module> modules){
         int y=top+layout.navigationTop(),fh=layout.footerHeight();
@@ -555,17 +540,17 @@ public final class VisionDashboardScreen extends Screen {
         }
         return settings?"Настройки модулей":theme?"Внешний вид и цветовая тема":null;
     }
-    private void overlay(GuiGraphics g,String title){
+    private void overlay(GuiGraphics g,String title,int mx,int my){
         round(g,left,top,w,h,10,VisionGuiTheme.BACK);
         VisionGuiTheme.skyline(g,left,top,w,45);
         VisionFonts.heading(g,font,title,left+24,top+25,w-66,WHITE);
-        VisionFonts.draw(g,font,"×",left+w-30,top+24,MUTED);
+        motion.close(g,left+w-43,top+8,30,mx,my);
         g.fill(left+24,top+44,left+w-24,top+45,VisionGuiTheme.BORDER);
     }
     private int oreRowStep(){return Math.min(28,(h-83)/5);}
     private int oreRadiusTop(){return top+56+5*oreRowStep()-2;}
     private void renderModal(GuiGraphics g,int mx,int my){
-        overlay(g,modal==1?"РУДЫ · ПКМ: ЦВЕТ":"НАСТРОЙКИ");
+        overlay(g,modal==1?"Руды · ПКМ для цвета":"Настройки",mx,my);
         int gap=10,cw=(w-58)/2;
         if(modal==1){
             for(int i=0;i<ORE_NAMES.length;i++){
@@ -587,97 +572,46 @@ public final class VisionDashboardScreen extends Screen {
             case 2->minecraft.setScreen(new VisionCrosshairEditorScreen());case 3->minecraft.setScreen(new PerformanceScreen());
             case 4->minecraft.setScreen(new ConfigsScreen());default->{}}
     }
-    private void openDetails(Module module){
-        details=module;search.setFocused(false);
+    private void openDetails(Module module) {
+        details=module;
+        search.setFocused(false);
+        int glyph=symbol(module);
+        detailPanel=new VisionModulePanel(module,TABS[module.category],glyph,glyph<6?INKS[glyph]:accent(),width,height);
     }
-    private void closeDetails(){details=null;}
-    private void renderDetails(GuiGraphics g,int mx,int my){
-        overlay(g,details.title);
-        int y=top+59;
-        var rows=font.split(VisionFonts.menu(details.info),w-48);
-        for(int i=0;i<Math.min(2,rows.size());i++){
-            g.drawString(font,rows.get(i),left+24,y+i*13,MUTED,false);
-        }
-        String value=switch(details.title){
-            case "Air Hearts","Snowflakes" -> "Режим: "+VisionExtras.ambientStyleLabel()+"  ·  Плотность: "+VisionExtras.ambientDensityLabel();
-            case "Free Look" -> "Сглаживание: "+(FreeLook.smooth?"ВКЛ":"ВЫКЛ");
-            case "Local Pet" -> VisionPetRenderer.suspended()?"Ошибка рендера · выключи и включи для повтора":"Цвет: "+VisionExtendedFeatures.petColorLabel();
-            case "Trails","China Hat","Jump Circles","Target ESP" -> VisionWorldEffects.suspended()?"Ошибка рендера · выключи и включи для повтора":"Эффект виден в мире · F5: третье лицо";
-            case "FullBright" -> "Яркость: "+VisionAppearance.brightness;
-            case "Totem Animation" -> "Масштаб: "+VisionAdvanced.totemAnimationPercent+"%";
-            case "Custom Models" -> VisionCustomModels.suspended()?"Ошибка модели · включи заново для повтора":"config/visionmod/custom-model.json";
-            case "Custom Sound" -> "Звук: "+VisionExtendedFeatures.soundLabel();
-            case "World Color" -> "Палитра: "+VisionExtendedFeatures.colorLabel();
-            case "Hit Color" -> "Цвет: "+VisionTools2.hitColorName();
-            case "World Lyrics" -> VisionMediaSession.state();
-            case ROCKET_TIMER -> "Когда показывать таймер";
-            case CAMERA_BLUR -> "Сила размытия";
-            case "Точки · Waypoints" -> "В этом измерении · "+VisionWaypoints.all().size();
-            case "Pearl Clutch Helper" -> "Выбери заряд цифрой или колёсиком";
-            case "Crystal Optimizer" -> "Удерживай ПКМ · повтор каждый тик";
-            case "No Movement" -> "Только анимации · физика не меняется";
-            case VisionExtendedFeatures.FRIEND_ZONE -> "В списке друзей: "+VisionExtendedFeatures.friendCount();
-            default -> details.enabled.getAsBoolean()?"Модуль включён":"Модуль выключен";
-        };
-        textFit(g,value,left+24,top+97,w-48,WHITE);
-        if(hasModeButtons()){
-            boolean blur=details.title.equals(CAMERA_BLUR);
-            int selected=blur?VisionAdvanced.blurStrength:VisionAdvanced.rocketMode.ordinal();
-            for(int i=0;i<3;i++){
-                String label=blur?BLUR_LEVELS[i]:ROCKET_MODES[i].label;
-                button(g,modeX(i),top+113,modeWidth(),26,label,i==selected,mx,my);
-            }
-            String hint=blur?(VisionCameraBlur.suspended()?"Эффект недоступен на этом рендерере":"Руки, прицел и HUD остаются чёткими")
-                :"На сервере ~ означает оценку времени";
-            textFit(g,hint,left+24,top+150,w-48,MUTED);
-            boolean on=details.enabled.getAsBoolean();
-            button(g,left+24,top+h-43,w-48,26,(on?"Выключить ":"Включить ")+(blur?"размытие":"таймер"),on,mx,my);
-            return;
-        }
-        int bw=(w-58)/2,by=top+h-72;
-        button(g,left+24,by,bw,26,details.enabled.getAsBoolean()?"Выключить":"Включить",details.enabled.getAsBoolean(),mx,my);
-        if(details.options!=null)button(g,left+34+bw,by,bw,26,"Настроить",false,mx,my);
-        if(details.title.equals("Air Hearts")||details.title.equals("Snowflakes"))button(g,left+24,top+h-39,w-48,22,"Изменить плотность",false,mx,my);
+    ModuleLayout detailLayout() { return detailPanel.layout; }
+    void bind(int id,String name) {
+        search.setFocused(false);
+        minecraft.setScreen(new VisionBindScreen(this,id,name));
     }
-    private boolean hasModeButtons(){return details.title.equals(ROCKET_TIMER)||details.title.equals(CAMERA_BLUR);}
-    private int modeWidth(){return (w-60)/3;}
-    private int modeX(int i){return left+24+i*(modeWidth()+6);}
+    void closeDetails() {
+        if (modal!=0) {modal=0;return;}
+        details=null;
+        detailPanel=null;
+    }
+
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
         double mx=e.x(),my=e.y();int b=e.button();
-        if(captureBind>=0){VisionHotkeys.assign(captureBind,-b-1);captureBind=-1;return true;}
-        if(details!=null||modal!=0){
-            if(b==0&&inside(mx,my,left+w-43,top+12,30,28)){modal=0;closeDetails();return true;}
-            if(details!=null){
-                if(b==0 && hasModeButtons()){
-                    if(inside(mx,my,left+24,top+h-43,w-48,26))details.toggle.run();
-                    for(int i=0;i<3;i++){
-                        if(inside(mx,my,modeX(i),top+113,modeWidth(),26)){
-                            if(details.title.equals(CAMERA_BLUR))VisionAdvanced.blurStrength=i;
-                            else VisionAdvanced.rocketMode=ROCKET_MODES[i];
-                            VisionAdvanced.save();
-                            break;
-                        }
-                    }
-                    return true;
+        if (modal!=0) {
+            if(b==0&&inside(mx,my,left+w-43,top+8,30,30)){closeDetails();return true;}
+            int cw=(w-58)/2;
+            for(int i=0;i<(modal==1?10:ADVANCED_TOOLS.length);i++){
+                int x=left+24+(i%2)*(cw+10),y=top+56+(i/2)*(modal==1?oreRowStep():34);
+                if(!inside(mx,my,x,y,cw,modal==1?oreRowStep()-4:28))continue;
+                if(modal==1){
+                    if(b==0)OreSelection.toggle(i);
+                    if(b==1)minecraft.setScreen(new OreColorPickerScreen(i));
+                    if(b==2)bind(VisionHotkeys.ore(i),ORE_NAMES[i]);
                 }
-                int bw=(w-58)/2;
-                if(b==0){
-                    if(inside(mx,my,left+24,top+h-72,bw,26))details.toggle.run();
-                    else if(details.options!=null&&inside(mx,my,left+34+bw,top+h-72,bw,26))details.options.run();
-                    else if((details.title.equals("Air Hearts")||details.title.equals("Snowflakes"))&&inside(mx,my,left+24,top+h-39,w-48,22))VisionExtras.cycleAmbientDensity();
-                }
-            }else{
-                int cw=(w-58)/2;
-                for(int i=0;i<(modal==1?10:ADVANCED_TOOLS.length);i++){
-                    int x=left+24+(i%2)*(cw+10),y=top+56+(i/2)*(modal==1?oreRowStep():34);
-                    if(!inside(mx,my,x,y,cw,modal==1?24:28))continue;
-                    if(modal==1){if(b==0)OreSelection.toggle(i);if(b==1)minecraft.setScreen(new OreColorPickerScreen(i));}
-                    else if(b==0)openAdvancedTool(i);
-                    return true;
-                }
-                if(modal==1&&b==0&&inside(mx,my,left+24,oreRadiusTop(),w-48,20))VisionHotkeys.cyclePerformanceValue(0);
-                if(modal==2&&h>238&&b==0&&inside(mx,my,left+24,top+168,w-48,24))VisionHudLayout.reset();
+                else if(b==0)openAdvancedTool(i);
+                return true;
             }
+            if(modal==1&&b==0&&inside(mx,my,left+24,oreRadiusTop(),w-48,20))VisionHotkeys.cyclePerformanceValue(0);
+            if(modal==2&&h>238&&b==0&&inside(mx,my,left+24,top+168,w-48,24))VisionHudLayout.reset();
+            return true;
+        }
+        if (details!=null) {detailPanel.click(this,mx,my,b);return true;}
+        if (b==0 && inside(mx,my,left+layout.closeLeft(),top+layout.closeTop(),layout.closeSize(),layout.closeSize())) {
+            onClose();
             return true;
         }
         if(b==0&&inside(mx,my,left+layout.searchLeft(),top+layout.searchTop(),layout.searchWidth(),layout.searchHeight())){
@@ -703,13 +637,13 @@ public final class VisionDashboardScreen extends Screen {
             search.setFocused(false);
             if(b==0){if(inside(mx,my,detailsX(i),detailsY(i),detailsSize(),detailsSize()))openDetails(m);else m.toggle.run();}
             else if(b==1)openDetails(m);
-            else if(b==2&&bindingId(m)>=0)captureBind=bindingId(m);
+            else if(b==2)bind(m.binding,m.title);
             return true;
         }
         return super.mouseClicked(e,doubled);
     }
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
-        if(vertical!=0 && modal==0 && details==null && captureBind<0 &&
+        if(vertical!=0 && modal==0 && details==null &&
             inside(mx,my,contentX,top+layout.gridTop(),contentW,h-layout.gridTop())){
             page=Math.clamp(page+(vertical<0?1:-1),0,maxPage(filtered()));
             return true;
@@ -717,9 +651,8 @@ public final class VisionDashboardScreen extends Screen {
         return super.mouseScrolled(mx,my,horizontal,vertical);
     }
     @Override public boolean keyPressed(KeyEvent e){
-        if(captureBind>=0){VisionHotkeys.assign(captureBind,e.key()==GLFW.GLFW_KEY_ESCAPE?0:e.key());captureBind=-1;return true;}
         if(VisionMenuSession.closeFromKey(this,e))return true;
-        if(e.key()==GLFW.GLFW_KEY_ESCAPE&&(details!=null||modal!=0)){modal=0;closeDetails();return true;}
+        if(e.key()==GLFW.GLFW_KEY_ESCAPE&&(details!=null||modal!=0)){closeDetails();return true;}
         if(details!=null||modal!=0)return true;
         if(e.hasControlDown() && e.key()==GLFW.GLFW_KEY_F){
             setFocused(search);

@@ -28,11 +28,11 @@ final class VisionRocketGameTest {
         int x=c.computeOnClient(mc->(int)field(mc.screen,"left"));
         int y=c.computeOnClient(mc->(int)field(mc.screen,"top"));
         click(c,x+l.cardLeft(0)+14,y+l.cardTop(0)+14,1);
-        click(c,x+40,y+l.height()-30,0);
+        var p=c.computeOnClient(mc->((VisionDashboardScreen)mc.screen).detailLayout());
+        click(c,p.x()+p.w()-24,p.center(0),0);
         c.runOnClient(mc->check(VisionAdvanced.rocketTimer,"Enable timer in module details"));
-        int step=(l.width()-60)/3+6;
         for(var mode:List.of(BOTH,ELYTRA,WITHOUT)){
-            click(c,x+34+mode.ordinal()*step,y+126,0);
+            click(c,p.optionX(mode.ordinal(),3)+p.optionWidth(3)/2,p.optionY(2)+10,0);
             c.runOnClient(mc->check(VisionAdvanced.rocketMode==mode,"Rocket mode button "+mode));
         }
         c.runOnClient(mc->{

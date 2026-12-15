@@ -70,6 +70,7 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             VisionInventoryGameTest.run(context,world);
             VisionMenuMemoryGameTest.run(context);
             VisionGuiDesignGameTest.run(context);
+            VisionBindingGameTest.run(context);
             VisionSpearGameTest.run(context,world);
             VisionNameTagGameTest.run(context);
             VisionItemPhysicsGameTest.run(context,world);
