@@ -1,6 +1,19 @@
 VISION MOD 2.0.0 · ПРОМТ ДЛЯ СЛЕДУЮЩЕЙ ИИ
 Актуализировано 15.12.2026
 
+15.12.2026 · codex/visual-refresh · 985d6844340fd6758a51263659c19228e038825f
+Визуал → Хитбоксы → Кого показывать. Утилиты → No Interact → Какие блоки пропускать.
+VisionFilter и VisionFilterScreen задают по десять групп. Оба модуля выключены
+изначально. Сохранение в VisionAdvanced и профилях. Бинды 93 и 94.
+HitboxRendererMixin и HitboxFilterMixin используют стандартный рендер F3+B.
+NoInteractMixin пропускает ПКМ по выбранным блокам и сохраняет использование
+предметов. Для установки блока на сундук нужно присесть.
+Бэкап backup/pre-hitbox-filters-b599a68. Прошли tests/run-core.sh, build и
+runClientGameTest с -PvisualGameTest --offline -x downloadAssets на Linux.
+FILTERS, HITBOX_PIXELS и BINDS проверяют группы, кадр, профили, F3+B, сундук,
+верстак, щит в другой руке и установку блока на встроенном сервере. Кадры 73–77.
+JAR SHA-256 199f0bb65b8d4e9cf42666b24ab8a5f56e8c051068835be419e910bc56ba13fa.
+
 15.12.2026 · codex/visual-refresh · 9023897864f8daa13c6a966e6c7853ae5b1a74dc
 По просьбе владельца убрана полупрозрачная подсказка следующей строки World Lyrics.
 VisionLyricsSource возвращает только текущую строку. VisionWorldLyrics выбирает
