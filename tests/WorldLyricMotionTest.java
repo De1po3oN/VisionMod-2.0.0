@@ -29,6 +29,6 @@ public final class WorldLyricMotionTest {
         assert free!=null && free.u()>.5 && free.v()>.62 && !free.equals(preferred);
         assert WorldLyricMotion.ray(WorldLyricMotion.spot(0),1,Float.NaN)==null;
         assert WorldLyricMotion.ray(WorldLyricMotion.spot(0),0,70)==null;
-        System.out.println("PASS: lyric hint placement, viewport projection, field of view, sizes and margins");
+        System.out.println("PASS: world lyric placement, viewport projection, field of view, sizes and margins");
     }
 }

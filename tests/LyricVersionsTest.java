@@ -123,10 +123,9 @@ public class LyricVersionsTest {
         check(!VisionLyricsSource.anchored(0) && VisionLyricsSource.vocals().isEmpty(),"switch clears anchors and vocal selection");
         VisionLyricsSource.setMediaLyrics("DJ","New","[00:00]One\n[00:04]Two");
         for(double rate:new double[]{.5,1,1.5,2}) {
-            long edge=4000-Math.round(1800*rate);
-            for(int step=-1;step<=0;step++) {
-                VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Chrome","New","DJ",edge+step,true,0,rate,true),System.nanoTime());
-                check(VisionLyricsSource.caption().upcoming().equals(step==0?"Two":""),"real time hint at "+rate+"x");
+            for(long position:new long[]{3999,4000}) {
+                VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Chrome","New","DJ",position,true,0,rate,true),System.nanoTime());
+                check(VisionLyricsSource.current().equals(position<4000?"One":"Two"),"line at "+position+" ms and "+rate+"x");
             }
         }
     }

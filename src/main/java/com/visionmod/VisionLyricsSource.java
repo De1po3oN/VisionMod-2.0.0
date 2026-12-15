@@ -17,7 +17,6 @@ public final class VisionLyricsSource {
     private static final MediaClock clock=new MediaClock();
     private static long recording;
     private static long mediaDurationMs;
-    private static double mediaRate=1;
     private static boolean mediaPaused,mediaPositionKnown=true;
     private static java.util.List<String> plainLines=java.util.List.of();
     private static int plainIndex;
@@ -119,7 +118,7 @@ public final class VisionLyricsSource {
             (mediaDurationMs == 0 || Math.abs(mediaDurationMs - track.durationMs()) >= 1000);
         if (changed || refined) mediaDurationMs = track.durationMs();
         if (refined) VisionLyricsLookup.durationChanged();
-        mediaRate=track.playbackRate();mediaPositionKnown=track.positionKnown();
+        mediaPositionKnown=track.positionKnown();
         mediaReceivedNanos=sample;
         if (changed) {
             recording++;
@@ -281,26 +280,21 @@ public final class VisionLyricsSource {
         return alignment != null && mediaConnected() && !manualClock && !hasImport()
             ? alignment.at(position) : position;
     }
-    public record Caption(String text,String upcoming,Object source,long recording,long cue,long next) {
-        public Caption(String text,String upcoming){this(text,upcoming,null,0,0,-1);}
-    }
+    public record Caption(String text,Object source,long recording,long cue) {}
     public static Caption caption() {
         poll();
         long playback=playbackPosition();
         LrcTimeline selected=selectedTimeline();
         var words=selectedWords();
         if (!words.isEmpty() && (selected.isEmpty() || playback<0)) {
-            int next=plainIndex+1;
-            return new Caption(words.get(plainIndex),next<words.size()?words.get(next):"",words,recording,plainIndex,next);
+            return new Caption(words.get(plainIndex),words,recording,plainIndex);
         }
         long position=lyricPosition(playback);
         String line = selected.at(position);
         if (line == null && (hasImport() || mediaConnected() || !selected.isEmpty())) line = "";
         if(!manualClock && !hasImport() && mediaConnected() && mediaDurationMs>0 && playback>=mediaDurationMs)
-            return new Caption("","",selected,recording,-1,-1);
-        double speed=manualClock || !mediaConnected()?1:mediaRate;
-        long until=playback<0?-1:lyricPosition(playback+Math.round(1800*speed));
-        return new Caption(line,selected.upcomingThrough(position,until),selected,recording,selected.cue(position),selected.nextCue(position));
+            return new Caption("",selected,recording,-1);
+        return new Caption(line,selected,recording,selected.cue(position));
     }
     public static String current() { return caption().text(); }
     public static float progress() {

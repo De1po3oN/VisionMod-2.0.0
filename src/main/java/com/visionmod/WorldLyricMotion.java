@@ -1,6 +1,6 @@
 package com.visionmod;
 
-/** A hint only has viewport coordinates. The camera transforms its ray once, on the beat. */
+/** Place each lyric relative to the viewport once, at the start of its cue. */
 public final class WorldLyricMotion {
     public record Spot(float u,float v) {}
     public record Ray(float x,float y,float span) {}
@@ -16,7 +16,7 @@ public final class WorldLyricMotion {
         float span=(float)(2*Math.tan(Math.toRadians(fov)*.5));
         return new Ray((spot.u-.5f)*span*aspect,(.5f-spot.v)*span,span);
     }
-    /** Search only when reserving a new hint. A visible hint must never chase a moving widget. */
+    /** Avoid HUD widgets at spawn without moving a line that is already in the world. */
     public static Spot freeSpot(Spot ideal,int w,int h,float width,float height,
                                 java.util.Collection<HudPacking.Rect> panels) {
         int rx=Math.round(width*h*.68f)+2,ry=Math.round(height*h*.62f)+2;

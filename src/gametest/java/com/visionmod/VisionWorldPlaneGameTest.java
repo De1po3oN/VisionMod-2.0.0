@@ -78,8 +78,11 @@ final class VisionWorldPlaneGameTest {
         var pos=VisionWorldLyrics.lastAnchor();
         var clip=mc.gameRenderer.projectPointToScreen(pos);
         check(Math.abs((1+clip.x)*.5-spot.u())<.01&&Math.abs((1-clip.y)*.5-spot.v())<.01,
-            "Projected cue missed the hint: "+clip+" / "+spot);
-        var toward=mc.gameRenderer.getMainCamera().position().subtract(pos).normalize();
+            "Projected cue missed the requested position: "+clip+" / "+spot);
+        assertFacing(mc);
+    }
+    static void assertFacing(net.minecraft.client.Minecraft mc){
+        var toward=mc.gameRenderer.getMainCamera().position().subtract(VisionWorldLyrics.lastAnchor()).normalize();
         var normal=new Vec3(VisionWorldLyrics.lastRotation().transform(new org.joml.Vector3f(0,0,1)));
         check(normal.dot(toward)>.999,"The plane did not face the viewer on arrival");
     }

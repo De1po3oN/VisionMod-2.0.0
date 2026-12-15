@@ -14,7 +14,7 @@ public class LyricsSourceTest {
         check(VisionLyricsSource.current().isEmpty(),"title is not presented as song lyrics while lookup is pending");
         VisionLyricsSource.setMediaLyrics("Artist","Song","[00:00.00]First\n[00:01.50]Second\n[00:02.00]Third");
         check(VisionLyricsSource.current().equals("Second"),"paused playback position");
-        check(VisionLyricsSource.caption().upcoming().equals("Third"),"next timed line preview");
+        check(VisionLyricsSource.caption().cue()==1500,"current timestamp with a nearby line");
         VisionLyricsSource.setAdvanceMs(500);
         check(VisionLyricsSource.current().equals("Third") && VisionLyricsSource.playbackPosition()==1600,"advance leaves native clock untouched");
         VisionLyricsSource.setAdvanceMs(-250);
@@ -99,8 +99,8 @@ public class LyricsSourceTest {
         VisionLyricsSource.useAutomaticClock();
         check(VisionLyricsSource.plainMode(),"restoring auto clock without media position falls back to manual pages");
         var cues = com.visionmod.LrcTimeline.parse("[00:00]One\n[00:04]Two\n[00:05]\n[00:06]Three");
-        check(cues.upcoming(100).isEmpty() && cues.upcoming(3000).equals("Two"),"bounded lookahead");
-        check(cues.upcoming(4500).isEmpty() && cues.upcoming(5500).isEmpty(),"no preview across silence");
+        check(cues.at(3999).equals("One") && cues.at(4000).equals("Two"),"switch only at the cue");
+        check(cues.at(5000).isEmpty() && cues.at(5999).isEmpty() && cues.at(6000).equals("Three"),"silence until the next cue");
         VisionLyricsSource.receiveMediaTrack("Local","Artist","Provisional",0,true);
         var field = VisionLyricsLookup.class.getDeclaredField("CACHE");
         field.setAccessible(true);
@@ -132,8 +132,11 @@ public class LyricsSourceTest {
         check(VisionLyricsSource.current().isEmpty(),"Yandex backward seek is immediate");
         VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Яндекс Музыка","Небо","Исполнитель",3500,true),System.nanoTime());
         var repeat=VisionLyricsSource.caption();
-        check(repeat.text().equals(repeat.upcoming()) && repeat.cue()==1500 && repeat.next()==4000,"Repeated words have distinct cues");
         check(VisionLyricsSource.playbackPosition()==3500,"Pause keeps the exact position");
+        VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Яндекс Музыка","Небо","Исполнитель",4000,true),System.nanoTime());
+        var repeated=VisionLyricsSource.caption();
+        check(repeat.text().equals("Два") && repeated.text().equals(repeat.text()) &&
+            repeat.cue()==1500 && repeated.cue()==4000,"Repeated words have distinct cues");
         System.out.println("PASS: "+checks+" lyric source assertions (test scheduler, not Minecraft)");
     }
 }

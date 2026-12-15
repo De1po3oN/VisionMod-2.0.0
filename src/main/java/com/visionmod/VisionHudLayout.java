@@ -66,6 +66,9 @@ public final class VisionHudLayout {
     public static void init() {
         load();
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("visionmod","hud_layout_frame"),(g,t)->{
+            // Menus temporarily hide the widgets. Lyrics starting now must still
+            // leave room for the HUD when the screen closes.
+            if(!hudVisible(Minecraft.getInstance()))return;
             occupied.clear();
             drawn.clear();
             for(Widget id:Widget.values())if(id.moved&&id.w>0&&shown(id)){

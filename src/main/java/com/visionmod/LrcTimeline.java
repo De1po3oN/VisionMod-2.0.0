@@ -99,22 +99,9 @@ public final class LrcTimeline {
         int i=index(position);
         return i<0?-1:lines.get(i).millis;
     }
-    public long nextCue(long position) {
-        int i=index(position);
-        return i+1<lines.size()?lines.get(i+1).millis:-1;
-    }
     public String at(long position) {
         int i = index(position);
         return i < 0 ? null : lines.get(i).text;
-    }
-    /** Preview only the immediate cue. A blank cue is a hard boundary. */
-    public String upcoming(long position) {return upcomingThrough(position,position+1800);}
-    String upcomingThrough(long position,long until) {
-        int i = index(position);
-        if (i < 0 || lines.get(i).text.isBlank() || i + 1 >= lines.size()) return "";
-        long next = lines.get(i + 1).millis;
-        if (next > until) return "";
-        return at(next);
     }
     /** -1 when the line has no known end; do not invent playback progress. */
     public float progress(long position) {

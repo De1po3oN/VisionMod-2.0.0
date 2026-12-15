@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
 
-/** Shared glyphs, edge paths and colours for the editor, the screen hint and the world plane. */
+/** Shared glyphs, edge paths and colours for the editor and the world plane. */
 final class LyricStyle {
     static final int DEFAULT_TEXT=0xFFF4F1FF, DEFAULT_EDGE=0xFF171826;
     enum Face {
@@ -38,7 +38,7 @@ final class LyricStyle {
                 y[i]=radius*(float)Math.sin(i*Math.PI/4);
             }
         }
-        // Keep the HUD preview translucent even where multiple edge passes overlap.
+        // Keep the outline translucent during the entrance fade despite overlapping passes.
         int color(int alpha){
             int a=x.length>1 && alpha<255 ? Math.round(255*(1-(float)Math.pow(1-alpha/255f,.25))) : alpha;
             return VisionGeometry.withAlpha(VisionAdvanced.lyricOutlineColor,a);

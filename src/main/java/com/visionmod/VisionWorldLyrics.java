@@ -10,10 +10,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.FormattedCharSequence;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.resources.Identifier;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import java.util.List;
@@ -29,10 +26,8 @@ public final class VisionWorldLyrics {
     private record Label(String text,List<FormattedCharSequence> rows,int width,float scale,int size,LyricStyle.Face face,float aspect,WorldLyricMotion.Spot spot) {}
     private record Line(Label label,Vec3 anchor,Quaternionf rotation,float span) {}
     private static Line active,departing;
-    private static Label preview;
     private static int slot;
     private static float worldFov=70;
-    private static long previewFrames;
     private static VisionLyricsSource.Caption previous;
     private static long scatteredAt;
     private static final LyricEntrance ENTRANCE=new LyricEntrance();
@@ -46,7 +41,6 @@ public final class VisionWorldLyrics {
     private VisionWorldLyrics() {}
     public static void init() {
         WorldRenderEvents.END_MAIN.register(VisionWorldLyrics::renderInWorld);
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("visionmod","lyric_hint"),(g,t)->drawPreview(g));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->reset());
     }
     public static String previewLine(String text, long ticks) {
@@ -63,17 +57,15 @@ public final class VisionWorldLyrics {
         if (caption.text() != null) return caption;
         long ticks=mc.level.getGameTime(),cue=Math.floorDiv(ticks,70L);
         String text=previewLine(VisionExtendedFeatures.customText(),ticks);
-        String next=lines.length>1&&Math.floorMod(ticks,70L)>=34?previewLine(cachedText,ticks+70):"";
-        return new VisionLyricsSource.Caption(text,next,lines,0,lines.length>1?cue:0,cue+1);
+        return new VisionLyricsSource.Caption(text,lines,0,lines.length>1?cue:0);
     }
     private static float aspect(Minecraft mc){
         return mc.getWindow().getWidth()/(float)Math.max(1,mc.getWindow().getHeight());
     }
-    private static Label layout(Minecraft mc,String text,Label old,int index){
+    private static Label layout(Minecraft mc,String text,int index){
         float aspect=aspect(mc);
         int size=VisionAdvanced.lyricSize;
         var face=VisionAdvanced.lyricFont;
-        if(old!=null && old.text.equals(text) && old.size==size && old.face==face && old.aspect==aspect)return old;
         var ideal=WorldLyricMotion.spot(index);
         int wrap=WorldLyricMotion.wrap(aspect,size);
         Label fallback=null,compact=null;
@@ -137,7 +129,7 @@ public final class VisionWorldLyrics {
         return span;
     }
     private static void reset(){
-        previous=null;active=departing=null;preview=null;lastAnchor=null;slot=0;
+        previous=null;active=departing=null;lastAnchor=null;slot=0;
         trackedPlayer=null;trackedWorld=null;ENTRANCE.reset();
     }
     private static void renderInWorld(WorldRenderContext ctx) {
@@ -153,16 +145,13 @@ public final class VisionWorldLyrics {
             else if(active!=null)slot++;
             departing=VisionAppearance.animations && sameTrack?active:null;
             scatteredAt=now;
-            boolean predicted=sameTrack && previous.next()==caption.cue();
-            active=caption.text().isBlank()?null:spawn(mc,layout(mc,caption.text(),predicted?preview:null,slot));
+            active=caption.text().isBlank()?null:spawn(mc,layout(mc,caption.text(),slot));
             lastAnchor=active==null?null:active.anchor;
-            preview=null;
             ENTRANCE.reset();
         } else if(active!=null && (active.label.size!=VisionAdvanced.lyricSize || active.label.face!=VisionAdvanced.lyricFont)){
-            active=new Line(layout(mc,caption.text(),null,slot),active.anchor,active.rotation,active.span);
+            active=new Line(layout(mc,caption.text(),slot),active.anchor,active.rotation,active.span);
         }
         previous=caption;
-        preview=active==null||caption.upcoming().isBlank()?null:layout(mc,caption.upcoming(),preview,slot+1);
         if(departing!=null){
             float age=(now-scatteredAt)/650_000_000f;
             if(age>=1||!VisionAppearance.animations)departing=null;
@@ -176,26 +165,7 @@ public final class VisionWorldLyrics {
         }
         TEXT_BUFFERS.endBatch();
     }
-    private static void drawPreview(GuiGraphics g){
-        var mc=Minecraft.getInstance();
-        if(preview==null||mc.options.hideGui||mc.level!=trackedWorld||mc.player!=trackedPlayer||
-            !VisionModClient.enabled||!VisionExtendedFeatures.enabled(3))return;
-        var spot=previewSpot();
-        float scale=preview.scale*g.guiHeight();
-        g.pose().pushMatrix();
-        try {
-            g.pose().translate(spot.u()*g.guiWidth(),spot.v()*g.guiHeight());
-            g.pose().scale(scale,scale);
-            for(int i=0;i<preview.rows.size();i++){
-                var row=preview.rows.get(i);
-                LyricStyle.gui(g,mc.font,row,-mc.font.width(row)*.5f,rowY(i,preview.rows.size()),151);
-            }
-            previewFrames++;
-        } finally {g.pose().popMatrix();}
-    }
     private static float rowY(int row,int count){return (row-(count-1)*.5f)*11-4.5f;}
-    static WorldLyricMotion.Spot previewSpot(){return preview==null?null:preview.spot;}
-    static long previewFrames(){return previewFrames;}
     static boolean scattering(){return departing!=null;}
     static Quaternionf lastRotation(){return active==null?null:new Quaternionf(active.rotation);}
     private static boolean draw(WorldRenderContext ctx,Minecraft mc,Line line,float opacity,float zoom,float dust){

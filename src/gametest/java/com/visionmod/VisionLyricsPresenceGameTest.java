@@ -1,6 +1,8 @@
 package com.visionmod;
 
+import java.nio.file.Path;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
@@ -40,14 +42,11 @@ final class VisionLyricsPresenceGameTest {
         });context.waitTicks(1);
         context.runOnClient(mc->{
             check(VisionWorldLyrics.lastRenderedText().equals("FIRST TIMED LINE"),"Timed world line did not render");
-            check(VisionLyricsSource.caption().upcoming().equals("SECOND TIMED LINE"),"Missing preview");
+            check(VisionLyricsSource.caption().cue()==1000,"Timed line switched early");
         });
-        var reserved=context.computeOnClient(mc->VisionWorldLyrics.previewSpot());
-        check(reserved!=null && reserved.u()>.6f,"Missing right-hand screen hint");
         var first=context.computeOnClient(mc->VisionWorldLyrics.lastAnchor());
         context.waitTicks(6);
-        VisualWorldGameTest.capture(context,"lyrics-preview");
-        long hints=context.computeOnClient(mc->VisionWorldLyrics.previewFrames());
+        VisualWorldGameTest.capture(context,"lyrics-current");
         context.runOnClient(mc->{
             mc.player.setYRot(73);mc.player.yRotO=73;
             mc.player.setXRot(-16);mc.player.xRotO=-16;
@@ -55,11 +54,11 @@ final class VisionLyricsPresenceGameTest {
         context.waitTicks(5);
         context.runOnClient(mc->{
             check(first.equals(VisionWorldLyrics.lastAnchor()),"Turning dragged the active lyric");
-            check(reserved.equals(VisionWorldLyrics.previewSpot()) && VisionWorldLyrics.previewFrames()>hints,
-                "The hint did not stay on the HUD when turning");
+            check(VisionWorldLyrics.lastRenderedText().equals("FIRST TIMED LINE"),"Turning changed the lyric");
             check(Math.abs(mc.gameRenderer.getMainCamera().yRot()-73)<1,"Camera did not turn");
         });
-        VisualWorldGameTest.capture(context,"65-hint-turned");
+        VisualWorldGameTest.capture(context,"65-lyrics-before-cue");
+        int before=rightSideGlyphs("65-lyrics-before-cue");
         context.setScreen(VisionLyricsScreen::new);
         context.waitTicks(2);
         double[] sync=context.computeOnClient(mc->{
@@ -74,14 +73,22 @@ final class VisionLyricsPresenceGameTest {
         GuiTestInput.click(context,sync[0],sync[1],0);
         context.waitTicks(2);
         context.runOnClient(mc->{
-            VisionWorldPlaneGameTest.assertPlacement(mc,reserved);
-            check(VisionWorldLyrics.previewSpot()==null && VisionWorldLyrics.scattering(),"Hint should disappear on promotion with dust");
+            var clip=mc.gameRenderer.projectPointToScreen(VisionWorldLyrics.lastAnchor());
+            check(clip.x>0 && clip.x<1 && Math.abs(clip.y)<1,"Second line missed the right side of the viewport");
+            var window=mc.getWindow();
+            var armor=VisionHudLayout.get(VisionHudLayout.Widget.ARMOR_COLOR,window.getGuiScaledWidth(),window.getGuiScaledHeight());
+            check(VisionHudLayout.occupiedBounds().contains(new HudPacking.Rect(armor.x(),armor.y(),armor.width(),armor.height())),
+                "The open menu lost the armour HUD bounds");
+            VisionWorldPlaneGameTest.assertFacing(mc);
+            check(VisionWorldLyrics.scattering(),"Previous line did not scatter on the cue");
         });
         context.runOnClient(mc->check(VisionLyricsSource.advanceMs()==500 &&
             VisionLyricsSource.current().equals("SECOND TIMED LINE"),"Two + clicks should advance by 500ms"));
         context.setScreen(()->null);context.waitTicks(6);
-        VisualWorldGameTest.capture(context,"66-hint-promoted");
-        System.out.println("[VisionMod][LYRIC_HINT] PASS: HUD during turn, projection on cue, camera-facing plane, 50ms wheel, 250ms buttons");
+        VisualWorldGameTest.capture(context,"66-lyrics-on-cue");
+        int onCue=rightSideGlyphs("66-lyrics-on-cue");
+        check(onCue>100 && before<onCue/10,"Unexpected next-line pixels before/on cue: "+before+"/"+onCue);
+        System.out.println("[VisionMod][LYRIC_CUE] PASS: pixels before/on cue "+before+"/"+onCue+", camera turn, dust, 50ms wheel, 250ms buttons");
         context.setScreen(VisionLyricsScreen::new);context.waitTicks(2);
         GuiTestInput.click(context,sync[2],sync[1],0);
         context.setScreen(()->null);
@@ -190,6 +197,19 @@ final class VisionLyricsPresenceGameTest {
         });
         context.waitFor(mc->VisionPresenceClient.confirmed(mc.player.getUUID()),100);
         System.out.println("[VisionMod][LYRICS_PRESENCE] PASS: player-anchored world plane, immediate timed seek, blank interval, plain words and actual paging/Yandex editor, server handshake/withdraw/restore, real name tag/TAB hooks and unknown-player exclusion");
+    }
+
+    // After turning away from the first line, the second line's location is clear
+    // sky below the armour HUD. Count both translucent and opaque lettering there.
+    private static int rightSideGlyphs(String name)throws java.io.IOException{
+        var image=ImageIO.read(Path.of("vision-world-captures",name+".png").toFile());
+        int count=0;
+        for(int y=image.getHeight()*56/100;y<image.getHeight()*71/100;y++)
+            for(int x=image.getWidth()*55/100;x<image.getWidth()*94/100;x++){
+                int rgb=image.getRGB(x,y);
+                if(((rgb>>16)&255)>195 && ((rgb>>8)&255)>200 && (rgb&255)>220)count++;
+            }
+        return count;
     }
 
     // The native player normally sends samples even while paused. Refresh the test
