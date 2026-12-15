@@ -1,6 +1,19 @@
 VISION MOD 2.0.0 · ПРОМТ ДЛЯ СЛЕДУЮЩЕЙ ИИ
 Актуализировано 15.12.2026
 
+15.12.2026 · codex/visual-refresh · 098ea1f29497b3940b15e9cf002a24779d7903f0
+Мир → World Lyrics → Текст и синхронизация → Вид текста.
+LyricStyle задаёт шрифт и контур для текста в мире, подсказки и образца.
+Пять шрифтов, пять режимов обводки, две палитры с HEX. При выборе цвета
+обводки в режиме «Нет» включается тонкий контур. По умолчанию Inter с тенью.
+В мире контур рисуется чуть позади букв, иначе под углом появляются полосы.
+Настройки в VisionAdvanced и VisionProfiles. Файлы и лицензии в assets/visionmod/font.
+Бэкап backup/pre-lyric-font-717ab2e. Прошли tests/run-core.sh, build и
+runClientGameTest с -PvisualGameTest --offline -x downloadAssets на Linux.
+LYRIC_STYLE и EDITORS проверяют выбор шрифта, отдельные цвета, контуры,
+положение в мире, сохранение, масштаб и сброс. Кадры 69–72.
+JAR SHA-256 0b66a6b81264fdac95e942ff93f613b74acff4bee84a2183a85b73915e182cd5.
+
 15.12.2026 · codex/visual-refresh · 1b5e691b9a077053eac96eb7090311f435526717
 World Lyrics · полупрозрачная подсказка рисуется на HUD, без координат в мире.
 VisionWorldLyrics в момент начала строки использует текущие поворот камеры
