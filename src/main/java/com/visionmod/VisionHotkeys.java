@@ -20,7 +20,7 @@ import java.util.Properties;
  *
  * IDs: visuals 7, extras 16, ores 10, particle filters 4, FPS presets 3,
  * performance values 5, performance switches 3, extra adjustments 3, booster 2, advanced 3,
- * remaining dashboard actions 37 = 93.
+ * remaining dashboard actions 39 = 95.
  */
 public final class VisionHotkeys {
     public static final int VISUAL_COUNT = 7;
@@ -43,8 +43,8 @@ public final class VisionHotkeys {
     static int motion(int i) { return 76+i; }
     static int tools(int i) { return 81+i; }
     static final int HIDE_NAMES=84, CAMERA_BLUR=85, TAB_HEADS=86, ROCKET_TIMER=87, WAYPOINTS=88,
-        VAULT=89, NO_MOVEMENT=90, PEARL_CLUTCH=91, CRYSTAL_OPTIMIZER=92;
-    private static final int COUNT=93;
+        VAULT=89, NO_MOVEMENT=90, PEARL_CLUTCH=91, CRYSTAL_OPTIMIZER=92, HITBOXES=93, NO_INTERACT=94;
+    private static final int PREVIOUS_93_COUNT=93, COUNT=95;
 
     private static final int[] bindings = new int[COUNT];
     private static final boolean[] lastDown = new boolean[COUNT];
@@ -91,7 +91,7 @@ public final class VisionHotkeys {
         return -1;
     }
     static boolean supportedCount(int n) {
-        return n==LEGACY_COUNT || n==PREVIOUS_COUNT || n==PREVIOUS_53_COUNT || n==PREVIOUS_56_COUNT || n==COUNT;
+        return n==LEGACY_COUNT || n==PREVIOUS_COUNT || n==PREVIOUS_53_COUNT || n==PREVIOUS_56_COUNT || n==PREVIOUS_93_COUNT || n==COUNT;
     }
 
     public static void replaceAll(int[] preset) {

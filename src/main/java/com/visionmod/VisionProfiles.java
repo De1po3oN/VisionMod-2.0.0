@@ -145,6 +145,10 @@ public final class VisionProfiles {
         data.addProperty("performanceLimitHudBusy", VisionPerformance.limitHudOnBusySpawn);
         data.addProperty("totemAnimation", VisionAdvanced.smallTotemAnimation);
         data.addProperty("totemAnimationPercent", VisionAdvanced.totemAnimationPercent);
+        for(var filter:VisionFilter.values()){
+            data.addProperty(filter.key,filter.enabled);
+            for(var group:filter.groups)data.addProperty(filter.key+"."+group.name(),filter.selected.contains(group));
+        }
         data.addProperty("noMovement", VisionAdvanced.noMovement);
         data.addProperty("pearlClutch", VisionAdvanced.pearlClutch);
         data.addProperty("crystalOptimizer", VisionAdvanced.crystalOptimizer);
@@ -300,6 +304,13 @@ public final class VisionProfiles {
         boolean adaptiveChunks = optionalFlag(data,"renderBoostAdaptive",VisionRenderBoost.adaptiveChunks);
         boolean totemAnimation = optionalFlag(data,"totemAnimation",VisionAdvanced.smallTotemAnimation);
         int totemAnimationPercent = optionalChoice(data,"totemAnimationPercent",VisionAdvanced.totemAnimationPercent,50,75,100);
+        var enabledFilters=java.util.EnumSet.noneOf(VisionFilter.class);
+        var selectedGroups=java.util.EnumSet.noneOf(VisionFilter.Group.class);
+        for(var filter:VisionFilter.values()){
+            if(optionalFlag(data,filter.key,filter.enabled))enabledFilters.add(filter);
+            for(var group:filter.groups)
+                if(optionalFlag(data,filter.key+"."+group.name(),filter.selected.contains(group)))selectedGroups.add(group);
+        }
         boolean noMovement = optionalFlag(data,"noMovement",VisionAdvanced.noMovement);
         boolean pearlClutch = optionalFlag(data,"pearlClutch",VisionAdvanced.pearlClutch);
         boolean crystalOptimizer = optionalFlag(data,"crystalOptimizer",VisionAdvanced.crystalOptimizer);
@@ -396,6 +407,11 @@ public final class VisionProfiles {
         VisionRenderBoost.save();
         VisionAdvanced.smallTotemAnimation = totemAnimation;
         VisionAdvanced.totemAnimationPercent = totemAnimationPercent;
+        for(var filter:VisionFilter.values()){
+            filter.enabled=enabledFilters.contains(filter);
+            filter.selected.clear();
+            for(var group:filter.groups)if(selectedGroups.contains(group))filter.selected.add(group);
+        }
         VisionAdvanced.noMovement = noMovement;
         VisionAdvanced.pearlClutch = pearlClutch;
         VisionAdvanced.crystalOptimizer = crystalOptimizer;

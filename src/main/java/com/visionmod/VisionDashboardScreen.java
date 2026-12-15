@@ -40,6 +40,7 @@ public final class VisionDashboardScreen extends Screen {
         "Детали, которые оживляют мир", "Плавность, камера и анимации", "Повседневные удобства", "Баланс качества и скорости"
     };
     private static final int WHITE=VisionGuiTheme.WHITE, MUTED=VisionGuiTheme.MUTED;
+    static final String HITBOXES="Хитбоксы", NO_INTERACT="No Interact";
     static final String CAMERA_BLUR="Размытие камеры";
     static final String ROCKET_TIMER="Таймер фейерверка";
     private static final List<Module> CATALOG = catalog();
@@ -153,7 +154,14 @@ public final class VisionDashboardScreen extends Screen {
             ()->VisionAdvanced.pearlClutch,()->{VisionAdvanced.pearlClutch=!VisionAdvanced.pearlClutch;VisionAdvanced.save();},null));
         m.add(new Module(COMBAT,"Crystal Optimizer","Ускоренное размещение кристаллов при удержании ПКМ",VisionHotkeys.CRYSTAL_OPTIMIZER,
             ()->VisionAdvanced.crystalOptimizer,()->{VisionAdvanced.crystalOptimizer=!VisionAdvanced.crystalOptimizer;VisionAdvanced.save();},null));
+        filter(m,VISUAL,HITBOXES,"Hitboxes · игроки, животные и другие группы",VisionHotkeys.HITBOXES,VisionFilter.HITBOXES);
+        filter(m,TOOLS,NO_INTERACT,"Пропуск ПКМ по сундукам, верстакам и другим блокам",VisionHotkeys.NO_INTERACT,VisionFilter.NO_INTERACT);
         return List.copyOf(m);
+    }
+
+    private static void filter(List<Module> m,int category,String title,String info,int binding,VisionFilter filter){
+        m.add(new Module(category,title,info,binding,filter::enabled,filter::toggle,
+            ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionFilterScreen(filter))));
     }
 
     private static void visual(List<Module> m,String name,String info,int i) {
@@ -336,6 +344,7 @@ public final class VisionDashboardScreen extends Screen {
         if(cachedCategory==category&&query.equals(cachedQuery))return cachedModules;
         cachedModules=CATALOG.stream().filter(m->query.isEmpty()?m.category==category:
             (m.title+" "+m.info).toLowerCase(Locale.ROOT).contains(query)||
+                (m.title.equals(NO_INTERACT)&&"nointeract no intract но интеракт".contains(query))||
                 (m.title.equals(VisionExtendedFeatures.FRIEND_ZONE)&&"social radar френд зона".contains(query))).toList();
         cachedCategory=category;cachedQuery=query;return cachedModules;
     }
@@ -475,7 +484,8 @@ public final class VisionDashboardScreen extends Screen {
             case "Armor HUD","Small Shield" -> 14;
             case "Real FPS Boost","CPS Counter" -> 15;
             case "Zoom", CAMERA_BLUR -> 18;
-            case "Crosshair Editor" -> 8;
+            case "Crosshair Editor", HITBOXES -> 8;
+            case NO_INTERACT -> 9;
             case "Shulker Grid","Shulker Summary","Shulker Tooltip" -> 9;
             case "World Color","Hit Color" -> 20;
             default -> 6+m.category;

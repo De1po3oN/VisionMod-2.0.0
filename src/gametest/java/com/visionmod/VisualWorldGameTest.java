@@ -19,6 +19,7 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamemode creative @p");
             world.getServer().runCommand("time set day");
             world.getServer().runCommand("weather clear");
+            VisionFilterGameTest.run(context,world);
             world.getServer().runCommand("tp @p 0 -60 0 0 0");
             world.getServer().runCommand("item replace entity @p armor.head with minecraft:diamond_helmet");
             world.getServer().runCommand("item replace entity @p armor.chest with minecraft:diamond_chestplate");

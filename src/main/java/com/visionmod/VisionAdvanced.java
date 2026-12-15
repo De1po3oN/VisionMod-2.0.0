@@ -48,6 +48,7 @@ public final class VisionAdvanced {
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(CONFIG)) {
             p.load(in);
+            for(var filter:VisionFilter.values())filter.load(p);
             smallTotemAnimation = Boolean.parseBoolean(p.getProperty("smallTotemAnimation", "false"));
             noMovement = Boolean.parseBoolean(p.getProperty("noMovement", "false"));
             pearlClutch = Boolean.parseBoolean(p.getProperty("pearlClutch", "false"));
@@ -84,6 +85,7 @@ public final class VisionAdvanced {
         try {
             Files.createDirectories(CONFIG.getParent());
             Properties p = new Properties();
+            for(var filter:VisionFilter.values())filter.save(p);
             p.setProperty("smallTotemAnimation", Boolean.toString(smallTotemAnimation));
             p.setProperty("noMovement", Boolean.toString(noMovement));
             p.setProperty("pearlClutch", Boolean.toString(pearlClutch));

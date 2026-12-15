@@ -73,6 +73,8 @@ final class VisionModulePanel {
 
     private String optionLabel() {
         return switch(module.title()) {
+            case VisionDashboardScreen.HITBOXES -> "Кого показывать";
+            case VisionDashboardScreen.NO_INTERACT -> "Какие блоки пропускать";
             case "World Lyrics" -> "Текст и синхронизация";
             case "Точки · Waypoints" -> "Управление точками";
             case "Crosshair Editor" -> "Редактор прицела";
@@ -91,6 +93,8 @@ final class VisionModulePanel {
 
     private String optionValue() {
         return switch(module.title()) {
+            case VisionDashboardScreen.HITBOXES -> VisionFilter.HITBOXES.summary();
+            case VisionDashboardScreen.NO_INTERACT -> VisionFilter.NO_INTERACT.summary();
             case "World Lyrics" -> VisionMediaSession.state();
             case "Точки · Waypoints" -> "В этом измерении · "+VisionWaypoints.all().size();
             case "Local Pet" -> VisionExtendedFeatures.petColorLabel();
