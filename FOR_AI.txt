@@ -1,5 +1,19 @@
 VISION MOD 2.0.0 · ПРОМТ ДЛЯ СЛЕДУЮЩЕЙ ИИ
-Актуализировано 14.12.2026
+Актуализировано 15.12.2026
+
+15.12.2026 · codex/visual-refresh · 21b2ec3cc2eadda599e0e993575cf1fea5ab2374
+Мир → World Lyrics → Настроить → Поиск. LyricVersions ищет исходники
+изменённых треков и мешапов. VisionVocalScreen и VisionLyricsSource
+привязывают одну или две строки к позиции плеера. Вторая метка через
+8 с или позже задаёт темп. Для произвольных нарезок привязку можно повторять.
+Прошли tests/run-mpris.sh с tests/LyricVersionsTest (34 новые проверки),
+build и runClientGameTest с -PvisualGameTest --offline -x downloadAssets.
+VOCALS проверяет выбор второй песни, привязки на 37 и 53 с, перемотку до 69 с.
+Кадры 57–59. Проверены открытые метаданные SoundCloud и настоящий LRCLIB.
+Для «vlone face (tik-tok version)» от STEALCLOUD найдены 44 метки FACE — Vlone.
+Проверены позиции 42, 107, 24, 125 с на моделируемых данных плеера.
+На слух, на Windows и с личным доступом к Яндекс Музыке не проверяли.
+Локальный JAR SHA-256 5e3ffa074e0a4a8cb289b281fab8dd3ad40befb3324e659c2a533ace9db4f879.
 
 14.12.2026 · codex/visual-refresh · a94b6094e42c0ab657871ed868ded922369d2b8e
 Визуал → Размытие камеры. Три уровня, средний включён по умолчанию.
