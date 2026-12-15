@@ -1,6 +1,17 @@
 VISION MOD 2.0.0 · ПРОМТ ДЛЯ СЛЕДУЮЩЕЙ ИИ
 Актуализировано 15.12.2026
 
+15.12.2026 · codex/visual-refresh · 9023897864f8daa13c6a966e6c7853ae5b1a74dc
+По просьбе владельца убрана полупрозрачная подсказка следующей строки World Lyrics.
+VisionLyricsSource возвращает только текущую строку. VisionWorldLyrics выбирает
+место в момент начала строки. Фиксация в мире, рассыпание и редактор сохранены.
+VisionHudLayout сохраняет границы виджетов, пока их скрывает меню.
+Бэкап backup/pre-lyric-current-5ad9328. Прошли tests/run-core.sh, build и
+runClientGameTest с -PvisualGameTest --offline -x downloadAssets на Linux.
+LYRIC_CUE сравнивает кадры 65-lyrics-before-cue и 66-lyrics-on-cue после
+поворота камеры. Кадр 71-lyrics-caveat показывает оформление в мире.
+JAR SHA-256 71b0e083eb776e052c40d52719029cd15d04eb020fe01719583755eb62e2fe1c.
+
 15.12.2026 · codex/visual-refresh · 098ea1f29497b3940b15e9cf002a24779d7903f0
 Мир → World Lyrics → Текст и синхронизация → Вид текста.
 LyricStyle задаёт шрифт и контур для текста в мире, подсказки и образца.
