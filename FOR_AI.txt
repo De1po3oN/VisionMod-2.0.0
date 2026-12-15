@@ -1,6 +1,21 @@
 VISION MOD 2.0.0 · ПРОМТ ДЛЯ СЛЕДУЮЩЕЙ ИИ
 Актуализировано 15.12.2026
 
+15.12.2026 · codex/visual-refresh · f8e24351bae64a4d3c5a1d278579187c9539ac70
+ПКМ или значок ползунков → VisionModulePanel. Для всех 66 модулей
+доступно «Назначить» или нажатие на текущий бинд. СКМ открывает
+VisionBindScreen напрямую. Esc и × отменяют, Delete и «Снять» очищают.
+Старые номера 0–55 сохранены. VisionProfiles и VisionHotkeys принимают
+списки длиной 33, 51, 53, 56 и 93. Новые бинды изначально пусты.
+В World Lyrics раздел «Настроить» теперь называется «Текст и синхронизация».
+Резервная ветка backup/pre-binding-ui-480f3ca. Проверены tests/run-core.sh
+(580 основных проверок и 4338 вариантов ModuleLayout), build и
+runClientGameTest с -PvisualGameTest --offline -x downloadAssets.
+VisionBindingGameTest проверяет клавиатуру, мышь, конфликты назначений,
+совместимость старых таблиц, профиль и кнопки ×. Кадры 54 и 60–64.
+Локальный запуск Minecraft 1.21.11 на Linux с программной отрисовкой.
+JAR SHA-256 0c991d092b592bda3e802d17799199af9f9da6511d7b179bc1525e7a938871bd.
+
 15.12.2026 · codex/visual-refresh · 21b2ec3cc2eadda599e0e993575cf1fea5ab2374
 Мир → World Lyrics → Настроить → Поиск. LyricVersions ищет исходники
 изменённых треков и мешапов. VisionVocalScreen и VisionLyricsSource
