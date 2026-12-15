@@ -36,8 +36,12 @@ final class VisionFeatureUpdateGameTest {
         c.runOnClient(mc->check(!VisionAdvanced.crosshairOutline,"Crosshair outline remained on"));
         VisualWorldGameTest.capture(c,"47-reticle");
         c.setScreen(()->new VisionLyricStyleScreen(new VisionLyricsScreen()));c.waitTicks(2);
-        click(c,l.x()+l.width()-34,l.bodyTop()+70,0);
-        click(c,l.x()+52,l.bodyTop()+104,0);c.waitTicks(2);
+        int[] ys=c.computeOnClient(mc->{
+            var style=(VisionLyricStyleScreen)mc.screen;
+            return new int[]{style.row(3)+10,style.row(2)+10};
+        });
+        click(c,l.x()+l.width()-34,ys[0],0);
+        click(c,l.x()+52,ys[1],0);c.waitTicks(2);
         c.runOnClient(mc->{
             check(mc.screen instanceof OreColorPickerScreen && VisionAdvanced.lyricSize==110,"Lyric size and picker");
         });

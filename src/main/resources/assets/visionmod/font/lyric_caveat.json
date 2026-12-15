@@ -1,0 +1,12 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "visionmod:caveat-bold.ttf",
+      "shift": [0, 0],
+      "size": 13,
+      "oversample": 4
+    },
+    { "type": "reference", "id": "minecraft:default" }
+  ]
+}

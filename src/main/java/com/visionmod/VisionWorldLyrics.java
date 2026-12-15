@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ClipContext;
@@ -27,7 +26,7 @@ public final class VisionWorldLyrics {
     private static Vec3 lastAnchor;
     private static String lastRenderedText="";
     private static int lastRenderedRows;
-    private record Label(String text,List<FormattedCharSequence> rows,int width,float scale,int size,float aspect,WorldLyricMotion.Spot spot) {}
+    private record Label(String text,List<FormattedCharSequence> rows,int width,float scale,int size,LyricStyle.Face face,float aspect,WorldLyricMotion.Spot spot) {}
     private record Line(Label label,Vec3 anchor,Quaternionf rotation,float span) {}
     private static Line active,departing;
     private static Label preview;
@@ -73,13 +72,14 @@ public final class VisionWorldLyrics {
     private static Label layout(Minecraft mc,String text,Label old,int index){
         float aspect=aspect(mc);
         int size=VisionAdvanced.lyricSize;
-        if(old!=null && old.text.equals(text) && old.size==size && old.aspect==aspect)return old;
+        var face=VisionAdvanced.lyricFont;
+        if(old!=null && old.text.equals(text) && old.size==size && old.face==face && old.aspect==aspect)return old;
         var ideal=WorldLyricMotion.spot(index);
         int wrap=WorldLyricMotion.wrap(aspect,size);
         Label fallback=null,compact=null;
         float best=0;
         for(int limit=wrap;limit>=40;limit-=16){
-            var rows=mc.font.split(VisionFonts.text(text),limit);
+            var rows=mc.font.split(face.text(text),limit);
             int width=0;
             for(var row:rows)width=Math.max(width,mc.font.width(row));
             float scale=WorldLyricMotion.scale(aspect,size,width,rows.size());
@@ -90,13 +90,13 @@ public final class VisionWorldLyrics {
                     mc.getWindow().getGuiScaledWidth(),mc.getWindow().getGuiScaledHeight(),
                     fitted*width,fitted*rows.size()*11,VisionHudLayout.occupiedBounds());
                 if(spot==null)continue;
-                var candidate=new Label(text,rows,width,fitted,size,aspect,spot);
+                var candidate=new Label(text,rows,width,fitted,size,face,aspect,spot);
                 if(attempt==0)return candidate;
                 compact=candidate;
                 best=fitted;
                 break;
             }
-            if(fallback==null)fallback=new Label(text,rows,width,scale,size,aspect,ideal);
+            if(fallback==null)fallback=new Label(text,rows,width,scale,size,face,aspect,ideal);
         }
         return compact==null?fallback:compact;
     }
@@ -158,7 +158,7 @@ public final class VisionWorldLyrics {
             lastAnchor=active==null?null:active.anchor;
             preview=null;
             ENTRANCE.reset();
-        } else if(active!=null && active.label.size!=VisionAdvanced.lyricSize){
+        } else if(active!=null && (active.label.size!=VisionAdvanced.lyricSize || active.label.face!=VisionAdvanced.lyricFont)){
             active=new Line(layout(mc,caption.text(),null,slot),active.anchor,active.rotation,active.span);
         }
         previous=caption;
@@ -186,11 +186,9 @@ public final class VisionWorldLyrics {
         try {
             g.pose().translate(spot.u()*g.guiWidth(),spot.v()*g.guiHeight());
             g.pose().scale(scale,scale);
-            int tint=VisionGeometry.withAlpha(VisionAdvanced.lyricColor,151);
             for(int i=0;i<preview.rows.size();i++){
                 var row=preview.rows.get(i);
-                int x=-mc.font.width(row)/2, y=Math.round(rowY(i,preview.rows.size()));
-                g.drawString(mc.font,row,x,y,tint,true);
+                LyricStyle.gui(g,mc.font,row,-mc.font.width(row)*.5f,rowY(i,preview.rows.size()),151);
             }
             previewFrames++;
         } finally {g.pose().popMatrix();}
@@ -212,12 +210,20 @@ public final class VisionWorldLyrics {
             var matrix=pose.last().pose();
             MultiBufferSource output=dust<0?TEXT_BUFFERS:new LyricDust(TEXT_BUFFERS,matrix,dust);
             var transform=dust<0?matrix:new org.joml.Matrix4f();
-            int rgb=VisionGeometry.withAlpha(VisionAdvanced.lyricColor,Math.round(255*opacity));
+            // Shatter only the foreground. When walking past the fixed lyric, the
+            // outline belongs on the opposite side of its plane.
+            float edgeDepth=0;
+            if(dust<0 && VisionAdvanced.lyricOutline!=LyricStyle.Edge.NONE){
+                var normal=line.rotation.transform(new Vector3f(0,0,1));
+                float side=normal.dot((float)relative.x,(float)relative.y,(float)relative.z);
+                edgeDepth=Math.copySign(.0125f,side);
+            }
+            int alpha=Math.round(255*opacity);
             var rows=line.label.rows;
             for(int i=0;i<rows.size();i++){
                 var row=rows.get(i);
                 float x=-mc.font.width(row)*.5f,y=rowY(i,rows.size());
-                mc.font.drawInBatch(row,x,y,rgb,dust<0,transform,output,Font.DisplayMode.NORMAL,0,VisionGeometry.FULL_BRIGHT);
+                LyricStyle.world(mc.font,row,x,y,alpha,transform,edgeDepth,output);
             }
             return true;
         } finally {pose.popPose();}

@@ -106,22 +106,33 @@ final class VisionLyricsPresenceGameTest {
         int oldScale=context.computeOnClient(mc->mc.options.guiScale().get());
         context.runOnClient(mc->{mc.options.guiScale().set(2);mc.options.hideGui=false;});
         context.waitTicks(4);
-        context.runOnClient(mc->VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:01]Погасли фонари\n[00:05]А город всё не спит"));
+        context.runOnClient(mc->{
+            refreshPausedTrack();
+            VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:01]Погасли фонари\n[00:05]А город всё не спит");
+        });
         context.waitTicks(8);
         VisualWorldGameTest.capture(context,"67-lyrics-ru");
+        VisionLyricStyleGameTest.run(context);
         int originalFov=context.computeOnClient(mc->mc.options.fov().get());
         context.runOnClient(mc->{mc.options.fov().set(110);mc.options.hideGui=true;});
         context.waitTicks(3);
-        context.runOnClient(mc->VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:01]Погасли фонари, а город всё не спит"));
+        context.runOnClient(mc->{
+            refreshPausedTrack();
+            VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:01]Погасли фонари, а город всё не спит");
+        });
         context.waitTicks(8);
         context.runOnClient(mc->VisionWorldPlaneGameTest.assertPlacement(mc,WorldLyricMotion.spot(0)));
         VisualWorldGameTest.capture(context,"68-lyrics-fov110");
         context.runOnClient(mc->{mc.options.fov().set(originalFov);mc.options.guiScale().set(oldScale);mc.options.hideGui=true;});
         context.getInput().resizeWindow(854,480);context.waitTicks(3);
-        context.runOnClient(mc->VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:00]"+"Слова песни ".repeat(10).strip()));context.waitTicks(2);
+        context.runOnClient(mc->{
+            refreshPausedTrack();
+            VisionLyricsSource.setMediaLyrics("Artist","Synced song","[00:00]"+"Слова песни ".repeat(10).strip());
+        });context.waitTicks(2);
         context.runOnClient(mc->check(VisionWorldLyrics.lastRenderedRows()>3,"A long timed line was truncated to three render rows"));
         VisualWorldGameTest.capture(context,"26-complete-long-lyric-line");
         context.runOnClient(mc->{
+            refreshPausedTrack();
             var plain=new LyricsResult("","First plain line\nSecond plain line","Fixture");
             VisionLyricsSource.setMediaLyrics("Artist","Synced song",plain);
             try{
@@ -179,6 +190,12 @@ final class VisionLyricsPresenceGameTest {
         });
         context.waitFor(mc->VisionPresenceClient.confirmed(mc.player.getUUID()),100);
         System.out.println("[VisionMod][LYRICS_PRESENCE] PASS: player-anchored world plane, immediate timed seek, blank interval, plain words and actual paging/Yandex editor, server handshake/withdraw/restore, real name tag/TAB hooks and unknown-player exclusion");
+    }
+
+    // The native player normally sends samples even while paused. Refresh the test
+    // session between scenes so slow renders can't trigger its ten-second timeout.
+    static void refreshPausedTrack(){
+        VisionLyricsSource.receiveMediaTrack("Test","Artist","Synced song",3500,true);
     }
 
     private static void runVocals(ClientGameTestContext context) throws Exception {

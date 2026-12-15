@@ -24,7 +24,10 @@ public final class VisionAdvanced {
     public static boolean crosshairOutline=true;
     public static boolean waypoints=false;
     public static int lyricSize=100;
-    public static int lyricColor=0xFFF4F1FF;
+    public static int lyricColor=LyricStyle.DEFAULT_TEXT;
+    static LyricStyle.Face lyricFont=LyricStyle.Face.INTER;
+    static LyricStyle.Edge lyricOutline=LyricStyle.Edge.SHADOW;
+    static int lyricOutlineColor=LyricStyle.DEFAULT_EDGE;
     public static int hitTint=0;
     public static int worldTop=0;
     public static int worldBottom=0;
@@ -55,7 +58,12 @@ public final class VisionAdvanced {
             crosshairOutline=Boolean.parseBoolean(p.getProperty("crosshairOutline","true"));
             waypoints=Boolean.parseBoolean(p.getProperty("waypoints","false"));
             lyricSize=Math.clamp(Integer.parseInt(p.getProperty("lyricSize",Integer.toString(100))),50,200);
-            lyricColor=Integer.parseInt(p.getProperty("lyricColor",Integer.toString(0xFFF4F1FF)));
+            lyricColor=readColor(p,"lyricColor",LyricStyle.DEFAULT_TEXT);
+            lyricOutlineColor=readColor(p,"lyricOutlineColor",LyricStyle.DEFAULT_EDGE);
+            try {lyricFont=LyricStyle.Face.valueOf(p.getProperty("lyricFont","INTER"));}
+            catch(IllegalArgumentException e){lyricFont=LyricStyle.Face.INTER;}
+            try {lyricOutline=LyricStyle.Edge.valueOf(p.getProperty("lyricOutline","SHADOW"));}
+            catch(IllegalArgumentException e){lyricOutline=LyricStyle.Edge.SHADOW;}
             hitTint=Integer.parseInt(p.getProperty("hitTint",Integer.toString(0)));
             worldTop=Integer.parseInt(p.getProperty("worldTop",Integer.toString(0)));
             worldBottom=Integer.parseInt(p.getProperty("worldBottom",Integer.toString(0)));
@@ -68,6 +76,10 @@ public final class VisionAdvanced {
         } catch (Exception ex) { System.err.println("[VisionMod] Advanced config: " + ex); }
     }
 
+    private static int readColor(Properties p,String key,int fallback){
+        try{return Integer.parseInt(p.getProperty(key,Integer.toString(fallback)))|0xFF000000;}
+        catch(NumberFormatException e){return fallback;}
+    }
     public static void save() {
         try {
             Files.createDirectories(CONFIG.getParent());
@@ -82,6 +94,9 @@ public final class VisionAdvanced {
             p.setProperty("waypoints",String.valueOf(waypoints));
             p.setProperty("lyricSize",String.valueOf(lyricSize));
             p.setProperty("lyricColor",String.valueOf(lyricColor));
+            p.setProperty("lyricFont",lyricFont.name());
+            p.setProperty("lyricOutline",lyricOutline.name());
+            p.setProperty("lyricOutlineColor",String.valueOf(lyricOutlineColor));
             p.setProperty("hitTint",String.valueOf(hitTint));
             p.setProperty("worldTop",String.valueOf(worldTop));
             p.setProperty("worldBottom",String.valueOf(worldBottom));
