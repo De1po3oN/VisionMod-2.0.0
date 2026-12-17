@@ -228,17 +228,18 @@ public final class VisionLyricsLookup {
 
     private static CompletableFuture<LyricsResult> originals(URI catalog, URI yandex, URI plain, URI alternate, LyricVersions versions,
             long duration, String token, LyricsHttp.Flight flight, boolean soundCloud) {
-        var lookups = new ArrayList<CompletableFuture<LyricsResult.Vocal>>();
+        var lookups = new ArrayList<CompletableFuture<LyricsResult>>();
         for (var component : versions.parts()) {
             long length = versions.originalLength(duration);
             boolean inferred = versions.splitCredit() && !component.artist().isBlank();
             var part = inferred ? new LyricsSearch.Query(component.artist(),component.title(),LyricVersions.label(component)) : component;
             // Once a title supplies both fields, the performer is no longer an uploader guess.
             boolean repost = soundCloud && !inferred;
-            var original = originalCatalog(catalog, part, length, flight, false, repost)
-                .exceptionally(error -> null)
+            var original = originalCatalog(catalog, part, versions, duration, flight, false, repost)
+                .exceptionally(error -> LyricsResult.EMPTY)
                 .thenCompose(found -> {
-                    if (flight.cancelled() || (found!=null && !found.song().timed().isBlank()))
+                    if (flight.cancelled() || found.needsChoice() ||
+                            (!found.vocals().isEmpty() && !found.vocals().getFirst().song().timed().isBlank()))
                         return CompletableFuture.completedFuture(found);
                     // A mashup's own Yandex track ID is never the ID of its components.
                     return YandexLyricsClient.fetch(yandex,part,0,token,flight)
@@ -249,25 +250,29 @@ public final class VisionLyricsLookup {
                                 .exceptionally(error -> LyricsResult.EMPTY)
                                 .thenCompose(other -> {
                                     if (other.hasText()) return CompletableFuture.completedFuture(other);
-                                    if (found!=null || ya.hasText()) return CompletableFuture.completedFuture(ya);
+                                    if (found.hasText() || ya.hasText()) return CompletableFuture.completedFuture(ya);
                                     return plainWords(plain,part,flight);
                                 });
-                        }).thenApply(song -> found!=null && song.timed().isBlank() ? found :
-                            song.hasText() ? new LyricsResult.Vocal(LyricVersions.label(part),song) : null);
+                        }).thenApply(song -> {
+                            if (!song.hasText() || (found.hasText() && song.timed().isBlank())) return found;
+                            var vocal=new LyricsResult.Vocal(LyricVersions.label(part),song);
+                            return versions.combine(List.of(vocal),duration);
+                        });
                 });
             lookups.add(original);
         }
+        if (lookups.size()==1) return lookups.getFirst();
         return CompletableFuture.allOf(lookups.toArray(CompletableFuture[]::new)).handle((done, error) -> {
             var found = lookups.stream().filter(f -> !f.isCompletedExceptionally()).map(CompletableFuture::join)
-                .filter(Objects::nonNull).toList();
+                .flatMap(item -> item.vocals().stream()).toList();
             if (found.isEmpty() && error != null) throw new CompletionException(error);
             return versions.combine(found, duration);
         });
     }
 
-    private static CompletableFuture<LyricsResult.Vocal> originalCatalog(URI catalog, LyricsSearch.Query part, long length,
-            LyricsHttp.Flight flight, boolean structured, boolean soundCloud) {
-        if (flight.catalogBlocked() || flight.cancelled()) return CompletableFuture.completedFuture(null);
+    private static CompletableFuture<LyricsResult> originalCatalog(URI catalog, LyricsSearch.Query part, LyricVersions versions,
+            long duration, LyricsHttp.Flight flight, boolean structured, boolean soundCloud) {
+        if (flight.catalogBlocked() || flight.cancelled()) return CompletableFuture.completedFuture(LyricsResult.EMPTY);
         String title = LyricsHttp.encode(part.title());
         String params = "q=" + title;
         if (!part.unsplitTitle().isBlank()) {
@@ -276,10 +281,11 @@ public final class VisionLyricsLookup {
             params = "track_name=" + title + "&artist_name=" + LyricsHttp.encode(part.artist());
         }
         return LyricsHttp.get(catalog.resolve("/api/search?" + params), "", flight, 2 * 1024 * 1024).thenCompose(reply -> {
-            if (flight.deniedCatalog(reply.code())) return CompletableFuture.completedFuture(null);
-            var found = reply.code() == 200 ? LyricsSearch.findVocal(reply.text(),part,length,soundCloud && !structured) : null;
-            if (found != null || structured || part.artist().isBlank()) return CompletableFuture.completedFuture(found);
-            return originalCatalog(catalog,part,length,flight,true,soundCloud);
+            if (flight.deniedCatalog(reply.code())) return CompletableFuture.completedFuture(LyricsResult.EMPTY);
+            var found = reply.code()==200 ? LyricsSearch.editedRecording(reply.text(),part,versions,duration,soundCloud && !structured)
+                : LyricsResult.EMPTY;
+            if (found.hasText() || found.needsChoice() || structured || part.artist().isBlank()) return CompletableFuture.completedFuture(found);
+            return originalCatalog(catalog,part,versions,duration,flight,true,soundCloud);
         });
     }
 

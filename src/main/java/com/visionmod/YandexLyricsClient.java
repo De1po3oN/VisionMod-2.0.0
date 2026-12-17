@@ -20,14 +20,26 @@ final class YandexLyricsClient {
         return fetch(service,query,duration,token,flight,"");
     }
     static CompletableFuture<LyricsResult> fetch(URI service,LyricsSearch.Query query,long duration,String token,LyricsHttp.Flight flight,String sourceUrl){
-        if(token.isBlank() || flight.yandexBlocked())return CompletableFuture.completedFuture(LyricsResult.EMPTY);
+        if(token.isBlank() || flight.yandexBlocked() || flight.cancelled())return CompletableFuture.completedFuture(LyricsResult.EMPTY);
         String known=trackId(sourceUrl);
-        if(!known.isBlank())return bothFormats(service,known,token,flight);
+        if(known.isBlank())return search(service,query,duration,token,flight,"");
+        return bothFormats(service,known,token,flight).thenCompose(direct -> {
+            // A player link identifies one release. Only try another pressing if
+            // both formats were missing and we can check the full recording.
+            if (direct.hasText() || duration<=0 || query.title().isBlank()
+                    || query.artist().codePoints().noneMatch(Character::isLetterOrDigit)
+                    || flight.cancelled() || flight.yandexBlocked() || flight.remainingNanos()<=0)
+                return CompletableFuture.completedFuture(direct.withDuration(duration));
+            return search(service,query,duration,token,flight,known);
+        });
+    }
+    private static CompletableFuture<LyricsResult> search(URI service,LyricsSearch.Query query,long duration,
+            String token,LyricsHttp.Flight flight,String excludedId){
         URI search=service.resolve("/search?type=track&page=0&nocorrect=true&text="+LyricsHttp.encode(query.artist()+" "+query.title()));
         return LyricsHttp.get(search,token,flight).thenCompose(reply->{
             flight.yandexStatus(reply.code());
             if(!allowed(reply.code(),token))return CompletableFuture.completedFuture(LyricsResult.EMPTY);
-            return selectLyrics(service,tracks(reply.text(),query,duration),0,token,flight,LyricsResult.EMPTY);
+            return selectLyrics(service,tracks(reply.text(),query,duration,excludedId),0,token,flight,LyricsResult.EMPTY);
         });
     }
     private static CompletableFuture<LyricsResult> bothFormats(URI service,String id,String token,LyricsHttp.Flight flight){
@@ -53,12 +65,12 @@ final class YandexLyricsClient {
         }catch(IllegalArgumentException ignored){return "";}
     }
     static String selectTrack(String json,LyricsSearch.Query query,long duration){
-        var candidates = tracks(json, query, duration);
+        var candidates = tracks(json, query, duration, "");
         return candidates.isEmpty() ? "" : candidates.getFirst().id();
     }
     private record Candidate(String id, List<String> artists, double difference, int penalty, long durationMs) {}
 
-    private static List<Candidate> tracks(String json,LyricsSearch.Query query,long duration){
+    private static List<Candidate> tracks(String json,LyricsSearch.Query query,long duration,String excludedId){
         JsonObject root=JsonParser.parseString(json).getAsJsonObject();
         if(!root.has("result")||!root.get("result").isJsonObject())return List.of();
         var result=root.getAsJsonObject("result");if(!result.has("tracks")||!result.get("tracks").isJsonObject())return List.of();
@@ -79,11 +91,14 @@ final class YandexLyricsClient {
             double difference=LyricsSearch.durationDifference(item,"durationMs",duration);
             if(difference>5000)continue;
             String id=text(item,"id");if(!id.matches("[0-9]{1,20}"))continue;
+            if(!excludedId.isEmpty() && (id.equals(excludedId) || penalty!=0 || difference>1500))continue;
             matches.add(new Candidate(id,artists,difference,penalty,LyricsSearch.lengthMs(item,"durationMs",1)));
         }
         matches.sort(Comparator.comparingDouble(candidate -> candidate.difference() + candidate.penalty() * 500));
         if (matches.isEmpty()) return List.of();
         Candidate best=matches.getFirst();
+        // A known ID already consumed one of our two attempts.
+        if (!excludedId.isEmpty()) return List.of(best);
         if (query.artist().isBlank() && matches.stream().anyMatch(candidate -> candidate.difference()<=best.difference()+1500
             && !candidate.artists().equals(best.artists()))) return List.of();
 
@@ -114,6 +129,7 @@ final class YandexLyricsClient {
             if(!downloadAllowed(service,download))return CompletableFuture.completedFuture(LyricsResult.EMPTY);
             // Signed storage URL is fetched without forwarding the account credential.
             return LyricsHttp.get(download,"",flight).thenApply(body->{
+                flight.yandexStatus(body.code());
                 if(body.code()!=200||body.text().stripLeading().startsWith("<")||body.text().stripLeading().startsWith("{"))return LyricsResult.EMPTY;
                 var lyrics=new LyricsResult(format.equals("LRC")?body.text():"",format.equals("LRC")?"":body.text(),"Яндекс Музыка");
                 if(lyrics.hasText())YandexMusicAccess.report(token,"Яндекс Музыка · доступ к текстам работает");

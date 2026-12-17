@@ -17,6 +17,46 @@ public final class MultiLyricsRegressionTest {
         byte[] bytes=body.getBytes(StandardCharsets.UTF_8);exchange.sendResponseHeaders(code,bytes.length);
         try(var out=exchange.getResponseBody()){out.write(bytes);}finally{exchange.close();}
     }
+    private static LyricsResult linked(URI base,LyricsSearch.Query query,long duration,String id)throws Exception{
+        return YandexLyricsClient.fetch(base,query,duration,TOKEN,new LyricsHttp.Flight(),
+            "https://music.yandex.ru/album/1/track/"+id).get(5,TimeUnit.SECONDS);
+    }
+    private static void linkedReleases(URI base,AtomicInteger mode,AtomicInteger hits)throws Exception{
+        var song=LyricsSearch.query("Artist","Song");
+        int before=hits.get();
+        mode.set(3);
+        check(linked(base,song,200000,"123").plain().contains("Words from Yandex") && hits.get()==before+2,
+            "direct TEXT on a linked track is retained without a search");
+        mode.set(9);
+        before=hits.get();
+        var alternate=linked(base,song,200000,"123");
+        check(alternate.timed().contains("Actual next") && alternate.durationMs()==200200 && hits.get()==before+4,
+            "missing linked release uses one search and skips both formats of the original ID on retry");
+        before=hits.get();
+        check(!linked(base,song,0,"123").hasText() && !linked(base,LyricsSearch.query("","Song"),200000,"123").hasText()
+            && hits.get()==before+4,"missing artist or duration prevents a reissue search");
+        before=hits.get();
+        check(!linked(base,LyricsSearch.query("Artist","Song (Live)"),200000,"123").hasText()
+            && !linked(base,LyricsSearch.query("Artist feat. Guest","Song"),200000,"123").hasText()
+            && hits.get()==before+6,"a different version or partial artist match cannot replace a linked recording");
+        before=hits.get();
+        check(!linked(base,song,198699,"123").hasText() && linked(base,song,198700,"123").hasText()
+            && hits.get()==before+7,"linked alternate release must be within 1500 ms");
+        before=hits.get();
+        check(!linked(base,song,200000,"999").hasText() && hits.get()==before+5,
+            "at most one other release even if the original ID is absent from search");
+        for (int denied : new int[]{11,12}) {
+            mode.set(denied);
+            before=hits.get();
+            check(!linked(base,song,200000,"123").hasText() && hits.get()==before+1,
+                "no retries after rate limiting or a denied download");
+        }
+        var cancelled=new LyricsHttp.Flight();
+        cancelled.cancel();
+        before=hits.get();
+        check(!YandexLyricsClient.fetch(base,song,200000,TOKEN,cancelled,"https://music.yandex.ru/track/123")
+            .get(1,TimeUnit.SECONDS).hasText() && hits.get()==before,"cancelled linked lookup sends no requests");
+    }
     public static void main(String[] args)throws Exception{
         check(YandexLyricsClient.sign("123",1700000000).equals("0Vud0sSibSPxZ9g889XHJBtHLa1dj/Cn39Hi8FCKB3g="),"Yandex signature matches an independent protocol vector");
         var query=LyricsSearch.query("Artist","Song — Яндекс Музыка");
@@ -67,11 +107,13 @@ public final class MultiLyricsRegressionTest {
             yandexHits.incrementAndGet();check(("OAuth "+TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization")),"lyric metadata uses the account token");
             check(exchange.getRequestURI().getRawQuery().contains("sign=")&&exchange.getRequestURI().getRawQuery().contains("timeStamp="),"authenticated lyrics request has a timestamp and signature");
             if(mode.get()==3&&exchange.getRequestURI().getQuery().contains("format=LRC")){reply(exchange,404,"{}");return;}
-            if(mode.get()==9&&exchange.getRequestURI().getPath().startsWith("/tracks/123/")){reply(exchange,404,"{}");return;}
+            if(mode.get()==9&&!exchange.getRequestURI().getPath().startsWith("/tracks/456/")){reply(exchange,404,"{}");return;}
+            if(mode.get()==11){reply(exchange,429,"{}");return;}
             reply(exchange,200,"{\"result\":{\"downloadUrl\":\""+base+"/content\"}}");
         });
         server.createContext("/content",exchange->{
             if(exchange.getRequestHeaders().getFirst("Authorization")!=null)downloadAuthLeaks.incrementAndGet();
+            if(mode.get()==12){reply(exchange,403,"");return;}
             reply(exchange,200,mode.get()==3?"Words from Yandex\nSecond actual line":TIMED);
         });
         server.createContext("/v1/",exchange->{ovhHits.incrementAndGet();reply(exchange,200,"{\"lyrics\":\"Fallback words\\nNext fallback line\"}");});
@@ -95,6 +137,8 @@ public final class MultiLyricsRegressionTest {
             check(found.timed().isBlank()&&found.plain().contains("Words from Yandex"),"TEXT format is tried when Yandex has no LRC");
             mode.set(9);found=VisionLyricsLookup.fetchAll(base,base,base,query,200000,TOKEN).get(5,TimeUnit.SECONDS);
             check(!found.timed().isBlank()&&found.source().equals("Яндекс Музыка"),"an alternate release of the same recording supplies lyrics when the first ID has none");
+            linkedReleases(base,mode,yandexHits);
+            check(downloadAuthLeaks.get()==0,"linked fallback does not pass the token to storage");
             int requestsBeforeLimit=catalogHits.get();
             mode.set(10);found=VisionLyricsLookup.fetchAll(base,base,base,query,200000,"").get(5,TimeUnit.SECONDS);
             check(found.source().equals("lyrics.ovh")&&catalogHits.get()==requestsBeforeLimit+1,"rate limiting stops this provider while other sources can recover");

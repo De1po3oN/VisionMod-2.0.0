@@ -162,6 +162,7 @@ final class VisionLyricsPresenceGameTest {
         VisualWorldGameTest.capture(context,"25-yandex-access-editor");
         runVocals(context);
         runTitlePicker(context);
+        runSpeedClip(context);
         runManualImport(context);
         context.setScreen(()->null);
         context.runOnClient(mc->{VisionLyricsSource.clearMediaTrack();VisionExtendedFeatures.setCustomText("");mc.options.hideGui=false;});
@@ -342,6 +343,56 @@ final class VisionLyricsPresenceGameTest {
             check(!VisionLyricsLookup.manualSearch() && !VisionLyricsSource.anchored(1),"Picker reset failed");
         });
         System.out.println("[VisionMod][TITLE_PICKER] PASS: title only, search button, Enter, three artists, wheel, blank before selection, second performer, reset");
+    }
+
+    private static void runSpeedClip(ClientGameTestContext context) throws Exception {
+        final String title="Рассвет (+25%)";
+        java.util.function.IntConsumer play=ms->{
+            VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("SoundCloud",title,"DJ",ms,true,21000,1,true,
+                "https://soundcloud.com/test/clip"),System.nanoTime());
+            VisionLyricsLookup.tick();
+        };
+        context.runOnClient(mc -> {
+            var version=LyricVersions.parse(LyricsSearch.query("DJ",title),true);
+            var clip=LyricsSearch.editedRecording("""
+                [{"trackName":"Рассвет","artistName":"Север","duration":180,"syncedLyrics":"[00:10]Вдали\\n[01:10]Гаснут звёзды\\n[01:20]Утро у окна"}]
+                """,version.parts().getFirst(),version,21000,true);
+            check(clip.needsChoice() && clip.vocals().size()==1,"A cut needs a manual starting line");
+            try {
+                var field=VisionLyricsLookup.class.getDeclaredField("CACHE");field.setAccessible(true);
+                @SuppressWarnings("unchecked") var cache=(java.util.Map<String,LyricsResult>)field.get(null);
+                cache.put("DJ\n"+title+"\n21000\nsoundcloud:/test/clip",clip);
+            } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            play.accept(3000);
+            check(VisionLyricsSource.current().isEmpty(),"No auto-start for a clip with an unknown intro");
+        });
+        context.setScreen(() -> new VisionVocalScreen(new VisionLyricsScreen()));
+        context.waitTicks(2);
+        double[] buttons=context.computeOnClient(mc -> {
+            var screen=(VisionVocalScreen)mc.screen;
+            return new double[]{screen.x+screen.w-29,screen.layout.bodyTop(),screen.x+screen.w*.75};
+        });
+        GuiTestInput.click(context,buttons[0],buttons[1]+81,0);
+        context.waitTicks(2);
+        VisualWorldGameTest.capture(context,"71-lyrics-clip");
+        GuiTestInput.click(context,buttons[2],buttons[1]+110,0);
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            check("Гаснут звёзды".equals(VisionWorldLyrics.lastRenderedText()),"Clip did not start at the chosen phrase");
+            play.accept(10999);
+            check("Гаснут звёзды".equals(VisionLyricsSource.current()),"Clip jumped before cue");
+            play.accept(11000);
+        });
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            check("Утро у окна".equals(VisionWorldLyrics.lastRenderedText()),"A ten-second lyric gap should now last eight seconds");
+            VisionLyricsSource.receiveMediaTrack("Test","Artist","Synced song",1500,true);
+            play.accept(11000);
+            check(VisionLyricsSource.anchored(0) && "Утро у окна".equals(VisionLyricsSource.current()),"Clip replay lost rate or cue");
+            VisionLyricsLookup.automaticSearch();
+            check(VisionLyricsSource.current().isEmpty(),"Reset restored an unconfirmed preview");
+        });
+        System.out.println("[VisionMod][LYRIC_CLIP] PASS: +25% edit, no unconfirmed words, second phrase, 10999/11000 ms boundary, replay, reset");
     }
 
     private static void runManualImport(ClientGameTestContext context)throws Exception{

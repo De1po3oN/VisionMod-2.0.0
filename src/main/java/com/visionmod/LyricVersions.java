@@ -10,18 +10,31 @@ import java.util.regex.Pattern;
 record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCredit) {
     LyricVersions(Kind kind, List<Query> parts) { this(kind,parts,0,false); }
     enum Kind { ORIGINAL, TAGGED, FASTER, SLOWER, EDIT, MASHUP }
-    private static final String FAST = "sped[ -]*up|speed[ -]*up|speeded[ -]*up|nightcore|ускор[её]нн[а-яё]*|ускорено|спид[ -]*ап";
+    private static final String BASS = "bass[ -]*boost(?:ed)?|бас{1,2}[ -]*буст";
+    private static final String REVERB = "reverb(?:ed)?|реверб(?:ерация)?";
+    private static final String FX = "(?:\\s*[+&]\\s*|\\s+(?:and|n|и)\\s+)(?:"+REVERB+"|"+BASS+")";
+    private static final String FAST = "sped[ -]*up|speed[ -]*up|speeded[ -]*up|nightcore|ускор[её]нн[а-яё]*|ускорено|спид[ -]*ап"
+        + "|fast(?:er)?(?:[ -]+version|"+FX+")";
     private static final String SLOW = "slow(?:ed)?(?:[ -]*down)?|замедл[её]н[а-яё]*|слоу(?:д)?";
     private static final String MIX = "mash[ -]*up|м[еэ]ш[ -]*ап";
     private static final String EDIT = "remix|rmx|ремикс|edit|эдит|bootleg|rework|flip|radio edit|нарезка|transition";
-    private static final String TAG = "tik[ -]*tok|тик[ -]*ток|тт[ -]*версия|bass[ -]*boost(?:ed)?|reverb|8d|tiktok[ -]*edit";
+    private static final String TAG = "tik[ -]*tok|тик[ -]*ток|тт[ -]*версия|8d|tiktok[ -]*edit|"+BASS+"|"+REVERB;
     private static final String ALL = FAST + "|" + SLOW + "|" + MIX + "|" + EDIT + "|" + TAG;
     // A numeric multiplier must be a separate version label. Never eat the x between two songs.
     private static final String RATE = "(?:[xх×]\\s*[012][.,]\\d{1,3}|[012][.,]\\d{1,3}\\s*[xх×])";
-    private static final Pattern RATE_LABEL = Pattern.compile("(?iu)(?:^|\\s)("+RATE+")(?=\\s|$)");
+    // Bare percentages are often part of the song title. A speed change needs
+    // a sign or direction, and the original duration must still agree below.
+    private static final String INCREASE = "faster|spee?d[ -]*up|быстрее|ускорено|ускорение";
+    private static final String DECREASE = "slower|slowed|медленнее|замедлено|замедление";
+    private static final String DIRECTION = "(?:"+INCREASE+"|"+DECREASE+")";
+    private static final String PERCENT = "\\d{1,3}(?:[.,]\\d)?\\s*%";
+    private static final String DELTA = "(?:[+−-]"+PERCENT+"(?:\\s+"+DIRECTION+")?|"+DIRECTION+"\\s+(?:(?:на|by)\\s+)?"+PERCENT
+        + "|(?:на\\s+)?"+PERCENT+"\\s+"+DIRECTION+")";
+    private static final Pattern RATE_LABEL = Pattern.compile("(?iu)(?:^|\\s)("+RATE+"|"+DELTA+")(?=\\s|$|[+&])");
+    private static final Pattern RAISED = word(INCREASE), REDUCED = word(DECREASE), BASS_TAG = word(BASS);
     private static final Pattern BRACKET = Pattern.compile("[\\[(]([^\\[\\]()]+)[\\])]");
     private static final Pattern TRAILING = Pattern.compile("(?iu)(?:\\s+(?:[-–—|]|//+)\\s+|\\s+)(?:(?:super|ultra|very|сильно)\\s+)?(?:"
-        + ALL + "|" + RATE + ")(?:(?:\\s*[+&]\\s*|\\s+(?:and|и)\\s+)(?:reverb|реверб|bass[ -]*boosted))?(?:\\s+(?:version|версия|audio|mix))?\\s*$");
+        + DELTA + "|" + ALL + "|" + RATE + ")(?:"+FX+")?(?:\\s+(?:version|версия|audio|mix))?\\s*$");
     private static final Pattern PREFIX = Pattern.compile("(?iu)^(?:super |ultra )?("+ FAST+"|"+SLOW+"|"+MIX+"|"+TAG+")\\s*(?:[-—–|:]\\s*)");
     private static final Pattern TITLE_PAIR = Pattern.compile("(?iu)\\s+(?:x|х|vs\\.?|versus)\\s+|\\s*×\\s*");
     private static final Pattern MIX_PAIR = Pattern.compile("\\s+[&+/]\\s+");
@@ -58,6 +71,10 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
             name = name.substring(prefix.end()).strip();
         }
         name = BRACKET.matcher(name).replaceAll(match -> {
+            if (match.group(1).strip().equalsIgnoreCase("fast")) {
+                tags.append(" sped up");
+                return " ";
+            }
             if (!MOD.matcher(match.group(1)).find() && !RATE_LABEL.matcher(match.group(1)).find()) return java.util.regex.Matcher.quoteReplacement(match.group());
             tags.append(' ').append(match.group(1));
             return " ";
@@ -70,17 +87,30 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
         }
         boolean mix = MASHUP.matcher(tags).find();
         boolean fast = FASTER.matcher(tags).find(), slow = SLOWER.matcher(tags).find();
+        boolean ambiguous = false;
         double speed = 0;
         var rate = RATE_LABEL.matcher(tags);
         if (rate.find()) {
-            double value = Double.parseDouble(rate.group(1).replace(',','.').replaceAll("[^0-9.]",""));
-            if (value >= .5 && value <= 2 && !rate.find()) {
+            String label = rate.group(1);
+            double value = Double.parseDouble(label.replace(',','.').replaceAll("[^0-9.]",""));
+            boolean percent = label.contains("%");
+            if (percent) {
+                fast |= RAISED.matcher(tags).find();
+                slow |= REDUCED.matcher(tags).find();
+                boolean minus = label.startsWith("-") || label.startsWith("−") || (!label.startsWith("+") && slow);
+                value = 1 + (minus ? -value : value)/100;
+            }
+            // "Bass boost +20%" may describe volume alone. Conflicting or
+            // out-of-range rates must not fall back to estimating the speed.
+            boolean bassOnly = percent && !fast && !slow && BASS_TAG.matcher(tags).find();
+            ambiguous = rate.find() || value < .5 || value > 2 || (fast && value<1) || (slow && value>1);
+            if (!ambiguous && !bassOnly) {
                 speed = value;
                 fast |= speed>1;
                 slow |= speed<1;
             }
         }
-        Kind kind = mix ? Kind.MASHUP : REMIX.matcher(tags).find() || (fast && slow) ? Kind.EDIT
+        Kind kind = mix ? Kind.MASHUP : ambiguous || REMIX.matcher(tags).find() || (fast && slow) ? Kind.EDIT
             : fast ? Kind.FASTER : slow ? Kind.SLOWER : !tags.isEmpty() ? Kind.TAGGED : Kind.ORIGINAL;
 
         String artist = inferredPrefix || inferredSuffix ? "" : input.artist();
@@ -149,10 +179,17 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
             } else if (Math.abs(length - song.durationMs()) <= 5000 && Math.abs(1-ratio) <= .04) {
                 timed = song.timed();
             }
-            // A subsequent manual offset must retain the corrected tempo.
-            if (!timed.isEmpty() && !timed.equals(song.timed())) found = List.of(new Vocal(first.label(),
-                new LyricsResult(timed, song.plain(), song.source(), length)));
         }
+        // A clip can preserve the stated playback rate while starting mid-verse.
+        // Adjust the intervals for the manual picker only until a line is anchored.
+        String manual=timed;
+        long manualLength=length;
+        if (timed.isEmpty() && speed>0 && (kind==Kind.FASTER || kind==Kind.SLOWER) && !song.timed().isBlank()) {
+            manual=LrcTimeline.parse(song.timed()).retime(1.0/speed);
+            manualLength=Math.round(song.durationMs()/speed);
+        }
+        if (!manual.isEmpty() && !manual.equals(song.timed())) found = List.of(new Vocal(first.label(),
+            new LyricsResult(manual,song.plain(),song.source(),manualLength),first.recordingMs()));
         String source = (timed.isEmpty() ? "Вокал · " : "≈ ") + first.label();
         return new LyricsResult(timed, song.plain(), source, length, found);
     }

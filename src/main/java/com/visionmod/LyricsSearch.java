@@ -220,7 +220,7 @@ public final class LyricsSearch {
         var candidates = matchingRows(root,query,durationMs);
         double closest = candidates.stream().mapToDouble(Candidate::difference).min().orElse(0);
         if (query.artist().isBlank() && candidates.stream().filter(candidate -> candidate.difference() <= closest + 1.5)
-            .map(Candidate::artist).filter(artist -> !artist.isBlank()).distinct().limit(2).count() > 1) return List.of();
+            .map(LyricsSearch::artistKey).filter(artist -> !artist.isBlank()).distinct().limit(2).count() > 1) return List.of();
         if (query.artist().isBlank()) candidates.removeIf(c -> c.difference() > closest + 1.5);
         return candidates;
     }
@@ -303,12 +303,23 @@ public final class LyricsSearch {
         double limit = repost ? 1.5 : nearest+1.5;
         rows.removeIf(c -> c.artist().isBlank() || c.difference()>limit);
         rows.sort(java.util.Comparator.comparingDouble(c -> c.difference()+.5*c.penalty()));
+        var options=artistOptions(rows);
+        if (options.isEmpty()) return LyricsResult.EMPTY;
+        return new LyricsResult("","","Выбери исполнителя в «Поиске»",length,options);
+    }
+
+    private static String artistKey(Candidate c) {
+        String artist=withoutDuplicateAlias(cleanArtist(field(c.song(),"artistName")));
+        String credit=normalize(latin(artist));
+        return credit.length()<3 ? c.artist() : credit;
+    }
+
+    private static List<LyricsResult.Vocal> artistOptions(List<Candidate> rows) {
         var artists = new java.util.LinkedHashMap<String,LyricsResult.Vocal>();
         for (Candidate c : rows) {
             var row=c.song();
             String artist=withoutDuplicateAlias(cleanArtist(field(row,"artistName")));
-            String credit=normalize(latin(artist));
-            if (credit.length()<3) credit=c.artist();
+            String credit=artistKey(c);
             var existing=artists.get(credit);
             if (existing!=null && !existing.song().timed().isBlank()) continue;
             var song=new LyricsResult(field(row,"syncedLyrics"),field(row,"plainLyrics"),"LRCLIB",lengthMs(row,"duration",1000));
@@ -316,9 +327,7 @@ public final class LyricsSearch {
             String label=artist+" — "+cleanTitle(field(row,"trackName"));
             artists.put(credit,new LyricsResult.Vocal(label,song));
         }
-        var options=artists.values().stream().sorted(java.util.Comparator.comparing(v->v.song().timed().isBlank())).limit(20).toList();
-        if (options.isEmpty()) return LyricsResult.EMPTY;
-        return new LyricsResult("","","Выбери исполнителя в «Поиске»",length,options);
+        return artists.values().stream().sorted(java.util.Comparator.comparing(v->v.song().timed().isBlank())).limit(20).toList();
     }
 
     static LyricsResult selectRecording(String json, Query query, long length, boolean fullTitleSearch, boolean soundCloud) {
@@ -347,7 +356,10 @@ public final class LyricsSearch {
     }
 
     static LyricsResult.Vocal findVocal(String json, Query query, long length, boolean allowUploader) {
-        JsonElement root = JsonParser.parseString(json);
+        return findVocal(JsonParser.parseString(json),query,length,allowUploader);
+    }
+
+    private static LyricsResult.Vocal findVocal(JsonElement root, Query query, long length, boolean allowUploader) {
         Query chosen = preferredOrder(root,query,length);
         LyricsResult words = original(root, chosen, length);
         if (!words.hasText() && !query.unsplitTitle().isBlank()) {
@@ -369,9 +381,59 @@ public final class LyricsSearch {
         return words.hasText() ? new LyricsResult.Vocal(LyricVersions.label(chosen), words) : null;
     }
 
+    /** For a repost the artist can be the uploader. Preserve explicit and embedded
+     * credits first. Evaluate title-only candidates against the edit, not the uploader. */
+    static LyricsResult editedRecording(String json,Query part,LyricVersions version,long playingMs,boolean repost) {
+        var root=JsonParser.parseString(json);
+        boolean byTitle=(repost || part.artist().isBlank()) && version.kind()!=LyricVersions.Kind.MASHUP
+            && version.kind()!=LyricVersions.Kind.ORIGINAL && !version.splitCredit();
+        long originalMs=version.originalLength(playingMs);
+        if (!byTitle || !part.artist().isBlank() || embeddedCredit(root,part.title())!=null) {
+            var credited=findVocal(root,part,originalMs,!byTitle && repost);
+            if (credited!=null) return version.combine(List.of(credited),playingMs);
+            if (!byTitle) return LyricsResult.EMPTY;
+        }
+
+        var rows=matchingRows(root,new Query("",part.title()),0);
+        rows.removeIf(c -> c.artist().isBlank());
+        if (rows.isEmpty()) return LyricsResult.EMPTY;
+        rows.sort(java.util.Comparator.comparingLong(c -> Math.abs(lengthMs(c.song(),"duration",1000)-originalMs)));
+        var likely=rows.stream().filter(c -> fitsEdit(version,playingMs,lengthMs(c.song(),"duration",1000))).toList();
+        var options=artistOptions(likely);
+        // Even an artist with no lyrics in this catalog can make the identity ambiguous.
+        if (options.size()==1 && likely.stream().map(LyricsSearch::artistKey).distinct().limit(2).count()==1) {
+            var result=version.combine(options,playingMs);
+            if (!result.timed().isBlank()) return result;
+        }
+        boolean manualOnly=options.isEmpty();
+        if (manualOnly) options=artistOptions(rows);
+        if (options.isEmpty()) return LyricsResult.EMPTY;
+        // Each possible vocal keeps its own corrected tempo. The picker still shows
+        // the original length so the user can distinguish covers and releases.
+        var choices=new ArrayList<LyricsResult.Vocal>();
+        for (var vocal:options) {
+            choices.add(version.combine(List.of(vocal),manualOnly ? 0 : playingMs).vocals().getFirst());
+        }
+        return new LyricsResult("","","Выбери оригинал в «Поиске»",playingMs,choices);
+    }
+
+    private static boolean fitsEdit(LyricVersions version,long playingMs,long sourceMs) {
+        if (playingMs<=0 || sourceMs<=0 || version.kind()==LyricVersions.Kind.EDIT) return false;
+        if (version.speed()>0) return Math.abs(version.originalLength(playingMs)-sourceMs)<=1500;
+        double ratio=(double)playingMs/sourceMs;
+        // Without a stated factor, near-identical lengths are weak evidence of a tempo change.
+        return switch (version.kind()) {
+            case FASTER -> ratio>=.60 && ratio<=.98;
+            case SLOWER -> ratio>=1.02 && ratio<=1.65;
+            default -> Math.abs(playingMs-sourceMs)<=1500;
+        };
+    }
+
     private static LyricsResult original(JsonElement root, Query query, long length) {
         LyricsResult close = selectResult(root, query, length, "LRCLIB");
-        return length == 0 || close.hasText() ? close : selectResult(root, query, 0, "LRCLIB");
+        if (length==0 || !close.timed().isBlank()) return close;
+        var release=selectResult(root,query,0,"LRCLIB");
+        return !release.timed().isBlank() || !close.hasText() ? release : close;
     }
 
     private static void addCandidate(List<Candidate> candidates, JsonElement entry, Query query, long durationMs) {

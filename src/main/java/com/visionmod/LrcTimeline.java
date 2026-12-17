@@ -19,6 +19,10 @@ public final class LrcTimeline {
     public boolean isEmpty() { return lines.isEmpty(); }
     public int size() { return lines.size(); }
     public boolean hasWords() { return lines.stream().anyMatch(line -> !line.text.isBlank()); }
+    long lastWordMs() {
+        for (int i=lines.size()-1;i>=0;i--) if (!lines.get(i).text().isBlank()) return lines.get(i).millis();
+        return -1;
+    }
     public String words() {
         return String.join("\n", lines.stream().map(Line::text).filter(line -> !line.isBlank()).toList());
     }

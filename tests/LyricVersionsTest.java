@@ -102,6 +102,12 @@ public class LyricVersionsTest {
             check(LrcTimeline.parse(reduced.timed()).cue(25000)==25000,"Decimal comma and Cyrillic x");
             var clip=lookup(base,"Певец","Небо (1.25x)",30000);
             check(clip.timed().isEmpty() && clip.vocals().size()==1,"Do not stretch a short clip into a whole song");
+            var percent=lookup(base,"Певец","Небо (+25%)",80000);
+            check(LrcTimeline.parse(percent.timed()).cue(16000)==16000,"Positive percent retimes original cues");
+            var slower=lookup(base,"Певец","Небо (20% slower + reverb)",125000);
+            check(LrcTimeline.parse(slower.timed()).cue(25000)==25000,"Negative percent retimes original cues");
+            var shortClip=lookup(base,"Певец","Небо (ускорено на 25%)",70000);
+            check(shortClip.timed().isEmpty() && shortClip.vocals().size()==1,"Mismatched percent clip requires alignment");
             check(LyricVersions.parse(LyricsSearch.query("Певец","Небо (2024)")).parts().isEmpty(),"Years are not speed multipliers");
             var partial=lookup(base,"DJ","Haze x Лето (mashup)",80000);
             check(partial.vocals().size()==1 && partial.vocals().getFirst().label().equals("Лето"),"ambiguous covers discarded, surviving part retained");
@@ -109,6 +115,37 @@ public class LyricVersionsTest {
             check(LyricVersions.parse(LyricsSearch.query("Певец","Небо (Live)")).parts().isEmpty(),"no invented original for live version");
             check(LyricsSearch.findVocal("["+row("Band","Other",100)+"]",new LyricsSearch.Query("DJ","some other band"),100000,true)==null,"partial name not a credit");
         } finally { http.stop(0); }
+    }
+
+    private static void speedTags() {
+        for (String tag:List.of("+25%","[25% faster]","(sped up by 25%)","(ускорено на 25%)","на 25% быстрее")) {
+            var version=LyricVersions.parse(LyricsSearch.query("Uploader","Кино — Кукушка "+tag),true);
+            check(version.kind()==LyricVersions.Kind.FASTER && version.originalLength(80000)==100000 &&
+                version.parts().getFirst().equals(new LyricsSearch.Query("Кино","Кукушка")),"Speed-up repost "+tag);
+        }
+        for (String tag:List.of("-20%","[−20%]","(20% slower)","(slowed by 20%)","замедлено на 20%","[на 20% медленнее]")) {
+            var version=LyricVersions.parse(LyricsSearch.query("Кино","Кукушка "+tag));
+            check(version.kind()==LyricVersions.Kind.SLOWER && version.originalLength(125000)==100000 &&
+                version.parts().getFirst().title().equals("Кукушка"),"Slowed recording "+tag);
+        }
+        var inferred=LyricVersions.parse(LyricsSearch.query("","Песня — 12,5% быстрее"));
+        check(inferred.originalLength(80000)==90000 && inferred.parts().getFirst().equals(new LyricsSearch.Query("","Песня")),
+            "Decimal percent after a browser title separator");
+        for (String tag:List.of("(fast)","fast version","fast + reverb","fast & reverbed")) {
+            var version=LyricVersions.parse(LyricsSearch.query("Band","Sky "+tag));
+            check(version.kind()==LyricVersions.Kind.FASTER && version.parts().getFirst().title().equals("Sky"),"Fast edit "+tag);
+        }
+        for (String tag:List.of("(басс буст)","(реверберация)","(bass boosted +20%)")) {
+            var version=LyricVersions.parse(LyricsSearch.query("Band","Sky "+tag));
+            check(version.kind()==LyricVersions.Kind.TAGGED && version.speed()==0 && version.parts().getFirst().title().equals("Sky"),
+                "Audio effect does not imply tempo "+tag);
+        }
+        for (String title:List.of("Live Fast","Fast Car","100% Pure Love","Song 20%","Song (100%)","Song (20% Off)"))
+            check(LyricVersions.parse(LyricsSearch.query("Band",title)).parts().isEmpty(),"Literal name preserved "+title);
+        for (String tag:List.of("(+25%) (0.8x)","(+25% slower)","[ускорено -10%]","(slowed by 60%)")) {
+            var version=LyricVersions.parse(LyricsSearch.query("Band","Sky "+tag));
+            check(version.speed()==0 && version.kind()==LyricVersions.Kind.EDIT,"Reject ambiguous or extreme speed "+tag);
+        }
     }
 
     private static void sync() throws Exception {
@@ -206,6 +243,7 @@ public class LyricVersionsTest {
     }
 
     public static void main(String[] args) throws Exception {
+        speedTags();
         versions();
         sync();
         replay();

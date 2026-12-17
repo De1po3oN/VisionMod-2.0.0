@@ -16,7 +16,7 @@ final class VisionVocalScreen extends VisionPanelScreen {
     private int vocal, row;
     private boolean timed;
     private EditBox query;
-    private String message = "";
+    private String message = "", vocalLabel = "";
 
     VisionVocalScreen(VisionLyricsScreen parent) {
         super("ПОИСК И СИНХРОНИЗАЦИЯ");
@@ -43,7 +43,14 @@ final class VisionVocalScreen extends VisionPanelScreen {
     private void choose(int index) {
         if (vocals.isEmpty()) { lines = List.of(); return; }
         vocal = Math.floorMod(index, vocals.size());
-        var song = vocals.get(vocal).song();
+        var selection=vocals.get(vocal);
+        var song=selection.song();
+        long seconds=Math.round(selection.recordingMs()/1000.0);
+        boolean adjusted=selection.recordingMs()>0 && song.durationMs()>0 && selection.recordingMs()!=song.durationMs();
+        vocalLabel=selection.label();
+        if (seconds>0 && (vocals.size()>1 || adjusted))
+            vocalLabel+=" · "+seconds/60+":"+(seconds%60<10 ? "0" : "")+seconds%60;
+        if (adjusted) vocalLabel+=String.format(java.util.Locale.ROOT," · ×%.2f",(double)selection.recordingMs()/song.durationMs()).replace('.',',');
         timed = !song.timed().isBlank();
         var cues = LrcTimeline.parse(song.timed()).vocalLines();
         lines = timed ? cues.stream().map(LrcTimeline.Line::text).toList() : song.plainLines();
@@ -72,10 +79,7 @@ final class VisionVocalScreen extends VisionPanelScreen {
             VisionFonts.fit(g,font,"Если нашлось несколько версий, выбери нужную стрелками.",x+16,top+68,w-32,VisionMenuTheme.MUTED);
             return;
         }
-        var selection=vocals.get(vocal);
-        long seconds=Math.round(selection.song().durationMs()/1000.0);
-        String length=seconds>0 && vocals.size()>1 ? " · "+seconds/60+":"+(seconds%60<10 ? "0" : "")+seconds%60 : "";
-        selector(g,top+43,vocal,vocals.size(),selection.label()+length,mx,my);
+        selector(g,top+43,vocal,vocals.size(),vocalLabel,mx,my);
         selector(g,top+70,row,lines.size(),lines.get(row),mx,my);
         button(g,x+16,top+99,half,22,anchored?"Уточнить темп":"Показать строку",anchored,mx,my);
         button(g,x+26+half,top+99,half,22,anchored?"Задать заново":"С этой строки",!anchored && timed && VisionLyricsSource.positionKnown(),mx,my);

@@ -91,6 +91,55 @@ public final class LyricsCoverageTest {
         catalog.set("[]");
     }
 
+    private static void repostEdits(URI base,AtomicReference<String> catalog) throws Exception {
+        var tail=new LyricsResult("[00:10]Begin\n[02:46]End","","Fixture",155000);
+        check(tail.timed().isEmpty() && tail.plain().equals("Begin\nEnd"),"Reject out-of-range clocks while keeping the words");
+        check(!new LyricsResult("[00:10]Begin\n[02:46]","","Fixture",155000).timed().isEmpty(),"Ignore a trailing silence tag");
+        check(!new LyricsResult("[02:37]Near","","Fixture",155000).timed().isEmpty(),"Allow a little duration rounding");
+        check(new LyricsResult("[offset:+3000]\n[02:35]Late","","Fixture",155000).timed().isEmpty(),"Check the effective time with LRC offset");
+        String early=track("Север","Свет",155,"syncedLyrics","[00:10]Wrong clock\\n[02:46]Late");
+        String good=track("Север","Свет",190,"syncedLyrics","[00:10]First\\n[01:10]Second\\n[01:20]Third");
+        String live=track("Кавер","Свет (Live)",190,"syncedLyrics","[00:05]Live");
+        String alt=track("Запад","Свет",190,"syncedLyrics","[00:05]Cover");
+        String duplicate=track("Sever","Свет",190,"plainLyrics","Text");
+        catalog.set("["+early+","+live+","+good+","+duplicate+"]");
+        var basic=lookup(base,"DJ","Свет",190000,true);
+        check(basic.timed().contains("First"),"Fold duplicate credits when validating a precise repost");
+        var sped=lookup(base,"DJ","Свет sped up",154000,true);
+        check(sped.source().contains("Север — Свет") && sped.timed().contains("First"),"Select real artist behind uploader and drop impossible clock");
+        check(LrcTimeline.parse(sped.timed()).cue(8105)==8105,"Use the full studio recording for the relative tempo");
+        var credited=lookup(base,"Север","Свет (sped up)",154000,false);
+        check(credited.timed().equals(sped.timed()),"The closer, defective reissue must not hide the usable source");
+        var slower=lookup(base,"DJ","Свет (slowed + reverb)",228000,true);
+        check(LrcTimeline.parse(slower.timed()).cue(12000)==12000,"Unambiguous slowed repost");
+        var rate=lookup(base,"DJ","Свет (+25%)",152000,true);
+        check(LrcTimeline.parse(rate.timed()).cue(8000)==8000 && rate.vocals().getFirst().recordingMs()==190000,"Stated tempo with original display length");
+        check(!lookup(base,"DJ","Свет (+25%)",152000,false).hasText(),"An explicit non-repost artist is not interchangeable");
+        check(!lookup(base,"DJ","Запад — Свет (+25%)",152000,true).hasText(),"A named singer overrides the repost heuristic");
+        var unknown=lookup(base,"DJ","Свет (slowed)",0,true);
+        check(unknown.needsChoice() && unknown.vocals().getFirst().song().timed().contains("First"),"Unknown duration still offers the available vocal");
+        var cut=lookup(base,"DJ","Свет (+25%)",21000,true);
+        check(cut.needsChoice() && cut.timed().isBlank() && cut.plain().isBlank(),"Never guess the intro of a cut");
+        check(cut.vocals().getFirst().recordingMs()==190000 && cut.vocals().getFirst().song().durationMs()==152000,
+            "Keep source and adjusted length separate");
+        VisionLyricsSource.receiveMediaTrack("Test","DJ","Cut",3000,true);
+        VisionLyricsSource.setMediaLyrics("DJ","Cut",cut);
+        check(VisionLyricsSource.current().isEmpty() && VisionLyricsSource.chooseVocal(0,1,true),"Explicit line selection for a clip");
+        VisionLyricsSource.receiveMediaTrack("Test","DJ","Cut",10999,true);
+        check(VisionLyricsSource.current().equals("Second"),"Manual clip before next cue");
+        VisionLyricsSource.receiveMediaTrack("Test","DJ","Cut",11000,true);
+        check(VisionLyricsSource.current().equals("Third"),"Manual clip preserves the stated speed");
+        VisionLyricsSource.clearMediaTrack();
+        catalog.set("["+good+","+alt+","+live+"]");
+        var tied=lookup(base,"DJ","Свет (+25%)",152000,true);
+        check(tied.needsChoice() && tied.vocals().size()==2 && tied.vocals().getLast().label().equals("Запад — Свет"),
+            "Two matching singers require user selection, no live version");
+        check(LrcTimeline.parse(tied.vocals().getLast().song().timed()).cue(4000)==4000,"Each offered singer has their own adjusted clock");
+        var edited=lookup(base,"DJ","Свет (TikTok edit)",22000,true);
+        check(edited.needsChoice() && edited.vocals().size()==2 && edited.timed().isBlank(),"TikTok cuts keep the original lyrics available");
+        catalog.set("[]");
+    }
+
     public static void main(String[] args)throws Exception {
         variants();
         var q=LyricsSearch.query("Кино","Кукушка");
@@ -139,6 +188,7 @@ public final class LyricsCoverageTest {
         host.start();
         try {
             options(base,catalog);
+            repostEdits(base,catalog);
             String first=song("Кино","Кукушка","12",400000);
             matches.set(song("Other","Кукушка","666",400000)+","+song("Кино","Кукушка (Live)","666",400000)+","+
                 song("Кино","Кукушка","666",510000)+","+song("Кино","Кукушка","../123",400000)+","+first);

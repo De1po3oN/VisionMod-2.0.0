@@ -3,7 +3,9 @@ package com.visionmod;
 /** Actual words and their provenance. Plain words never acquire invented timestamps. */
 public record LyricsResult(String timed, String plain, String source, long durationMs, java.util.List<Vocal> vocals) {
     /** An original is not a timeline for the whole mix. Keep its cues available for manual alignment. */
-    public record Vocal(String label, LyricsResult song) {}
+    public record Vocal(String label, LyricsResult song, long recordingMs) {
+        public Vocal(String label, LyricsResult song) { this(label,song,song.durationMs()); }
+    }
     public LyricsResult(String timed, String plain, String source) { this(timed, plain, source, 0); }
     public LyricsResult(String timed, String plain, String source, long durationMs) {
         this(timed, plain, source, durationMs, java.util.List.of());
@@ -19,6 +21,9 @@ public record LyricsResult(String timed, String plain, String source, long durat
         if(!timeline.hasWords())timed="";
         if(plain.length()>200_000)plain="";
         if(plain.isBlank()&&!timed.isBlank())plain=timeline.words();
+        // Keep the words even if a catalog attached the full song's clock to a cut.
+        // A trailing blank timestamp (silence) is not a lyric cue.
+        if (durationMs>0 && timeline.lastWordMs()>durationMs+2000) timed="";
         plain=plain.replaceAll("[\\p{Cntrl}&&[^\\r\\n\\t]]|§","").strip();
     }
     // An ambiguous search has previews but no selected lyrics to show in the world.
@@ -28,7 +33,7 @@ public record LyricsResult(String timed, String plain, String source, long durat
     LyricsResult rankChoices(long playingMs) {
         if (!needsChoice() || playingMs<=0) return this;
         var sorted=vocals.stream().sorted(java.util.Comparator.comparingLong(v -> {
-            long length=v.song().durationMs();
+            long length=v.recordingMs();
             return length<=0 ? Long.MAX_VALUE : Math.abs(length-playingMs);
         })).toList();
         return new LyricsResult(timed,plain,source,durationMs,sorted);
