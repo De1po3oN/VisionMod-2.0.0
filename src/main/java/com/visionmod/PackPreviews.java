@@ -13,6 +13,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import org.joml.Matrix3x2f;
 import static com.visionmod.VisionPacks.Slot;
 
 /** Preview the real PNG, using the first frame of an animated texture. Only the visible page owns GPU textures. */
@@ -23,6 +26,20 @@ final class PackPreviews implements AutoCloseable {
         void draw(GuiGraphics g,int cx,int cy,int size){
             int edge=Math.min(width,height);
             g.blit(RenderPipelines.GUI_TEXTURED,id,cx-size/2,cy-size/2,0,0,size,size,edge,edge,width,height);
+        }
+        void cube(GuiGraphics g,int cx,int cy,int r){
+            // Project the same face onto the top, left and right sides with fixed lighting.
+            face(g,cx,cy-r,r,r*.5f,-r,r*.5f,0xFFFFFFFF);
+            face(g,cx-r,cy-r*.5f,r,r*.5f,0,r,0xFFDEDEDE);
+            face(g,cx,cy,r,-r*.5f,0,r,0xFFACACAC);
+        }
+        private void face(GuiGraphics g,float x,float y,float ux,float uy,float vx,float vy,int tint){
+            var pose=g.pose();
+            pose.pushMatrix();
+            pose.mul(new Matrix3x2f(ux,uy,vx,vy,x,y));
+            int edge=Math.min(width,height);
+            g.blit(RenderPipelines.GUI_TEXTURED,id,0,0,0,0,1,1,edge,edge,width,height,tint);
+            pose.popMatrix();
         }
     }
 
@@ -37,6 +54,52 @@ final class PackPreviews implements AutoCloseable {
         Minecraft.getInstance().getTextureManager().register(id,texture);
         textures.add(id);
         return new Image(id,width,height);
+    }
+
+    private static final List<String> ALTERNATES=List.of("sand","obsidian","diamond_ore","gold_ore","iron_ore",
+        "coal_ore","diamond_block","emerald_block","gold_block","iron_block","stone_bricks","gravel");
+
+    List<Image> blocks(String key,Pack pack,String base){
+        var images=new LinkedHashMap<Identifier,Image>();
+        var candidates=new LinkedHashSet<>(Slot.BLOCKS.files);
+        try(PackResources external=pack==null?null:pack.open()){
+            if(external!=null){
+                for(String name:ALTERNATES)candidates.add(Identifier.withDefaultNamespace("textures/block/"+name+".png"));
+            }
+            for(var id:candidates){
+                Image image=sample(key,external,id);
+                if(image!=null)images.put(id,image);
+                if(images.size()==4)break;
+            }
+            if(external!=null&&images.size()<4){
+                external.listResources(PackType.CLIENT_RESOURCES,"minecraft","textures/block",(id,input)->{
+                    if(images.size()==4||!id.getPath().endsWith(".png")||candidates.size()>=64||!candidates.add(id))return;
+                    Image image=sample(key,external,id);
+                    if(image!=null)images.put(id,image);
+                });
+            }
+        }catch(RuntimeException ignored){return List.of();}
+        // A small local pack may replace fewer than four blocks. Show the remaining examples from its base.
+        if(!images.isEmpty()&&images.size()<4){
+            var mc=Minecraft.getInstance();
+            Pack parent=VisionPacks.local(mc.getResourcePackRepository(),base);
+            try(PackResources resources=parent==null?null:parent.open()){
+                for(var id:Slot.BLOCKS.files){
+                    if(images.size()==4)break;
+                    if(images.containsKey(id))continue;
+                    Image image=sample(base,resources,id);
+                    if(image==null)image=sample("",mc.getVanillaPackResources(),id);
+                    if(image!=null)images.put(id,image);
+                }
+            }catch(RuntimeException ignored){}
+        }
+        return List.copyOf(images.values());
+    }
+    private Image sample(String key,PackResources pack,Identifier id){
+        try{
+            return upload(pack==null?VisionPacks.builtin(key).get(id):
+                VisionPacks.readFile(pack.getResource(PackType.CLIENT_RESOURCES,id),2<<20));
+        }catch(IOException|RuntimeException ignored){return null;}
     }
 
     Image embedded(String source,Slot slot){

@@ -31,9 +31,8 @@ public final class VisionPacks {
     enum Slot {
         SWORD("Мечи",tools("sword")), MACE("Булава","item/mace"), AXE("Топоры",tools("axe")),
         PICK("Кирки",tools("pickaxe")),
-        DIRT("Земля","block/dirt"), PLANKS("Доски",woods(false)), LOGS("Брёвна",woods(true)),
-        STONE("Камень","block/stone"), GRASS("Дёрн","block/grass_block_side","block/grass_block_side_overlay","block/grass_block_top"),
-        COBBLE("Булыжник","block/cobblestone"), BRICKS("Кирпичи","block/stone_bricks"), SAND("Песок","block/sand"),
+        // These are preview samples only. The layer applies the entire block texture directory.
+        BLOCKS("Блоки","block/dirt","block/oak_planks","block/cobblestone","block/stone"),
         PEARL("Перл","item/ender_pearl"), WIND("Заряд ветра","item/wind_charge"),
         TOTEM("Тотем","item/totem_of_undying"), APPLE("Яблоко","item/golden_apple"), CRYSTAL("Кристалл","item/end_crystal");
 
@@ -46,16 +45,6 @@ public final class VisionPacks {
         static String[] tools(String tool){
             return Arrays.stream("diamond netherite iron golden copper stone wooden".split(" "))
                 .map(m->"item/"+m+"_"+tool).toArray(String[]::new);
-        }
-        static String[] woods(boolean logs){
-            List<String> names=new ArrayList<>();
-            for(String wood:"oak spruce birch jungle acacia dark_oak cherry mangrove pale_oak crimson warped bamboo".split(" ")){
-                String suffix=switch(wood){case "crimson","warped"->"_stem";case "bamboo"->"_block";default->"_log";};
-                String name="block/"+wood+(logs?suffix:"_planks");
-                names.add(name);
-                if(logs)names.add(name+"_top");
-            }
-            return names.toArray(String[]::new);
         }
     }
 
@@ -80,8 +69,17 @@ public final class VisionPacks {
             try(var in=Files.newInputStream(FILE)){p.load(in);}
             catch(IOException|IllegalArgumentException ex){LOG.warn("Cannot read pack choices",ex);return EMPTY;}
         }
+        return fromProperties(p);
+    }
+    static Selection fromProperties(Properties p){
         Selection result=new Selection(source(p.getProperty("base")),Map.of());
         for(var slot:Slot.values())result=result.select(slot,source(p.getProperty(slot.name())));
+        // Old per-block choices can only be preserved as a set if all eight agree.
+        if(!p.containsKey("BLOCKS")){
+            String old=source(p.getProperty("DIRT"));
+            if(!old.isEmpty()&&List.of("PLANKS","LOGS","STONE","GRASS","COBBLE","BRICKS","SAND")
+                .stream().allMatch(key->old.equals(p.getProperty(key))))result=result.select(Slot.BLOCKS,old);
+        }
         return result;
     }
     static boolean save(Selection selection){
@@ -163,11 +161,14 @@ public final class VisionPacks {
             if(existing!=null)result.remove(existing);
             result.add(existing!=null?existing:base.open());
         }else overlay.images.putAll(builtin(selection.base));
-        for(var name:new HashSet<>(selection.overrides.values())){
+        var items=new EnumMap<Slot,String>(Slot.class);
+        items.putAll(selection.overrides);
+        String blocks=items.remove(Slot.BLOCKS);
+        for(var name:new HashSet<>(items.values())){
             Pack local=local(repo,name);
             try(PackResources external=local!=null?local.open():null){
                 var art=builtin(name);
-                for(var change:selection.overrides.entrySet()){
+                for(var change:items.entrySet()){
                     if(!name.equals(change.getValue())||(external==null&&art.isEmpty()))continue;
                     if(change.getKey()==Slot.MACE)mace(overlay,external);
                     for(var id:change.getKey().files){
@@ -184,7 +185,12 @@ public final class VisionPacks {
                 }
             }
         }
+        if(blocks!=null)builtin(blocks).forEach((id,data)->{
+            if(isBlockTexture(id))overlay.images.put(id,data);
+        });
         if(!overlay.images.isEmpty())result.add(overlay);
+        Pack external=blocks==null?null:local(repo,blocks);
+        if(external!=null)result.add(new BlockLayer(external.open()));
     }
 
     public static List<PackResources> open(PackRepository repository,List<PackResources> packs){
@@ -211,6 +217,33 @@ public final class VisionPacks {
         save(EMPTY);
         current=EMPTY;
         error="Ошибка загрузки. Выбор сброшен";
+    }
+    static boolean isBlockTexture(Identifier id){
+        String path=id.getPath();
+        return id.getNamespace().equals("minecraft")&&path.startsWith("textures/block/")&&
+            (path.endsWith(".png")||path.endsWith(".png.mcmeta"));
+    }
+
+    // Keep the ZIP open for Minecraft to stream textures and animation metadata on demand.
+    private static final class BlockLayer extends AbstractPackResources {
+        private final PackResources pack;
+        BlockLayer(PackResources pack){
+            super(new PackLocationInfo("visionmod:blocks",Component.literal("Vision · Блоки"),PackSource.BUILT_IN,Optional.empty()));
+            this.pack=pack;
+        }
+        public Set<String> getNamespaces(PackType type){return type==CLIENT_RESOURCES?Set.of("minecraft"):Set.of();}
+        public IoSupplier<InputStream> getRootResource(String... elements){return null;}
+        public IoSupplier<InputStream> getResource(PackType type,Identifier id){
+            return type==CLIENT_RESOURCES&&isBlockTexture(id)?pack.getResource(type,id):null;
+        }
+        public void listResources(PackType type,String namespace,String path,PackResources.ResourceOutput output){
+            if(type!=CLIENT_RESOURCES||!"minecraft".equals(namespace))return;
+            if(!path.isEmpty()&&!path.equals("textures")&&!path.equals("textures/block")&&!path.startsWith("textures/block/"))return;
+            pack.listResources(type,namespace,path.startsWith("textures/block")?path:"textures/block",(id,data)->{
+                if(isBlockTexture(id))output.accept(id,data);
+            });
+        }
+        public void close(){pack.close();}
     }
     private static final class TextureLayer extends AbstractPackResources {
         final Map<Identifier,byte[]> images=new HashMap<>();

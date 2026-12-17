@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Properties;
 import static com.visionmod.GuiTestInput.*;
 import static com.visionmod.VisionPacks.*;
 import static com.visionmod.VisionPacks.Slot.*;
@@ -29,10 +30,25 @@ final class VisionPacksGameTest {
         check(error.isEmpty()&&read().equals(current),"Pack persistence or load failure: "+error);
     }
     private static byte[] image(Minecraft mc,Slot slot){
-        try(var in=mc.getResourceManager().getResource(slot.files.getFirst()).orElseThrow().open()){return in.readAllBytes();}
+        return image(mc,slot.files.getFirst());
+    }
+    private static byte[] image(Minecraft mc,Identifier id){
+        try(var in=mc.getResourceManager().getResource(id).orElseThrow().open()){return in.readAllBytes();}
         catch(IOException e){throw new AssertionError(e);}
     }
+    private static void migration(){
+        var old=new Properties();
+        old.setProperty("base","Ember");
+        old.setProperty("MACE","Jade");
+        for(String key:List.of("DIRT","PLANKS","LOGS","STONE","GRASS","COBBLE","BRICKS","SAND"))old.setProperty(key,"Solar");
+        check(fromProperties(old).forSlot(BLOCKS).equals("Solar"),"Matching legacy blocks");
+        old.setProperty("STONE","Abyss");
+        check(fromProperties(old).forSlot(BLOCKS).equals("Ember")&&fromProperties(old).forSlot(MACE).equals("Jade"),"Mixed legacy blocks");
+        old.setProperty("BLOCKS","Glacier");
+        check(fromProperties(old).forSlot(BLOCKS).equals("Glacier"),"Explicit block choice must win");
+    }
     static void run(ClientGameTestContext c,TestSingleplayerContext world)throws Exception{
+        migration();
         boolean live="1".equals(System.getenv("VISIONMOD_PACK_LIVE"));
         check(current.equals(EMPTY),"Unexpected packs at start");
         var packs=PackLibrary.catalog();
@@ -41,7 +57,8 @@ final class VisionPacksGameTest {
             check(builtin(name).containsKey(id),name+" lacks "+id);
         int scale=c.computeOnClient(mc->mc.options.guiScale().get());
         c.runOnClient(mc->mc.options.guiScale().set(2));
-        var original=c.computeOnClient(mc->image(mc,STONE));
+        var stone=Identifier.withDefaultNamespace("textures/block/stone.png");
+        var original=c.computeOnClient(mc->image(mc,stone));
         var selected=c.computeOnClient(mc->List.copyOf(mc.getResourcePackRepository().getSelectedIds()));
         c.getInput().resizeWindow(1440,900);
         c.setScreen(VisionDashboardScreen::new);c.waitTicks(5);
@@ -71,6 +88,9 @@ final class VisionPacksGameTest {
             // A real ZIP opened via the vanilla pack repository, in the isolated test instance.
             var path=c.computeOnClient(mc->mc.getResourcePackDirectory().resolve("test-ember.zip"));
             try(var in=VisionPacks.class.getResourceAsStream("/visionmod/packs/Ember.zip")){Files.copy(in,path);}
+            try(var in=VisionPacks.class.getResourceAsStream("/visionmod/packs/Glacier.zip")){
+                Files.copy(in,path.resolveSibling("test-glacier.zip"));
+            }
             tap(c,s.sourceX(2)+7,s.y+19);
             tap(c,s.x+s.w-35,s.sub+7);
             pick(c,s,0);
@@ -82,35 +102,43 @@ final class VisionPacksGameTest {
         }
         tap(c,s.sourceX(1)+7,s.y+19);
         tap(c,s.tabX(2)+8,s.bar+7);
-        pick(c,s,6);
-        tap(c,s.slotX(3)+8,s.sub+7);
-        pick(c,s,7);
+        check(s.slot==BLOCKS,"Block tab");
+        tap(c,s.cardX(6)+s.cw/3,s.cardY(6)+s.ch/3);
+        tap(c,s.cardX(7)+2*s.cw/3,s.cardY(7)+2*s.ch/3);
         snap(c,"83-pack-blocks");
         check(current.equals(EMPTY),"Choice leaked before apply");
         apply(c,s);
-        check(current.base().equals(live?packs.get(0).id():"file/test-ember.zip")&&current.overrides().size()==4,
+        check(current.base().equals(live?packs.get(0).id():"file/test-ember.zip")&&current.overrides().size()==3&&current.forSlot(BLOCKS).equals("Amethyst"),
             "Mixed pack state "+current);
         c.runOnClient(mc->{
-            check(Arrays.equals(image(mc,STONE),builtin("Amethyst").get(STONE.files.getFirst())),"Wrong stone");
-            check(Arrays.equals(image(mc,DIRT),builtin("Glacier").get(DIRT.files.getFirst())),"Wrong dirt");
+            builtin("Amethyst").forEach((id,data)->{
+                if(isBlockTexture(id))check(Arrays.equals(image(mc,id),data),"Wrong block "+id);
+            });
             check(selected.equals(List.copyOf(mc.getResourcePackRepository().getSelectedIds())),"Modified vanilla list");
             if(live){
                 check(mc.getResourceManager().getResource(Identifier.withDefaultNamespace("models/item/mace_spike.json")).isPresent(),"Missing 3D mace");
                 check(current.forSlot(SWORD).equals(packs.get(1).id()),"PvP swords");
             }else{
-                check(Arrays.equals(image(mc,PLANKS),builtin("Ember").get(PLANKS.files.getFirst())),"Whole ZIP missing");
+                check(Arrays.equals(image(mc,PEARL),builtin("Ember").get(PEARL.files.getFirst())),"Whole ZIP missing");
                 check(Arrays.equals(image(mc,SWORD),builtin("Jade").get(SWORD.files.getFirst())),"Mixed sword missing");
                 check(Arrays.equals(image(mc,MACE),builtin("Sakura").get(MACE.files.getFirst())),"Mixed mace missing");
             }
         });
         c.getInput().resizeWindow(640,480);c.waitTicks(3);
         snap(c,"84-pack-compact");
+        check(s.page==1,"Resized grid should keep the selected set visible");
+        tap(c,s.x+s.w-144,s.y+s.h-18);
+        check(s.page==0,"Manual pagination on the block tab");
         c.setScreen(()->null);
         world.getServer().runCommand("tp @p 0 -60 24 0 15");
         c.waitFor(mc->mc.player.getZ()>23&&mc.level.hasChunkAt(new net.minecraft.core.BlockPos(0,-60,28)),180);
         world.getClientWorld().waitForChunksRender();
         world.getServer().runCommand("fill -3 -61 24 3 -61 31 minecraft:stone");
-        world.getServer().runCommand("fill -2 -60 28 2 -60 28 minecraft:dirt");
+        world.getServer().runCommand("setblock 2 -60 28 minecraft:oak_log");
+        world.getServer().runCommand("setblock 1 -60 28 minecraft:oak_planks");
+        world.getServer().runCommand("setblock 0 -60 28 minecraft:dirt");
+        world.getServer().runCommand("setblock -1 -60 28 minecraft:cobblestone");
+        world.getServer().runCommand("setblock -2 -60 28 minecraft:stone");
         world.getServer().runCommand("item replace entity @p weapon.mainhand with minecraft:mace");
         world.getServer().runCommand("item replace entity @p hotbar.1 with minecraft:diamond_sword");
         c.getInput().resizeWindow(1280,720);
@@ -121,6 +149,29 @@ final class VisionPacksGameTest {
         c.waitTicks(36);
         snap(c,"85-pack-world");
         c.setScreen(()->s);c.waitTicks(3);
+        var before=current;
+        tap(c,s.sourceX(live?0:2)+10,s.y+19);
+        var external=live?packs.getLast().id():"file/test-glacier.zip";
+        pick(c,s,live?5:1);
+        snap(c,"86-pack-external");
+        apply(c,s);
+        check(current.equals(before.select(BLOCKS,external)),"Block set changed other choices "+current);
+        c.runOnClient(mc->{
+            try(var pack=local(mc.getResourcePackRepository(),external).open()){
+                var files=mc.getResourceManager().listResources("textures/block",VisionPacks::isBlockTexture);
+                pack.listResources(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,"minecraft","textures/block",(id,input)->{
+                    if(!isBlockTexture(id)||!id.getPath().endsWith(".png"))return;
+                    try(var in=input.get()){
+                        check(files.containsKey(id)&&files.get(id).sourcePackId().equals("visionmod:blocks"),"Missing layer "+id);
+                        check(Arrays.equals(image(mc,id),in.readAllBytes()),"Wrong local texture "+id);
+                    }catch(IOException ex){throw new AssertionError(ex);}
+                });
+                check(mc.getResourceManager().getResource(SWORD.files.getFirst()).orElseThrow().sourcePackId().equals("visionmod:mix"),"Leaked item texture");
+            }
+        });
+        tap(c,s.x+110,s.y+s.h-20);
+        apply(c,s);
+        check(current.equals(before.select(BLOCKS,"")),"Restore base blocks only");
         if(live){
             tap(c,s.sourceX(0)+10,s.y+19);
             tap(c,s.tabX(0)+7,s.bar+7);
@@ -137,7 +188,7 @@ final class VisionPacksGameTest {
         }
         tap(c,s.x+30,s.y+s.h-20);
         apply(c,s);
-        check(current.equals(EMPTY)&&Arrays.equals(original,c.computeOnClient(mc->image(mc,STONE))),"Reset");
+        check(current.equals(EMPTY)&&Arrays.equals(original,c.computeOnClient(mc->image(mc,stone))),"Reset");
         c.setScreen(()->null);
         world.getServer().runCommand("clear @p");
         world.getServer().runCommand("fill -2 -60 28 2 -60 28 minecraft:air");
@@ -145,6 +196,6 @@ final class VisionPacksGameTest {
         c.runOnClient(mc->mc.options.guiScale().set(scale));
         world.getServer().runCommand("tp @p 0 -59 0 0 0");
         c.waitTicks(3);
-        System.out.println("[VisionMod][PACKS] PASS: catalog, whole ZIP, four independent overrides, reload, reset, compact GUI, live="+live);
+        System.out.println("[VisionMod][PACKS] PASS: catalog, whole ZIP, one block set, separate weapons, migration, reload, reset, compact GUI, live="+live);
     }
 }
