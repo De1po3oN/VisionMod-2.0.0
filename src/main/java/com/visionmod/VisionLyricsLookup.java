@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.*;
 /** Multiple bounded providers; real timestamps are preferred over plain words. */
 public final class VisionLyricsLookup {
     private static final URI SERVICE=URI.create("https://lrclib.net"),YANDEX=URI.create("https://api.music.yandex.net"),PLAIN=URI.create("https://api.lyrics.ovh");
+    private static final URI NETEASE=URI.create("https://music.163.com");
     private static final Map<String,LyricsResult> CACHE=new LinkedHashMap<>();
     private static String appliedKey="",status="";
     private static boolean pending;
@@ -61,11 +62,12 @@ public final class VisionLyricsLookup {
             appliedKey=key;status=VisionLyricsSource.status();return;
         }
         long now=System.nanoTime();if(pending||now<retryAt)return;
-        retryAt=now+15_000_000_000L;pending=true;status="Ищем слова · LRCLIB / Яндекс / запасной источник…";
+        retryAt=now+15_000_000_000L;pending=true;status="Ищем слова · LRCLIB / Яндекс / NetEase…";
         final int current=generation;
         inFlight = override == null
-            ? fetchAll(SERVICE,YANDEX,PLAIN,LyricsSearch.query(artist,title),duration,YandexMusicAccess.token(),VisionLyricsSource.sourceUrl())
-            : fetchAll(SERVICE,YANDEX,PLAIN,override,0,YandexMusicAccess.token(),"");
+            ? fetchAll(SERVICE,YANDEX,PLAIN,NETEASE,LyricsSearch.query(artist,title),duration,
+                YandexMusicAccess.token(),VisionLyricsSource.sourceUrl(),VisionLyricsSource.soundCloudTrack())
+            : fetchAll(SERVICE,YANDEX,PLAIN,NETEASE,override,0,YandexMusicAccess.token(),"",false);
         inFlight.whenComplete((lyrics,error)->Minecraft.getInstance().execute(()->{
             if(current!=generation)return;
             pending=false;inFlight=null;
@@ -90,7 +92,7 @@ public final class VisionLyricsLookup {
     public static CompletableFuture<String> fetch(URI service,LyricsSearch.Query query,long duration){
         LyricsHttp.Flight flight=new LyricsHttp.Flight();var result=new CompletableFuture<String>();
         result.whenComplete((value,error)->flight.cancel());
-        lookup(service, null, null, query, duration, "", "", flight)
+        lookup(service, null, null, null, query, duration, "", "", false, flight)
             .whenComplete((lyrics,error)->{if(error!=null)result.completeExceptionally(error);else result.complete(lyrics.timed());});
         return result;
     }
@@ -98,10 +100,14 @@ public final class VisionLyricsLookup {
         return fetchAll(catalog,yandex,plain,query,duration,token,"");
     }
     static CompletableFuture<LyricsResult> fetchAll(URI catalog,URI yandex,URI plain,LyricsSearch.Query query,long duration,String token,String sourceUrl){
+        return fetchAll(catalog,yandex,plain,null,query,duration,token,sourceUrl,!SystemMediaTrack.soundCloudPath(sourceUrl).isBlank());
+    }
+    static CompletableFuture<LyricsResult> fetchAll(URI catalog,URI yandex,URI plain,URI alternate,
+            LyricsSearch.Query query,long duration,String token,String sourceUrl,boolean soundCloud) {
         if(query.title().isBlank())return CompletableFuture.completedFuture(LyricsResult.EMPTY);
         LyricsHttp.Flight flight=new LyricsHttp.Flight();var result=new CompletableFuture<LyricsResult>();
         result.whenComplete((value,error)->flight.cancel());
-        lookup(catalog, yandex, plain, query, duration, token, sourceUrl, flight)
+        lookup(catalog, yandex, plain, alternate, query, duration, token, sourceUrl, soundCloud, flight)
             .whenComplete((lyrics,error)->{
                 if (error != null) result.completeExceptionally(error);
                 else result.complete(lyrics);
@@ -109,12 +115,23 @@ public final class VisionLyricsLookup {
         return result;
     }
 
-    private static CompletableFuture<LyricsResult> lookup(URI catalog, URI yandex, URI plain, LyricsSearch.Query query,
-            long duration, String token, String sourceUrl, LyricsHttp.Flight flight) {
+    private static CompletableFuture<LyricsResult> lookup(URI catalog, URI yandex, URI plain, URI alternate, LyricsSearch.Query query,
+            long duration, String token, String sourceUrl, boolean soundCloud, LyricsHttp.Flight flight) {
         var result = new CompletableFuture<LyricsResult>();
         var versions = LyricVersions.parse(query);
-        boolean soundCloud = !SystemMediaTrack.soundCloudPath(sourceUrl).isBlank();
         var best=new AtomicReference<>(LyricsResult.EMPTY);var remaining=new AtomicInteger(2);var failed=new AtomicBoolean();
+        // Start the backup immediately on a miss or after a slow primary response.
+        // A single gate prevents duplicate lookups if the timeout races the final response.
+        var startBackup=new CompletableFuture<Void>();
+        var backup=startBackup.thenCompose(ignored -> NetEaseLyrics.fetch(alternate,query,duration,soundCloud,false,flight))
+            .exceptionally(problem -> { failed.set(true); return LyricsResult.EMPTY; });
+        if (alternate!=null) {
+            startBackup.completeOnTimeout(null,2200,TimeUnit.MILLISECONDS);
+            backup.thenAccept(extra -> {
+                if (!flight.cancelled() && !extra.timed().isBlank()) result.complete(extra);
+            });
+        }
+        result.whenComplete((words,error) -> startBackup.cancel(false));
         java.util.function.BiConsumer<LyricsResult,Throwable> accept=(lyrics,error)->{
             if(result.isDone() || flight.cancelled())return;
             if(error!=null)failed.set(true);
@@ -123,11 +140,18 @@ public final class VisionLyricsLookup {
                 best.compareAndSet(LyricsResult.EMPTY,lyrics);
             }
             if(remaining.decrementAndGet()!=0||result.isDone())return;
-            if(best.get().hasText()){result.complete(best.get());return;}
             if (flight.cancelled()) return;
-            var fallback = versions.parts().isEmpty() ? plainWords(plain,query,flight)
-                : originals(catalog, yandex, plain, versions, duration, token, flight, soundCloud);
-            fallback.whenComplete((words, problem) -> {
+            // Keep trustworthy words if the secondary catalog is down. Its timed entry
+            // can improve a plain-only match, but cannot displace a timed first choice.
+            startBackup.complete(null);
+            backup.thenCompose(extra -> {
+                    if (!extra.timed().isBlank()) return CompletableFuture.completedFuture(extra);
+                    if (best.get().hasText()) return CompletableFuture.completedFuture(best.get());
+                    if (extra.hasText()) return CompletableFuture.completedFuture(extra);
+                    if (flight.cancelled()) return CompletableFuture.failedFuture(new CancellationException());
+                    return versions.parts().isEmpty() ? plainWords(plain,query,flight)
+                        : originals(catalog,yandex,plain,alternate,versions,duration,token,flight,soundCloud);
+                }).whenComplete((words, problem) -> {
                 if (problem != null) result.completeExceptionally(problem);
                 else if (!words.hasText() && failed.get()) result.completeExceptionally(new IOException("Lyrics providers unavailable"));
                 else result.complete(words);
@@ -166,7 +190,7 @@ public final class VisionLyricsLookup {
         });
     }
 
-    private static CompletableFuture<LyricsResult> originals(URI catalog, URI yandex, URI plain, LyricVersions versions,
+    private static CompletableFuture<LyricsResult> originals(URI catalog, URI yandex, URI plain, URI alternate, LyricVersions versions,
             long duration, String token, LyricsHttp.Flight flight, boolean soundCloud) {
         var lookups = new ArrayList<CompletableFuture<LyricsResult.Vocal>>();
         for (var part : versions.parts()) {
@@ -174,13 +198,22 @@ public final class VisionLyricsLookup {
             var original = originalCatalog(catalog, part, length, flight, false, soundCloud)
                 .exceptionally(error -> null)
                 .thenCompose(found -> {
-                    if (found != null || flight.cancelled()) return CompletableFuture.completedFuture(found);
-                    // Never use the playing upload's Yandex ID to look up a different recording.
-                    var alternative = YandexLyricsClient.fetch(yandex, part, 0, token, flight)
-                        .exceptionally(error -> LyricsResult.EMPTY);
-                    return alternative.thenCompose(song -> song.hasText() ? CompletableFuture.completedFuture(song)
-                        : plainWords(plain, part, flight)).thenApply(song -> song.hasText()
-                            ? new LyricsResult.Vocal(LyricVersions.label(part), song) : null);
+                    if (flight.cancelled() || (found!=null && !found.song().timed().isBlank()))
+                        return CompletableFuture.completedFuture(found);
+                    // A mashup's own Yandex track ID is never the ID of its components.
+                    return YandexLyricsClient.fetch(yandex,part,0,token,flight)
+                        .exceptionally(error -> LyricsResult.EMPTY)
+                        .thenCompose(ya -> {
+                            if (!ya.timed().isBlank()) return CompletableFuture.completedFuture(ya);
+                            return NetEaseLyrics.fetch(alternate,part,length,soundCloud,true,flight)
+                                .exceptionally(error -> LyricsResult.EMPTY)
+                                .thenCompose(other -> {
+                                    if (other.hasText()) return CompletableFuture.completedFuture(other);
+                                    if (found!=null || ya.hasText()) return CompletableFuture.completedFuture(ya);
+                                    return plainWords(plain,part,flight);
+                                });
+                        }).thenApply(song -> found!=null && song.timed().isBlank() ? found :
+                            song.hasText() ? new LyricsResult.Vocal(LyricVersions.label(part),song) : null);
                 });
             lookups.add(original);
         }
@@ -226,6 +259,11 @@ public final class VisionLyricsLookup {
             requests.add(new CatalogRequest(service.resolve("/api/search?q=" + LyricsHttp.encode(query.artist() + " " + query.title())), query));
         }
         requests.add(new CatalogRequest(service.resolve("/api/search?q=" + title), query, true, soundCloud));
+        String combined = (query.artist() + " " + query.title()).strip();
+        String transliterated = LyricsSearch.latin(combined);
+        if (!transliterated.equalsIgnoreCase(combined)) {
+            requests.add(new CatalogRequest(service.resolve("/api/search?q="+LyricsHttp.encode(transliterated)),query,true,soundCloud));
+        }
         if (!query.unsplitTitle().isBlank()) {
             // Some browsers expose "Song — Artist" without a separate artist field.
             // Only reverse inferred credits, and validate both fields and duration.
@@ -241,7 +279,7 @@ public final class VisionLyricsLookup {
     private static CompletableFuture<LyricsResult> catalog(List<CatalogRequest> requests, long duration,
             LyricsHttp.Flight flight, int index, LyricsResult best, Throwable failure) {
         if (flight.cancelled()) return CompletableFuture.failedFuture(new CancellationException());
-        if (index >= requests.size() || flight.remainingNanos() <= 0) return finish(best, failure);
+        if (index >= requests.size() || flight.remainingNanos() < TimeUnit.SECONDS.toNanos(9)) return finish(best, failure);
 
         CatalogRequest request = requests.get(index);
         // Search returns a list of complete songs, each with plain and synced text.

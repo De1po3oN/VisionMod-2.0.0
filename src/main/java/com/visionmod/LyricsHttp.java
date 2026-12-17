@@ -16,7 +16,11 @@ final class LyricsHttp {
         private final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(14);
         private final ArrayList<CompletableFuture<?>> requests=new ArrayList<>();
         private boolean cancelled;
-        private volatile boolean catalogBlocked, yandexBlocked;
+        private volatile boolean catalogBlocked, yandexBlocked, alternateBlocked;
+        boolean alternateBlocked() { return alternateBlocked; }
+        void alternateStatus(int code) {
+            if (code == 401 || code == 403 || code == 429 || code == 451) alternateBlocked = true;
+        }
         boolean catalogBlocked() { return catalogBlocked; }
         boolean yandexBlocked() { return yandexBlocked; }
         boolean deniedCatalog(int code) {
@@ -40,7 +44,7 @@ final class LyricsHttp {
         long timeout=Math.min(TimeUnit.SECONDS.toNanos(4),flight.remainingNanos());
         if(timeout<=0)return CompletableFuture.failedFuture(new TimeoutException("Lyrics lookup deadline"));
         var request=HttpRequest.newBuilder(uri).timeout(Duration.ofNanos(timeout))
-            .header("User-Agent","VisionMod/2.0.0 (https://github.com/De1po3oN/VisionMod-1.0.0)");
+            .header("User-Agent","VisionMod/2.0.0 (https://github.com/De1po3oN/VisionMod-2.0.0)");
         if(token!=null&&!token.isBlank())request.header("Authorization","OAuth "+token);
         var raw=flight.watch(HTTP.sendAsync(request.GET().build(),info->new BoundedLyricsBody(maxBytes)));
         // Time out the complete body as well as the initial response headers.

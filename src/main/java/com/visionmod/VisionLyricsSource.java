@@ -56,6 +56,7 @@ public final class VisionLyricsSource {
     public static void setAdvanceMs(int value) { advanceMs = Math.clamp(value, -5000, 5000); }
     private static String lyricProvider="";
     private static String mediaUrl="";
+    private static boolean soundCloud;
     private record TrackIdentity(String provider, String artist, String title, String location) {}
     private static TrackIdentity lastTrack;
     private static LrcTimeline importedTimeline = LrcTimeline.EMPTY;
@@ -93,7 +94,7 @@ public final class VisionLyricsSource {
     public static long durationMs(){return mediaDurationMs;}
     public static String sourceUrl(){return mediaUrl;}
     static String trackLocation() { return lastTrack == null ? "" : lastTrack.location(); }
-    static boolean soundCloudTrack() { return trackLocation().startsWith("soundcloud:/"); }
+    static boolean soundCloudTrack() { return soundCloud; }
     public static boolean positionKnown(){return mediaPositionKnown;}
     public static void receiveMediaTrack(String provider, String artist, String title, long positionMs, boolean paused) {
         receiveMediaTrack(new SystemMediaTrack(provider,title,artist,positionMs,paused),System.nanoTime());
@@ -107,6 +108,7 @@ public final class VisionLyricsSource {
         boolean changed = !identity.equals(lastTrack) || mediaTitle.isEmpty();
         if (lastTrack != null && !identity.equals(lastTrack)) clearImport();
         lastTrack = identity;
+        soundCloud = track.isSoundCloud();
         mediaArtist=track.artist();mediaTitle=track.title();mediaProvider=track.provider();mediaUrl=track.sourceUrl();
         long sample=Math.min(observedNanos,System.nanoTime());
         boolean continuous=!changed && !mediaPaused && !track.paused() && mediaPositionKnown && track.positionKnown();
@@ -199,6 +201,7 @@ public final class VisionLyricsSource {
     public static void clearMediaTrack() {
         advanceMs = 0;
         mediaArtist = mediaTitle = mediaProvider = mediaUrl = "";
+        soundCloud = false;
         vocals = List.of();vocalIndex = 0;alignment = null;
         mediaLines = LrcTimeline.EMPTY;plainLines=List.of();lyricProvider="";mediaReceivedNanos = 0;
         if (!hasImport()) { plainIndex = 0; useAutomaticClock(); }

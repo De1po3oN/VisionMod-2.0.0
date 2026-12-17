@@ -9,18 +9,19 @@ import java.util.regex.Pattern;
 /** The exact recording is always searched before any of these alternatives. */
 record LyricVersions(Kind kind, List<Query> parts) {
     enum Kind { ORIGINAL, TAGGED, FASTER, SLOWER, EDIT, MASHUP }
-    private static final String FAST = "sped[ -]*up|speed[ -]*up|speeded[ -]*up|nightcore|ускоренн[а-яё]*|ускорено|спидап";
-    private static final String SLOW = "slow(?:ed)?(?:[ -]*down)?|замедлен[а-яё]*|слоу(?:д)?";
+    private static final String FAST = "sped[ -]*up|speed[ -]*up|speeded[ -]*up|nightcore|ускор[её]нн[а-яё]*|ускорено|спид[ -]*ап";
+    private static final String SLOW = "slow(?:ed)?(?:[ -]*down)?|замедл[её]н[а-яё]*|слоу(?:д)?";
     private static final String MIX = "mash[ -]*up|м[еэ]ш[ -]*ап";
-    private static final String EDIT = "remix|rmx|ремикс|edit|эдит|bootleg|rework|flip|radio edit";
-    private static final String TAG = "tik[ -]*tok|тик[ -]*ток|bass[ -]*boosted|reverb|8d";
+    private static final String EDIT = "remix|rmx|ремикс|edit|эдит|bootleg|rework|flip|radio edit|нарезка|transition";
+    private static final String TAG = "tik[ -]*tok|тик[ -]*ток|тт[ -]*версия|bass[ -]*boost(?:ed)?|reverb|8d|tiktok[ -]*edit";
     private static final String ALL = FAST + "|" + SLOW + "|" + MIX + "|" + EDIT + "|" + TAG;
     private static final Pattern BRACKET = Pattern.compile("[\\[(]([^\\[\\]()]+)[\\])]");
     private static final Pattern TRAILING = Pattern.compile("(?iu)(?:\\s+[-–—|]\\s+|\\s+)(?:(?:super|ultra|very|сильно)\\s+)?(?:"
-        + ALL + ")(?:(?:\\s*[+&]\\s*|\\s+and\\s+)reverb)?(?:\\s+(?:version|версия|audio|mix))?\\s*$");
+        + ALL + ")(?:(?:\\s*[+&]\\s*|\\s+(?:and|и)\\s+)(?:reverb|реверб|bass[ -]*boosted))?(?:\\s+(?:version|версия|audio|mix))?\\s*$");
+    private static final Pattern PREFIX = Pattern.compile("(?iu)^(?:super |ultra )?("+ FAST+"|"+SLOW+"|"+MIX+"|"+TAG+")\\s*(?:[-—–|:]\\s*)");
     private static final Pattern TITLE_PAIR = Pattern.compile("(?iu)\\s+(?:x|х|vs\\.?|versus)\\s+|\\s*×\\s*");
     private static final Pattern MIX_PAIR = Pattern.compile("(?iu)\\s+(?:x|х|vs\\.?|versus|&|\\+|/|и)\\s+|\\s*×\\s*");
-    private static final Pattern DASH = Pattern.compile("\\s+[-–—|]\\s+");
+    private static final Pattern DASH = Pattern.compile("\\s*[–—|]\\s*|\\s+-\\s+");
     private static final Pattern FASTER = word(FAST), SLOWER = word(SLOW), MASHUP = word(MIX), REMIX = word(EDIT), MOD = word(ALL);
 
     private static Pattern word(String options) {
@@ -30,8 +31,19 @@ record LyricVersions(Kind kind, List<Query> parts) {
     static LyricVersions parse(Query input) {
         String name = input.title();
         // Browsers sometimes turn "Song - Sped Up" into an inferred artist and title.
-        if (!input.unsplitTitle().isBlank() && MOD.matcher(name).matches()) name = input.unsplitTitle();
+        boolean inferredSuffix = !input.unsplitTitle().isBlank() && TRAILING.matcher(" "+name).matches();
+        boolean inferredPrefix = !input.unsplitTitle().isBlank() && PREFIX.matcher(input.unsplitTitle()).find();
         var tags = new StringBuilder();
+        if (inferredPrefix) name = input.unsplitTitle();
+        else if (inferredSuffix) {
+            tags.append(' ').append(name);
+            name = input.artist();
+        }
+        var prefix = PREFIX.matcher(name);
+        if (prefix.find()) {
+            tags.append(' ').append(prefix.group(1));
+            name = name.substring(prefix.end()).strip();
+        }
         name = BRACKET.matcher(name).replaceAll(match -> {
             if (!MOD.matcher(match.group(1)).find()) return java.util.regex.Matcher.quoteReplacement(match.group());
             tags.append(' ').append(match.group(1));
@@ -48,7 +60,7 @@ record LyricVersions(Kind kind, List<Query> parts) {
         Kind kind = mix ? Kind.MASHUP : REMIX.matcher(tags).find() || (fast && slow) ? Kind.EDIT
             : fast ? Kind.FASTER : slow ? Kind.SLOWER : !tags.isEmpty() ? Kind.TAGGED : Kind.ORIGINAL;
 
-        String artist = name.equals(input.artist()) && !input.unsplitTitle().isBlank() ? "" : input.artist();
+        String artist = inferredPrefix || inferredSuffix ? "" : input.artist();
         Pattern separator = mix ? MIX_PAIR : TITLE_PAIR;
         // Distinguish "A x B - One x Two" from "A - One x B - Two".
         String[] pair = DASH.split(name, -1);
