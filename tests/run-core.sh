@@ -36,3 +36,6 @@ printf '527175ca6d81050b53bdd4c457a6d6e017626b0e  %s\n' "$gson" | sha1sum -c -
   tests/stubs/net/minecraft/client/renderer/texture/OverlayTexture.java \
   src/main/java/com/visionmod/VisionGeometry.java tests/MeshRegressionTest.java
 "$java_bin" -ea -cp "$work/classes" MeshRegressionTest
+
+"$javac_bin" -encoding UTF-8 --release 21 -cp "$gson" -d "$work/classes" src/main/java/com/visionmod/PackLibrary.java tests/PackLibraryTest.java
+"$java_bin" -ea -cp "$work/classes:$gson:src/main/resources" com.visionmod.PackLibraryTest "$work"

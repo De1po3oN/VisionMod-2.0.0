@@ -14,10 +14,12 @@ public abstract class VisionPanelScreen extends Screen {
     private final String caption;
     protected VisionPanelScreen(String caption){super(Component.literal(caption));this.caption=caption;}
     @Override protected final void init(){
-        layout=PanelLayout.of(width,height);x=layout.x();y=layout.y();w=layout.width();h=layout.height();build();
+        layout=panelLayout();x=layout.x();y=layout.y();w=layout.width();h=layout.height();build();
         VisionMenuSession.entered(this);
     }
+    protected PanelLayout panelLayout(){return PanelLayout.of(width,height);}
     protected void build(){}
+    protected boolean highlightClose(){return false;}
     protected String closeLabel(){return "Готово";}
     protected abstract void draw(GuiGraphics g,int mx,int my,float delta);
     @Override public final void renderBackground(GuiGraphics g,int mx,int my,float delta){}
@@ -29,7 +31,7 @@ public abstract class VisionPanelScreen extends Screen {
         VisionFonts.heading(g,font,caption,x+44,y+18,w-94,VisionGuiTheme.WHITE);
         motion.close(g,x+w-40,y+8,28,mx,my);
         draw(g,mx,my,delta);
-        button(g,x+w-93,y+h-29,77,20,closeLabel(),false,mx,my);
+        button(g,x+w-93,y+h-29,77,20,closeLabel(),highlightClose(),mx,my);
         VisionGuiTheme.branding(g,font,x,y,w,h);
         super.render(g,mx,my,delta);
     }

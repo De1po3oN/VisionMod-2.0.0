@@ -1,0 +1,182 @@
+[
+  {
+    "name": "Marlowww+",
+    "subject": "Кристаллы и мечи",
+    "author": "KhayHank",
+    "project": "marlowww-plus",
+    "downloads": 513481,
+    "slots": [
+      "SWORD",
+      "AXE",
+      "PICK",
+      "PEARL",
+      "TOTEM",
+      "APPLE",
+      "CRYSTAL"
+    ],
+    "version": "F5ruBnE0",
+    "size": 1903620,
+    "url": "https://cdn.modrinth.com/data/roQwWt6y/versions/F5ruBnE0/Vanilla%2B%201.21.11.zip",
+    "sha512": "37fc7c69d2c6f405aaaa31bcfb77fb207c1bebb0b3e1fcec1fa2418e1795822a6ed447f8ac7462b29a4443845357623520b8757c7f6d1220dfe34838bcce30de"
+  },
+  {
+    "name": "PvP Swords",
+    "subject": "Короткие мечи",
+    "author": "achrp",
+    "project": "short-pvp-swords",
+    "downloads": 927588,
+    "slots": [
+      "SWORD"
+    ],
+    "version": "2OVvYAK5",
+    "size": 4765,
+    "url": "https://cdn.modrinth.com/data/BpaObV8j/versions/2OVvYAK5/shorterswords.zip",
+    "sha512": "20dff3a26cae2c20afd1b65ad8cf1017b6eaeb821d2c3621f1918a2e135bf65e755d056c530cf91a5a4f04bdd057050af1507df47688fef848710c4365cf88c4"
+  },
+  {
+    "name": "Mace but 3D",
+    "subject": "3D-булава в руке",
+    "author": "Volery",
+    "project": "mace-but-3d-resourcepack",
+    "downloads": 872014,
+    "slots": [
+      "MACE"
+    ],
+    "version": "awf1UkmW",
+    "size": 66087,
+    "url": "https://cdn.modrinth.com/data/r9aFsDLk/versions/awf1UkmW/macebut3d-1.0.1.zip",
+    "sha512": "6a45a69208638bb373718c4a7b8d2ea90208d938db11e8df1b697313f79ea8f3ed494ccda64cb1f22ccdeedb20b2a4c6fd780e0d3f296e0245bea51675282dbe"
+  },
+  {
+    "name": "Mace Fusion",
+    "subject": "Булава с шипами",
+    "author": "OrkaMC",
+    "project": "mace-fusion",
+    "downloads": 683777,
+    "slots": [
+      "MACE"
+    ],
+    "version": "Z3JtFYNf",
+    "size": 9475,
+    "url": "https://cdn.modrinth.com/data/8262nqZo/versions/Z3JtFYNf/Mace%20Fusion%203.zip",
+    "sha512": "fee55f0af595354604a782c2eb3887fdce8ad2e6b7e29e78819233a1d14397027c57e12c9a73522a31d6df17a051505cb238e20e630a86b298f3fb2caf4968db"
+  },
+  {
+    "name": "PvP Scroutopia",
+    "subject": "Crystal и Sword",
+    "author": "Scroutop",
+    "project": "pvp",
+    "downloads": 500712,
+    "slots": [
+      "SWORD",
+      "AXE",
+      "DIRT",
+      "STONE",
+      "GRASS",
+      "SAND",
+      "PEARL",
+      "TOTEM",
+      "APPLE",
+      "CRYSTAL"
+    ],
+    "version": "MltL3kKU",
+    "size": 383939,
+    "url": "https://cdn.modrinth.com/data/Dah9yFTO/versions/MltL3kKU/Scroutopia%20v2.3.zip",
+    "sha512": "7ddb95a082f4143aebb3571d2aaf4c14a89edc47d8e95476ca4a359660a686b9ae7f48b730f2fc44dfda6604fcc5406a8171a26848b8a5a4ae95e9a54b1dccbc"
+  },
+  {
+    "name": "Swight",
+    "subject": "Топоры и мечи",
+    "author": "KhayHank",
+    "project": "axe-pvp-texure-pack",
+    "downloads": 239520,
+    "slots": [
+      "SWORD",
+      "AXE",
+      "PICK"
+    ],
+    "version": "6zqPLIt1",
+    "size": 15999,
+    "url": "https://cdn.modrinth.com/data/fANnROgF/versions/6zqPLIt1/Axe%2B%201.21.11.zip",
+    "sha512": "1d9d075bf73c6340e0768661f72fb900bf6fb2b07d8cd5c7670f5066f3de4c723867fedd966e32993df20b31bfa3d1c43bbfaeb3b3c28c8002ddd2d8e00ed46d"
+  },
+  {
+    "name": "Marlowww PvP+",
+    "subject": "Перлы и кристаллы",
+    "author": "Kreklins",
+    "project": "kreklinokpackpvp",
+    "downloads": 187914,
+    "slots": [
+      "SWORD",
+      "AXE",
+      "PICK",
+      "PEARL",
+      "TOTEM",
+      "APPLE",
+      "CRYSTAL"
+    ],
+    "version": "Bvna6wk3",
+    "size": 2762352,
+    "url": "https://cdn.modrinth.com/data/SSNkyjvA/versions/Bvna6wk3/Kreklinok%20Vanila%201.21.9-1.21.11.zip",
+    "sha512": "142706a4ee7b252283953450766e4a179b06500d7e0a1d73202086bb02b5b1d3e1dab95926a77554e892e27d4e1349c768b7f6115f73243118e71834d963b4b6"
+  },
+  {
+    "name": "Arshu SMP",
+    "subject": "Булава и копья",
+    "author": "ArshuPac",
+    "project": "pvp-texture-pack",
+    "downloads": 183338,
+    "slots": [
+      "MACE",
+      "CRYSTAL"
+    ],
+    "version": "B9pj9x1d",
+    "size": 897289,
+    "url": "https://cdn.modrinth.com/data/gXXWYaSI/versions/B9pj9x1d/%C2%A7d%C2%A7lArshuSmpOverlay.zip",
+    "sha512": "59bfcd4bd5262153dd1ff5507ed7e72e77b9538ec973f369e524feee39ffd030862d10800a8a5ee0c3e5852694e1065c12692a94fe3933b7b3e6d5871082f8e2"
+  },
+  {
+    "name": "Bow 16x",
+    "subject": "Мечи и заряды",
+    "author": "zir",
+    "project": "bow16x",
+    "downloads": 45214,
+    "slots": [
+      "SWORD",
+      "MACE",
+      "AXE",
+      "PICK",
+      "PEARL",
+      "WIND",
+      "APPLE"
+    ],
+    "version": "DLkyKIYb",
+    "size": 156905,
+    "url": "https://cdn.modrinth.com/data/BGE2bsxM/versions/DLkyKIYb/%C2%A78b%C2%A77o%C2%A78w%20%C2%A78%5B%C2%A7716x%C2%A78%5D%20%C2%A771.21.zip",
+    "sha512": "518956807b2003023bf1cc232140fc12bc27e380fd887a23320aa176d9a22704308d4ffde220fb838d1c61043bcbb1d5c5f0fa19570a56807a1d93c94aecd1b1"
+  },
+  {
+    "name": "Lumin 16x",
+    "subject": "Мечи и блоки",
+    "author": "FirestormFMD",
+    "project": "lumin16x",
+    "downloads": 34507,
+    "slots": [
+      "SWORD",
+      "AXE",
+      "PICK",
+      "DIRT",
+      "PLANKS",
+      "LOGS",
+      "STONE",
+      "GRASS",
+      "PEARL",
+      "TOTEM",
+      "APPLE"
+    ],
+    "version": "ECIaQzxW",
+    "size": 179861,
+    "url": "https://cdn.modrinth.com/data/ouUGdscQ/versions/ECIaQzxW/%C2%A76%C2%A7lLumin%20%C2%A7b16x.zip",
+    "sha512": "d800c541e5f26a6f30a3ce471db2477270fc10f06e0b5848782834854c2a2be5ea1a5a7089fba2593bbeb3692401df1afa9381713572a0ba176c34379a9152b6"
+  }
+]

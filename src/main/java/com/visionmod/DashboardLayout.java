@@ -41,6 +41,8 @@ public record DashboardLayout(int width,int height,int sidebar,int contentWidth,
     public boolean compactFooter(){return dense()||contentWidth<380;}
     public int themeWidth(){return compactFooter()?26:68;}
     public int settingsWidth(){return compactFooter()?26:88;}
+    public int packsWidth(){return compactFooter()?34:88;}
+    public int packsLeft(){return settingsLeft()-8-packsWidth();}
     public int themeLeft(){return width-16-themeWidth();}
     public int settingsLeft(){return themeLeft()-8-settingsWidth();}
 }

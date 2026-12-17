@@ -540,6 +540,12 @@ public final class VisionDashboardScreen extends Screen {
         }
         VisionFonts.draw(g,font,(page+1)+" / "+(maxPage(modules)+1),contentX+73,y+(fh-8)/2,VisionGuiTheme.FAINT);
         int sx=left+layout.settingsLeft(),tx=left+layout.themeLeft();
+        int rx=left+layout.packsLeft();
+        boolean packs=inside(mx,my,rx,y,layout.packsWidth(),fh);
+        motion.button(g,rx,y,layout.packsWidth(),fh,false,packs);
+        if(!layout.compactFooter())VisionGuiTheme.glyph(g,9,rx+7,y+(fh-12)/2,12,accent());
+        VisionFonts.centered(g,font,layout.compactFooter()?"РП":"Ресурспаки",
+            rx+layout.packsWidth()/2+(layout.compactFooter()?0:8),y+(fh-8)/2,packs?WHITE:MUTED);
         boolean settings=inside(mx,my,sx,y,layout.settingsWidth(),fh),theme=inside(mx,my,tx,y,layout.themeWidth(),fh);
         motion.button(g,sx,y,layout.settingsWidth(),fh,false,settings);motion.button(g,tx,y,layout.themeWidth(),fh,false,theme);
         VisionGuiTheme.icon(g,VisionGuiTheme.SETTINGS,sx+8,y+(fh-10)/2,10,MUTED);
@@ -548,7 +554,7 @@ public final class VisionDashboardScreen extends Screen {
             textFit(g,"Параметры",sx+25,y+(fh-8)/2,layout.settingsWidth()-31,MUTED);
             textFit(g,"Тема",tx+25,y+(fh-8)/2,layout.themeWidth()-31,MUTED);
         }
-        return settings?"Настройки модулей":theme?"Внешний вид и цветовая тема":null;
+        return packs?"Ресурспаки · PvP, оружие и блоки":settings?"Настройки модулей":theme?"Внешний вид и цветовая тема":null;
     }
     private void overlay(GuiGraphics g,String title,int mx,int my){
         round(g,left,top,w,h,10,VisionGuiTheme.BACK);
@@ -634,6 +640,9 @@ public final class VisionDashboardScreen extends Screen {
                 category=i;page=0;search.setValue("");search.setFocused(false);return true;
             }
             if(inside(mx,my,left+9,top+layout.masterTop(),sidebar-18,layout.masterHeight())){VisionModClient.enabled=!VisionModClient.enabled;return true;}
+            if(inside(mx,my,left+layout.packsLeft(),top+layout.navigationTop(),layout.packsWidth(),layout.footerHeight())){
+                minecraft.setScreen(new VisionPacksScreen());return true;
+            }
             if(inside(mx,my,left+layout.settingsLeft(),top+layout.navigationTop(),layout.settingsWidth(),layout.footerHeight())){modal=2;search.setFocused(false);return true;}
             if(inside(mx,my,left+layout.themeLeft(),top+layout.navigationTop(),layout.themeWidth(),layout.footerHeight())){minecraft.setScreen(new VisionAppearanceScreen());return true;}
         }

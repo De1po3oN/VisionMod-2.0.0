@@ -69,7 +69,8 @@ public class CoreRegressionTest {
                 if(i%layout.columns()>0)check(layout.cardLeft(i-1)+layout.cardWidth()<layout.cardLeft(i),"columns do not overlap");
             }
             for(int i=0;i<7;i++)check(layout.tabTop(i)+layout.tabHeight()<layout.masterTop(),"navigation does not overlap master toggle");
-            check(layout.contentLeft()+64+40<=layout.settingsLeft(),"pagination and settings do not overlap");
+            check(layout.contentLeft()+64+40<=layout.packsLeft(),"pagination and pack library do not overlap");
+            check(layout.packsLeft()+layout.packsWidth()<layout.settingsLeft(),"pack library stays clear of settings");
             check(layout.settingsLeft()+layout.settingsWidth()<layout.themeLeft(),"footer actions do not overlap");
         }
         check(DashboardLayout.of(720,450).cards()==12,"desktop shows twelve modules");
