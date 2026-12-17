@@ -4,6 +4,8 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.network.chat.Component;
 
 /** Select a vocal without mixing unrelated timelines, or correct missing catalog credits. */
@@ -24,7 +26,7 @@ final class VisionVocalScreen extends VisionPanelScreen {
     @Override protected void build() {
         String previous = query == null ? "" : query.getValue();
         query = new EditBox(font, x+16, layout.bodyTop(), w-171, 20, Component.literal("Исполнитель — Название"));
-        query.setHint(Component.literal("Артист — Трек"));
+        query.setHint(Component.literal("Название или артист — трек"));
         query.setMaxLength(140);
         query.setValue(previous);
         addRenderableWidget(query);
@@ -57,25 +59,29 @@ final class VisionVocalScreen extends VisionPanelScreen {
         button(g,x+w-79,top,63,20,"Авто",!VisionLyricsLookup.manualSearch() && !anchored,mx,my);
         String status = !message.isEmpty() ? message : !VisionLyricsSource.mediaConnected()
             ? "Включи песню в плеере." : VisionLyricsLookup.status();
-        if (!lines.isEmpty() && message.isEmpty() && VisionLyricsSource.mediaConnected() && !VisionLyricsLookup.manualSearch()) {
+        if (!lines.isEmpty() && message.isEmpty() && VisionLyricsSource.mediaConnected()) {
             status = !timed ? "Без таймкодов · листай строки вручную"
                 : !VisionLyricsSource.positionKnown() ? "Плеер не передаёт позицию песни"
                 : anchored ? "Добавляй метки с интервалом от 8 с при смене темпа"
+                : vocals.size()>1 ? "Выбери исполнителя и нажми «С этой строки» в начале фразы"
                 : "Нажми «С этой строки», когда услышишь её";
         }
         VisionFonts.fit(g,font,status,x+16,top+27,w-32,VisionMenuTheme.CYAN);
         if (lines.isEmpty()) {
-            VisionFonts.fit(g,font,"Введи исполнителя и название оригинала.",x+16,top+50,w-32,VisionMenuTheme.WHITE);
-            VisionFonts.fit(g,font,"Для мешапа укажи песню, из которой взят вокал.",x+16,top+68,w-32,VisionMenuTheme.MUTED);
+            VisionFonts.fit(g,font,"Введи название песни. Можно без исполнителя.",x+16,top+50,w-32,VisionMenuTheme.WHITE);
+            VisionFonts.fit(g,font,"Если нашлось несколько версий, выбери нужную стрелками.",x+16,top+68,w-32,VisionMenuTheme.MUTED);
             return;
         }
-        selector(g,top+43,vocal,vocals.size(),vocals.get(vocal).label(),mx,my);
+        var selection=vocals.get(vocal);
+        long seconds=Math.round(selection.song().durationMs()/1000.0);
+        String length=seconds>0 && vocals.size()>1 ? " · "+seconds/60+":"+(seconds%60<10 ? "0" : "")+seconds%60 : "";
+        selector(g,top+43,vocal,vocals.size(),selection.label()+length,mx,my);
         selector(g,top+70,row,lines.size(),lines.get(row),mx,my);
         button(g,x+16,top+99,half,22,anchored?"Уточнить темп":"Показать строку",anchored,mx,my);
         button(g,x+26+half,top+99,half,22,anchored?"Задать заново":"С этой строки",!anchored && timed && VisionLyricsSource.positionKnown(),mx,my);
         if (layout.bodyBottom()-top >= 151) {
             String hint = anchored ? "Привязка в памяти игры. «Авто» сбрасывает её."
-                : "Колесо мыши над строкой листает текст. «Авто» сбрасывает привязку.";
+                : "Колесо листает исполнителей и строки. «Авто» сбрасывает выбор.";
             VisionFonts.fit(g,font,hint,x+16,top+135,w-32,VisionMenuTheme.MUTED);
         }
     }
@@ -86,13 +92,24 @@ final class VisionVocalScreen extends VisionPanelScreen {
         VisionFonts.fit(g,font,(index+1)+"/"+count+"   "+value,x+51,y+7,w-102,VisionMenuTheme.WHITE);
     }
 
+    private void search() {
+        message=VisionLyricsLookup.searchOriginal(query.getValue()) ? "" : "Включи песню и введи название оригинала.";
+    }
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (query.isFocused() && (event.key()==GLFW.GLFW_KEY_ENTER || event.key()==GLFW.GLFW_KEY_KP_ENTER)) {
+            search();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled) {
         refresh();
         int top=layout.bodyTop(), half=(w-42)/2;
         double mx=e.x(), my=e.y();
         if (e.button()==0) {
             if (hit(mx,my,x+w-147,top,63,20)) {
-                message=VisionLyricsLookup.searchOriginal(query.getValue()) ? "" : "Включи песню и введи название оригинала.";
+                search();
                 return true;
             }
             if (hit(mx,my,x+w-79,top,63,20)) {
@@ -124,6 +141,10 @@ final class VisionVocalScreen extends VisionPanelScreen {
     }
     @Override public boolean mouseScrolled(double mx, double my, double dx, double dy) {
         refresh();
+        if (vocals.size()>1 && dy!=0 && hit(mx,my,x+16,layout.bodyTop()+43,w-32,22)) {
+            choose(vocal+(dy>0 ? -1 : 1));
+            return true;
+        }
         if (!lines.isEmpty() && dy != 0 && hit(mx,my,x+16,layout.bodyTop()+70,w-32,22)) {
             row = Math.clamp(row+(dy > 0 ? -1 : 1),0,lines.size()-1);
             return true;

@@ -28,7 +28,71 @@ public final class LyricsCoverageTest {
         return VisionLyricsLookup.fetchAll(base,base,base,base,LyricsSearch.query(artist,title),
             duration,"","",sc).get(6,TimeUnit.SECONDS);
     }
+    private static String track(String artist,String title,int seconds,String field,String text) {
+        return "{\"artistName\":\""+artist+"\",\"trackName\":\""+title+"\",\"duration\":"+seconds+",\""+field+"\":\""+text+"\"}";
+    }
+    private static void variants() {
+        var name=LyricsSearch.query("Кинo","Гpуппа крoви");
+        check(name.equals(new LyricsSearch.Query("Кино","Группа крови")),"Repair confusable letters inside Cyrillic words");
+        check(LyricsSearch.query("FACE","Pop X Кино").title().equals("Pop X Кино"),"Latin artist and words preserved");
+        check(LyricsSearch.query("DJ","ФанDJ").title().equals("ФанDJ"),"Non-homoglyphs kept");
+        check(LyricsSearch.query("","01. Кино - Группа крови.mp3").artist().equals("Кино"),"Track index before artist");
+        check(LyricsSearch.query("Кино","04) Группа_крови.flac").title().equals("Группа крови"),"Numbered file");
+        check(LyricsSearch.query("","50 Cent - In Da Club").artist().equals("50 Cent"),"Numbers in artist names");
+        check(LyricsSearch.query("","01. Prelude").title().equals("01. Prelude"),"Numbered literal title");
+        check(LyricsSearch.query("Кино","Кукушка - 2018 Remaster").title().equals("Кукушка"),"Master suffix");
+        check(!LyricsSearch.matches("Песня","Кино",LyricsSearch.query("Кино","Песня - Live")),"Keep a live version distinct");
+        var credited=LyricVersions.parse(LyricsSearch.query("DJ","Кино-Кукушка (slowed + reverb)"),true);
+        check(credited.kind()==LyricVersions.Kind.SLOWER && credited.splitCredit() &&
+            credited.parts().equals(java.util.List.of(new LyricsSearch.Query("Кино","Кукушка"))),"Unspaced repost credit");
+        var mash=LyricVersions.parse(LyricsSearch.query("DJ","Кино-Кукушка x Король и Шут-Лесник (mashup)"),true);
+        check(mash.parts().size()==2 && mash.parts().getLast().artist().equals("Король и Шут")
+            && mash.parts().getFirst().title().equals("Кукушка"),"Mixed compact mashup credits");
+        check(LyricVersions.parse(LyricsSearch.query("Кино","День-ночь")).parts().isEmpty(),"Trust explicit artist on a hyphenated title");
+        check(LyricVersions.parse(LyricsSearch.query("DJ","Би-2"),true).parts().isEmpty(),"A band with a number stays intact");
+        var sped=LyricVersions.parse(LyricsSearch.query("DJ","Король и Шут - Лесник // sped up"),true);
+        check(sped.parts().getFirst().title().equals("Лесник") && sped.kind()==LyricVersions.Kind.FASTER,"Slashed speed tag");
+        var sc=LyricVersions.parse(LyricsSearch.query("","Stream FACE_VLONE_(tik_tok_version) by STEALCLOUD | SoundCloud"),true);
+        check(sc.parts().getFirst().title().equals("FACE VLONE"),"File-like repost on SoundCloud");
+    }
+
+    private static void options(URI base,AtomicReference<String> catalog) throws Exception {
+        String north=track("Север","Звезда",189,"plainLyrics","Plain");
+        String south=track("Юг","Звезда",200,"syncedLyrics","[00:02]Other");
+        String timed=track("Север","Звезда",190,"syncedLyrics","[00:01]North");
+        String live=track("Гость","Звезда (Live)",190,"syncedLyrics","[00:01]Live");
+        catalog.set("["+north+","+timed+","+south+","+live+"]");
+        var options=lookup(base,"","Звезда",0,false);
+        check(options.needsChoice() && !options.hasText() && options.vocals().size()==2,"No guessed cover or live version");
+        check(options.vocals().getFirst().label().equals("Север — Звезда") &&
+            options.vocals().getFirst().song().timed().contains("North"),"One release per artist, prefer actual cues");
+        check(lookup(base,"","Звезда",190000,false).timed().contains("North"),"Known duration can disambiguate");
+        check(lookup(base,"Юг","Звезда",0,false).timed().contains("Other"),"Known singer can disambiguate");
+        check(!lookup(base,"Другая группа","Звезда",0,false).needsChoice(),"Respect explicit non-SoundCloud credits");
+        catalog.set("["+north+","+timed+","+south.replace("200","190")+"]");
+        var repost=lookup(base,"Uploader","Звезда",190000,true);
+        check(repost.needsChoice() && repost.vocals().size()==2,"Ambiguous repost, narrow length window");
+        check(!lookup(base,"Uploader","Звезда",193000,true).needsChoice(),"Do not weaken repost duration threshold");
+        var sorted=options.rankChoices(200000);
+        check(sorted.needsChoice() && sorted.vocals().getFirst().label().equals("Юг — Звезда"),"Nearest duration first without selecting it");
+        check(options.rankChoices(0)==options && options.vocals().getFirst().label().equals("Север — Звезда"),"Unknown length retains original order");
+        String aliases="["+track("Кино","Звезда",190,"syncedLyrics","[00:01]One")+","
+            +track("Kino [Кино]","Звезда",190,"syncedLyrics","[00:01]Two")+","+south+"]";
+        check(LyricsSearch.selectRecording(aliases,new LyricsSearch.Query("","Звезда"),0,true,false).vocals().size()==2,
+            "Fold full artist transliterations and bilingual duplicate credits in the picker");
+        String many=java.util.stream.IntStream.range(0,25).mapToObj(i->track("Artist "+i,"Title",180,"plainLyrics","Word"))
+            .collect(java.util.stream.Collectors.joining(",","[","]"));
+        check(LyricsSearch.selectRecording(many,new LyricsSearch.Query("","Title"),0,true,false).vocals().size()==20,"Bounded results");
+        VisionLyricsSource.receiveMediaTrack("Test","DJ","Микс",5000,true);
+        VisionLyricsSource.setMediaLyrics("DJ","Микс",options);
+        check(VisionLyricsSource.current().isEmpty() && VisionLyricsSource.status().contains("Выбери"),"No preview in the world");
+        check(VisionLyricsSource.chooseVocal(1,0,true) && VisionLyricsSource.current().equals("Other"),"Choose a different artist explicitly");
+        VisionLyricsSource.clearMediaTrack();
+        catalog.set("[]");
+    }
+
     public static void main(String[] args)throws Exception {
+        variants();
         var q=LyricsSearch.query("Кино","Кукушка");
         check(LyricsSearch.matches("Кукушка (Kukushka)","Kino",q),"Bilingual catalog credit");
         check(LyricsSearch.matches("Kukushka","Кино",q),"Full transliteration");
@@ -74,6 +138,7 @@ public final class LyricsCoverageTest {
         host.createContext("/v1/",e->reply(e,404,""));
         host.start();
         try {
+            options(base,catalog);
             String first=song("Кино","Кукушка","12",400000);
             matches.set(song("Other","Кукушка","666",400000)+","+song("Кино","Кукушка (Live)","666",400000)+","+
                 song("Кино","Кукушка","666",510000)+","+song("Кино","Кукушка","../123",400000)+","+first);

@@ -21,6 +21,18 @@ public record LyricsResult(String timed, String plain, String source, long durat
         if(plain.isBlank()&&!timed.isBlank())plain=timeline.words();
         plain=plain.replaceAll("[\\p{Cntrl}&&[^\\r\\n\\t]]|§","").strip();
     }
+    // An ambiguous search has previews but no selected lyrics to show in the world.
+    boolean needsChoice() { return !vocals.isEmpty() && !hasText(); }
+    /** A title-only lookup is unrestricted by length, so remixes stay selectable.
+     * Use the playing length to order previews, never as a reason to start a clock. */
+    LyricsResult rankChoices(long playingMs) {
+        if (!needsChoice() || playingMs<=0) return this;
+        var sorted=vocals.stream().sorted(java.util.Comparator.comparingLong(v -> {
+            long length=v.song().durationMs();
+            return length<=0 ? Long.MAX_VALUE : Math.abs(length-playingMs);
+        })).toList();
+        return new LyricsResult(timed,plain,source,durationMs,sorted);
+    }
     public boolean hasText(){return !timed.isBlank()||!plain.isBlank();}
     public java.util.List<String> plainLines(){
         var lines=new java.util.ArrayList<String>();

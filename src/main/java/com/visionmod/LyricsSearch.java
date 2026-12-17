@@ -26,6 +26,13 @@ public final class LyricsSearch {
     private static final Pattern SOUNDCLOUD_PAGE = Pattern.compile(
         "(?iu)^(?:Stream\\s+)?(.+?)\\s+by\\s+(.+?)\\s*\\|\\s*(?:Listen online for free on )?SoundCloud$");
 
+    private static final Pattern LETTER_WORD = Pattern.compile("[\\p{IsCyrillic}a-zA-Z]++");
+    private static final String LOOKALIKES = "aAcCeEoOpPxXyYkKMTBH";
+    private static final String RUSSIAN   = "аАсСеЕоОрРхХуУкКМТВН";
+    private static final Pattern AUDIO_FILE = Pattern.compile("(?i)\\.(?:mp3|wav|flac|m4a|ogg|opus)$");
+    private static final Pattern NUMBERED_TRACK = Pattern.compile("^\\d{1,3}[.)]\\s+");
+    private static final Pattern MASTER = Pattern.compile("(?iu)\\s+[-–—|]\\s+(?:\\d{4} remaster(?:ed)?|remaster(?:ed)?(?: \\d{4})?)$");
+
     public record Query(String artist, String title, String unsplitTitle) {
         public Query(String artist, String title) { this(artist, title, ""); }
     }
@@ -58,19 +65,41 @@ public final class LyricsSearch {
         return new Query(artist, title);
     }
 
+    // Recover Latin lookalikes only inside predominantly Cyrillic words, never
+    // transliterate standalone artists or an English version label by appearance.
+    private static String repairWord(String word) {
+        int cyrillic=0;
+        for (int i=0;i<word.length();i++) {
+            char c=word.charAt(i);
+            if (Character.UnicodeScript.of(c)==Character.UnicodeScript.CYRILLIC) cyrillic++;
+            else if (LOOKALIKES.indexOf(c)<0) return word;
+        }
+        if (cyrillic==word.length() || cyrillic<=word.length()/2) return word;
+        var fixed=new StringBuilder(word);
+        for (int i=0;i<word.length();i++) {
+            int pos=LOOKALIKES.indexOf(word.charAt(i));
+            if(pos>=0) fixed.setCharAt(i,RUSSIAN.charAt(pos));
+        }
+        return fixed.toString();
+    }
+
     private static String cleanArtist(String text) {
         return clean(text).replaceAll("(?iu)\\s*[-—–]\\s*(?:topic|official)\\s*$", "")
             .replaceAll("(?i)VEVO$", "").strip();
     }
 
     private static String cleanTitle(String title) {
-        String clean = FEATURED_TITLE.matcher(clean(title)).replaceAll("");
+        String clean = FEATURED_TITLE.matcher(clean(title.replace('_',' '))).replaceAll("");
+        if (AUDIO_FILE.matcher(title).find() || TITLE_SEPARATOR.matcher(clean).find())
+            clean = NUMBERED_TRACK.matcher(clean).replaceFirst("");
+        clean = MASTER.matcher(clean).replaceFirst("");
         return clean.replaceFirst("(?iu)\\s+[\\[(](?:prod(?:uced)?\\.?\\s+(?:by\\s+)?|прод\\.?\\s+)[^\\])]+[\\])]$", "")
             .replaceFirst("(?iu)\\s+(?:feat\\.?|ft\\.?|featuring|при уч(?:астии|\\.))\\s+[^\\[\\]()]+$", "").strip();
     }
 
     private static String clean(String text) {
-        return Normalizer.normalize(text, Normalizer.Form.NFKC)
+        String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC);
+        return LETTER_WORD.matcher(normalized).replaceAll(m -> repairWord(m.group()))
             .replaceAll("[\\u200b\\u200c\\u200d\\ufeff]", "")
             .replaceAll("(?U)\\s+", " ").strip()
             .replaceAll("(?iu)\\s+(?:#(?:fyp|viral|рек|рекомендации)|[\\p{So}\\uFE0F])+\\s*$", "")
@@ -177,13 +206,18 @@ public final class LyricsSearch {
         return selectResult(JsonParser.parseString(json), query, durationMs, provider);
     }
 
-    private static List<Candidate> candidates(JsonElement root, Query query, long durationMs) {
+    private static List<Candidate> matchingRows(JsonElement root, Query query, long durationMs) {
         List<Candidate> candidates = new ArrayList<>();
         if (root.isJsonObject()) addCandidate(candidates, root, query, durationMs);
         else if (root.isJsonArray()) {
             var entries = root.getAsJsonArray();
             for (int i = 0; i < Math.min(entries.size(), 80); i++) addCandidate(candidates, entries.get(i), query, durationMs);
         }
+        return candidates;
+    }
+
+    private static List<Candidate> candidates(JsonElement root, Query query, long durationMs) {
+        var candidates = matchingRows(root,query,durationMs);
         double closest = candidates.stream().mapToDouble(Candidate::difference).min().orElse(0);
         if (query.artist().isBlank() && candidates.stream().filter(candidate -> candidate.difference() <= closest + 1.5)
             .map(Candidate::artist).filter(artist -> !artist.isBlank()).distinct().limit(2).count() > 1) return List.of();
@@ -260,17 +294,48 @@ public final class LyricsSearch {
         return choice;
     }
 
+    /** Reuse the same response for a manual picker. No candidate is selected
+     * automatically when the title and player duration fit several performers. */
+    private static LyricsResult titleOptions(JsonElement root,String title,long length,boolean repost) {
+        var rows = matchingRows(root,new Query("",title),length);
+        if (rows.size()<2) return LyricsResult.EMPTY;
+        double nearest = rows.stream().mapToDouble(Candidate::difference).min().orElseThrow();
+        double limit = repost ? 1.5 : nearest+1.5;
+        rows.removeIf(c -> c.artist().isBlank() || c.difference()>limit);
+        rows.sort(java.util.Comparator.comparingDouble(c -> c.difference()+.5*c.penalty()));
+        var artists = new java.util.LinkedHashMap<String,LyricsResult.Vocal>();
+        for (Candidate c : rows) {
+            var row=c.song();
+            String artist=withoutDuplicateAlias(cleanArtist(field(row,"artistName")));
+            String credit=normalize(latin(artist));
+            if (credit.length()<3) credit=c.artist();
+            var existing=artists.get(credit);
+            if (existing!=null && !existing.song().timed().isBlank()) continue;
+            var song=new LyricsResult(field(row,"syncedLyrics"),field(row,"plainLyrics"),"LRCLIB",lengthMs(row,"duration",1000));
+            if (!song.hasText() || (existing!=null && song.timed().isBlank())) continue;
+            String label=artist+" — "+cleanTitle(field(row,"trackName"));
+            artists.put(credit,new LyricsResult.Vocal(label,song));
+        }
+        var options=artists.values().stream().sorted(java.util.Comparator.comparing(v->v.song().timed().isBlank())).limit(20).toList();
+        if (options.isEmpty()) return LyricsResult.EMPTY;
+        return new LyricsResult("","","Выбери исполнителя в «Поиске»",length,options);
+    }
+
     static LyricsResult selectRecording(String json, Query query, long length, boolean fullTitleSearch, boolean soundCloud) {
         JsonElement root = JsonParser.parseString(json);
         LyricsResult exact = selectResult(root, query, length, "LRCLIB");
         if (exact.hasText() || !fullTitleSearch) return exact;
         Query inferred = embeddedCredit(root, query.title());
         if (inferred != null) return selectResult(root, inferred, length, "LRCLIB · " + LyricVersions.label(inferred));
-        if (length == 0 || query.artist().isBlank()) return LyricsResult.EMPTY;
+        if (query.artist().isBlank()) return titleOptions(root,query.title(),length,false);
+        if (length==0 && !soundCloud) return LyricsResult.EMPTY;
         // A repost may name the uploader. Require an unambiguous title and a very close duration.
         if (soundCloud) {
             var song = selectResult(root, new Query("",query.title()), length, "≈ LRCLIB · SoundCloud");
-            if (Math.abs(song.durationMs()-length) <= 1500 && song.hasText()) return song;
+            if (length>0 && Math.abs(song.durationMs()-length)<=1500 && song.hasText()) return song;
+            var options = titleOptions(root,query.title(),length,true);
+            if (options.needsChoice()) return options;
+            if (length==0) return LyricsResult.EMPTY;
         }
         // Slightly longer releases may share words but have a different intro. Offer the
         // original for manual cue alignment without treating its clock as this recording's.

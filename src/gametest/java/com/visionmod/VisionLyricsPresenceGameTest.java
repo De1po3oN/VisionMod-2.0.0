@@ -161,6 +161,7 @@ final class VisionLyricsPresenceGameTest {
         });
         VisualWorldGameTest.capture(context,"25-yandex-access-editor");
         runVocals(context);
+        runTitlePicker(context);
         runManualImport(context);
         context.setScreen(()->null);
         context.runOnClient(mc->{VisionLyricsSource.clearMediaTrack();VisionExtendedFeatures.setCustomText("");mc.options.hideGui=false;});
@@ -287,6 +288,60 @@ final class VisionLyricsPresenceGameTest {
             check(!VisionLyricsSource.anchored(1) && VisionLyricsSource.vocalIndex()==0,"Auto did not clear the remembered selection");
         });
         System.out.println("[VisionMod][VOCALS] PASS: second song and line, alignment at 37s and 53s, seek to 69s, world text, replay and reset");
+    }
+
+    private static void runTitlePicker(ClientGameTestContext context) throws Exception {
+        context.runOnClient(mc -> {
+            var choices=LyricsSearch.selectRecording("""
+                [{"trackName":"Звезда","artistName":"Север","duration":189,"syncedLyrics":"[00:01]Сияй"},
+                 {"trackName":"Звезда","artistName":"Маяки","duration":215,"syncedLyrics":"[00:04]За окном рассвет"},
+                 {"trackName":"Звезда","artistName":"Волна","duration":152,"plainLyrics":"Звёзды"}]
+                """,LyricsSearch.query("","Звезда"),0,true,false);
+            check(choices.needsChoice() && choices.vocals().size()==3,"Expected three versions of the title");
+            try {
+                var field=VisionLyricsLookup.class.getDeclaredField("CACHE");field.setAccessible(true);
+                @SuppressWarnings("unchecked") var cache=(java.util.Map<String,LyricsResult>)field.get(null);
+                cache.put("Микс\nРассвет x Море\n0\noriginal:Звезда",choices);
+            } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            VisionLyricsSource.receiveMediaTrack("Test","Микс","Рассвет x Море",69000,true);
+        });
+        context.setScreen(() -> new VisionVocalScreen(new VisionLyricsScreen()));
+        context.waitTicks(2);
+        double[] buttons=context.computeOnClient(mc -> {
+            var screen=(VisionVocalScreen)mc.screen;
+            ((net.minecraft.client.gui.components.EditBox)GuiTestInput.field(screen,"query")).setValue("Звезда");
+            return new double[]{screen.x+screen.w-110,screen.layout.bodyTop(),screen.x+screen.w-29,screen.x+screen.w*.75};
+        });
+        GuiTestInput.click(context,buttons[0],buttons[1]+10,0);
+        context.waitTicks(2);
+        context.runOnClient(mc -> check(VisionLyricsLookup.manualSearch() && VisionLyricsSource.vocals().size()==3,
+            "Find button did not load matching artists"));
+        GuiTestInput.click(context,buttons[2],buttons[1]+10,0);
+        context.waitTicks(1);
+        context.runOnClient(mc -> {
+            check(!VisionLyricsLookup.manualSearch(),"Auto button did not reset title search");
+            var screen=(VisionVocalScreen)mc.screen;
+            var box=(net.minecraft.client.gui.components.EditBox)GuiTestInput.field(screen,"query");
+            box.setValue("Звезда");
+            screen.setFocused(box);
+        });
+        context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+        context.waitTicks(2);
+        GuiTestInput.move(context,buttons[3],buttons[1]+54);
+        context.getInput().scroll(-1);
+        context.waitTicks(2);
+        context.runOnClient(mc->check(VisionLyricsLookup.manualSearch() && VisionLyricsSource.current().isEmpty()
+            && VisionLyricsSource.vocals().size()==3,"Browsing must not put a guess in the world"));
+        VisualWorldGameTest.capture(context,"70-lyrics-artists");
+        GuiTestInput.click(context,buttons[3],buttons[1]+110,0);
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            check("За окном рассвет".equals(VisionWorldLyrics.lastRenderedText()) && VisionLyricsSource.anchored(1),
+                "Wrong performer after choosing a title");
+            VisionLyricsLookup.automaticSearch();
+            check(!VisionLyricsLookup.manualSearch() && !VisionLyricsSource.anchored(1),"Picker reset failed");
+        });
+        System.out.println("[VisionMod][TITLE_PICKER] PASS: title only, search button, Enter, three artists, wheel, blank before selection, second performer, reset");
     }
 
     private static void runManualImport(ClientGameTestContext context)throws Exception{

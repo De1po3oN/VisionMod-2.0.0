@@ -92,6 +92,7 @@ public final class VisionLyricsSource {
             return "Вставленный LRC · позиция плеера";
         }
         if (mediaConnected()) {
+            if (!vocals.isEmpty() && plainLines.isEmpty() && mediaLines.isEmpty()) return lyricProvider;
             if (plainMode() && mediaPositionKnown && !vocals.isEmpty() && !vocals.get(vocalIndex).song().timed().isBlank())
                 return "Привяжи строку в «Поиске» · " + vocals.get(vocalIndex).label();
             if(plainMode())return (mediaPositionKnown?"Без таймкодов":"Плеер не передаёт позицию")+" · строка "+(plainIndex+1)+"/"+plainLines.size()+" · "+lyricProvider;

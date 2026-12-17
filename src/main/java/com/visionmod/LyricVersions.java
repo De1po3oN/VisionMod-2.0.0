@@ -20,13 +20,14 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
     private static final String RATE = "(?:[xх×]\\s*[012][.,]\\d{1,3}|[012][.,]\\d{1,3}\\s*[xх×])";
     private static final Pattern RATE_LABEL = Pattern.compile("(?iu)(?:^|\\s)("+RATE+")(?=\\s|$)");
     private static final Pattern BRACKET = Pattern.compile("[\\[(]([^\\[\\]()]+)[\\])]");
-    private static final Pattern TRAILING = Pattern.compile("(?iu)(?:\\s+[-–—|]\\s+|\\s+)(?:(?:super|ultra|very|сильно)\\s+)?(?:"
+    private static final Pattern TRAILING = Pattern.compile("(?iu)(?:\\s+(?:[-–—|]|//+)\\s+|\\s+)(?:(?:super|ultra|very|сильно)\\s+)?(?:"
         + ALL + "|" + RATE + ")(?:(?:\\s*[+&]\\s*|\\s+(?:and|и)\\s+)(?:reverb|реверб|bass[ -]*boosted))?(?:\\s+(?:version|версия|audio|mix))?\\s*$");
     private static final Pattern PREFIX = Pattern.compile("(?iu)^(?:super |ultra )?("+ FAST+"|"+SLOW+"|"+MIX+"|"+TAG+")\\s*(?:[-—–|:]\\s*)");
     private static final Pattern TITLE_PAIR = Pattern.compile("(?iu)\\s+(?:x|х|vs\\.?|versus)\\s+|\\s*×\\s*");
     private static final Pattern MIX_PAIR = Pattern.compile("\\s+[&+/]\\s+");
     private static final Pattern CONJUNCTION = Pattern.compile("(?iu)\\s+и\\s+");
     private static final Pattern DASH = Pattern.compile("\\s*[–—|]\\s*|\\s+-\\s+");
+    private static final Pattern COMPACT = Pattern.compile("^([^-]*\\p{L}{2})-(\\p{L}{2}[^-]*)$");
     private static final Pattern FASTER = word(FAST), SLOWER = word(SLOW), MASHUP = word(MIX), REMIX = word(EDIT), MOD = word(ALL);
 
     private static Pattern word(String options) {
@@ -38,7 +39,9 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
         return MIX_PAIR.matcher(value).find() ? MIX_PAIR : CONJUNCTION;
     }
 
-    static LyricVersions parse(Query input) {
+    static LyricVersions parse(Query input) { return parse(input,false); }
+
+    static LyricVersions parse(Query input, boolean repost) {
         String name = input.title();
         // Browsers sometimes turn "Song - Sped Up" into an inferred artist and title.
         boolean inferredSuffix = !input.unsplitTitle().isBlank() && TRAILING.matcher(" "+name).matches();
@@ -84,6 +87,16 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
         // An explicit cross or "vs" takes precedence over conjunctions inside band names.
         Pattern separator = separator(name,mix);
         boolean splitCredit = !input.unsplitTitle().isBlank() && !inferredPrefix && !inferredSuffix;
+        // Keep the literal title for the first lookup. Only split an unspaced
+        // hyphen on fallback, and require both halves in the catalog response.
+        if (repost || artist.isBlank() || mix) {
+            var tracks = separator.splitAsStream(name).map(track -> DASH.matcher(track).find() ? track
+                : COMPACT.matcher(track).replaceFirst("$1 — $2")).toList();
+            if (tracks.size()>1) {
+                name=String.join(" × ",tracks);
+                separator=TITLE_PAIR;
+            } else if (!tracks.isEmpty()) name=tracks.getFirst();
+        }
         // Distinguish "A x B - One x Two" from "A - One x B - Two".
         String[] pair = DASH.split(name, -1);
         if (pair.length == 2 && (!separator.matcher(name).find() || separator.matcher(pair[1]).find())) {

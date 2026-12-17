@@ -55,6 +55,7 @@ public final class VisionLyricsLookup {
         if (q.title().isBlank()) return false;
         trackChanged();
         override = q;
+        VisionLyricsSource.setMediaLyrics(VisionLyricsSource.artist(),VisionLyricsSource.title(),LyricsResult.EMPTY);
         tick();
         return true;
     }
@@ -92,11 +93,11 @@ public final class VisionLyricsLookup {
             if(current!=generation)return;
             pending=false;inFlight=null;
             if(error!=null){status="Источники текстов недоступны · повторим автоматически";return;}
-            if(!lyrics.hasText()){
+            if(!lyrics.hasText() && !lyrics.needsChoice()){
                 status="Текст не найден · уточни название в разделе «Поиск»";
                 retryAt=System.nanoTime()+60_000_000_000L;return;
             }
-            LyricsResult found = lyrics;
+            LyricsResult found = lyrics.rankChoices(duration);
             if (override != null && lyrics.vocals().isEmpty()) {
                 var vocal = new LyricsResult.Vocal(LyricVersions.label(override), lyrics);
                 found = new LyricVersions(LyricVersions.Kind.EDIT,List.of(override)).combine(List.of(vocal),duration);
@@ -142,7 +143,7 @@ public final class VisionLyricsLookup {
     private static CompletableFuture<LyricsResult> lookup(URI catalog, URI yandex, URI plain, URI alternate, LyricsSearch.Query query,
             long duration, String token, String sourceUrl, boolean soundCloud, LyricsHttp.Flight flight) {
         var result = new CompletableFuture<LyricsResult>();
-        var versions = LyricVersions.parse(query);
+        var versions = LyricVersions.parse(query,soundCloud);
         var best=new AtomicReference<>(LyricsResult.EMPTY);var remaining=new AtomicInteger(2);var failed=new AtomicBoolean();
         // Start the backup immediately on a miss or after a slow primary response.
         // A single gate prevents duplicate lookups if the timeout races the final response.
@@ -159,8 +160,17 @@ public final class VisionLyricsLookup {
         java.util.function.BiConsumer<LyricsResult,Throwable> accept=(lyrics,error)->{
             if(result.isDone() || flight.cancelled())return;
             if(error!=null)failed.set(true);
-            if(lyrics!=null&&lyrics.hasText()){
-                if(!lyrics.timed().isBlank()){result.complete(lyrics);return;}
+            if (lyrics!=null && lyrics.needsChoice() && versions.parts().isEmpty()
+                    && query.artist().isBlank() && duration==0 && YandexLyricsClient.trackId(sourceUrl).isBlank()) {
+                // A title-only search returned multiple singers. Do not let a second
+                // catalog pick its own first hit and hide the user's options.
+                result.complete(lyrics);
+                return;
+            }
+            if (lyrics!=null && lyrics.hasText()) {
+                if (!lyrics.timed().isBlank()) { result.complete(lyrics); return; }
+                best.updateAndGet(old -> old.hasText() ? old : lyrics);
+            } else if (lyrics!=null && lyrics.needsChoice()) {
                 best.compareAndSet(LyricsResult.EMPTY,lyrics);
             }
             if(remaining.decrementAndGet()!=0||result.isDone())return;
@@ -172,12 +182,14 @@ public final class VisionLyricsLookup {
                     if (!extra.timed().isBlank()) return CompletableFuture.completedFuture(extra);
                     if (best.get().hasText()) return CompletableFuture.completedFuture(best.get());
                     if (extra.hasText()) return CompletableFuture.completedFuture(extra);
+                    if (best.get().needsChoice() && versions.parts().isEmpty())
+                        return CompletableFuture.completedFuture(best.get());
                     if (flight.cancelled()) return CompletableFuture.failedFuture(new CancellationException());
                     return versions.parts().isEmpty() ? plainWords(plain,query,flight)
                         : originals(catalog,yandex,plain,alternate,versions,duration,token,flight,soundCloud);
                 }).whenComplete((words, problem) -> {
                 if (problem != null) result.completeExceptionally(problem);
-                else if (!words.hasText() && failed.get()) result.completeExceptionally(new IOException("Lyrics providers unavailable"));
+                else if (!words.hasText() && !words.needsChoice() && failed.get()) result.completeExceptionally(new IOException("Lyrics providers unavailable"));
                 else result.complete(words);
             });
         };
@@ -331,7 +343,8 @@ public final class VisionLyricsLookup {
             }
         }).thenCompose(attempt -> {
             if (flight.cancelled()) return CompletableFuture.failedFuture(new CancellationException());
-            if (!attempt.lyrics().timed().isBlank()) return CompletableFuture.completedFuture(attempt.lyrics());
+            if (!attempt.lyrics().timed().isBlank() || (attempt.lyrics().needsChoice() && !best.hasText()))
+                return CompletableFuture.completedFuture(attempt.lyrics());
             LyricsResult next = best.hasText() ? best : attempt.lyrics();
             Throwable nextFailure = attempt.failure() == null ? failure : attempt.failure();
             if (attempt.stop()) return finish(next, nextFailure);
