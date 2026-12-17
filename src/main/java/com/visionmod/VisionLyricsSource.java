@@ -49,7 +49,21 @@ public final class VisionLyricsSource {
             return a.cue+Math.round((position-a.player)*(double)(b.cue-a.cue)/(b.player-a.player));
         }
     }
+    // Tempo refinement appends to this same alignment while the recording is cached.
+    record VocalChoice(int index,Alignment alignment) {}
     private static Alignment alignment;
+    static void restoreVocal(VocalChoice choice) {
+        if (choice.index()<0 || choice.index()>=vocals.size() || hasImport() || manualClock) return;
+        var vocal=vocals.get(choice.index());
+        var cues=LrcTimeline.parse(vocal.song().timed());
+        if (!cues.hasWords()) return;
+        mediaLines=cues;
+        plainLines=cues.vocalLines().stream().map(LrcTimeline.Line::text).toList();
+        plainIndex=0;
+        vocalIndex=choice.index();
+        alignment=choice.alignment();
+        lyricProvider="Сохранённая привязка · "+vocal.label();
+    }
     static boolean anchored(int index) { return alignment != null && vocalIndex == index; }
     private static int advanceMs;
     public static int advanceMs() { return advanceMs; }
@@ -189,6 +203,7 @@ public final class VisionLyricsSource {
         mediaLines = align ? cues : LrcTimeline.EMPTY;
         alignment = align ? new Alignment(livePosition(), rows.get(line).millis()) : null;
         lyricProvider = (align ? "По строке · " : "Вокал · ") + vocal.label();
+        VisionLyricsLookup.remember(align ? new VocalChoice(index,alignment) : null);
         return true;
     }
 

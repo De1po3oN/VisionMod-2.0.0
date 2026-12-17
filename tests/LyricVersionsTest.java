@@ -35,6 +35,8 @@ public class LyricVersionsTest {
             String result = switch (params) {
                 case "q=vlone face","q=face vlone" -> row("FACE","Other",142)+","+row("FACE","Vlone",143);
                 case "q=Небо" -> row("Певец","Небо",100);
+                case "q=Лесник Король и Шут", "q=Король и Шут Лесник", "q=Лесник" -> row("Король и Шут","Лесник",192);
+                case "q=Король и Шут" -> row("Wrong","Король и Шут",154);
                 case "q=Зима" -> row("Север","Зима",125);
                 case "q=Лето" -> row("Юг","Лето",111);
                 case "q=Haze" -> row("Band A","Haze",180)+","+row("Band B","Haze",180);
@@ -74,6 +76,33 @@ public class LyricVersionsTest {
             check(mix.vocals().get(1).label().equals("Юг — Лето"),"second credit preserved");
             var split=lookup(base,"Север х Юг","Зима х Лето (мэшап)",90000);
             check(split.vocals().size()==2 && split.vocals().getFirst().label().equals("Север — Зима"),"Russian artist and song pairs");
+            var reverse=VisionLyricsLookup.fetchAll(base,base,base,null,
+                LyricsSearch.query("Channel","Лесник — Король и Шут (sped up)"),154000,"","",true).get(5,TimeUnit.SECONDS);
+            check(reverse.source().contains("Король и Шут — Лесник") && !reverse.timed().isBlank(),"Verified credits beat an unrelated upload of identical length");
+            for (String sep:List.of(" × "," x "," х "," vs "," & "," / ")) {
+                var duet=LyricVersions.parse(LyricsSearch.query("DJ","Король и Шут — Лесник"+sep+"Юг — Лето (мэшап)"));
+                check(duet.parts().size()==2 && "Король и Шут".equals(duet.parts().getFirst().artist())
+                    && "Юг".equals(duet.parts().getLast().artist()),"Band name in paired title "+sep);
+                var credits=LyricVersions.parse(LyricsSearch.query("Король и Шут"+sep+"Юг","Лесник"+sep+"Лето (мешап)"));
+                check(credits.parts().size()==2 && "Король и Шут".equals(credits.parts().getFirst().artist())
+                    && "Юг".equals(credits.parts().getLast().artist()),"Band name in paired artists "+sep);
+            }
+            var two=lookup(base,"DJ","Король и Шут — Лесник × Юг — Лето (мешап)",156000);
+            check(two.vocals().size()==2 && two.timed().isBlank(),"Retrieve both originals without using either as a clock");
+            var reversedTitle=new LyricsSearch.Query("Небо","Певец","Небо — Певец");
+            String ambiguous="["+row("Небо","Певец",100)+","+row("Певец","Небо",100)+","+row("Певец","Небо",101)+","+row("Певец","Небо",102)+"]";
+            check(LyricsSearch.findVocal(ambiguous,reversedTitle,0,false).label().equals("Певец — Небо"),"Several verified releases outweigh a reversed duplicate");
+            check(LyricsSearch.findVocal(ambiguous,new LyricsSearch.Query("Небо","Певец"),0,false).label().equals("Небо — Певец"),"Explicit artist has priority");
+            for (String speed:List.of("(1.25x)","[1,25х]","(x1.25)","1.25×")) {
+                var numeric=lookup(base,"Певец","Небо "+speed,80000);
+                check(LrcTimeline.parse(numeric.timed()).cue(16000)==16000,"Numeric multiplier "+speed);
+                check(numeric.vocals().getFirst().song().timed().equals(numeric.timed()),"Manual alignment uses corrected tempo "+speed);
+            }
+            var reduced=lookup(base,"Певец","Небо [0,8х]",125000);
+            check(LrcTimeline.parse(reduced.timed()).cue(25000)==25000,"Decimal comma and Cyrillic x");
+            var clip=lookup(base,"Певец","Небо (1.25x)",30000);
+            check(clip.timed().isEmpty() && clip.vocals().size()==1,"Do not stretch a short clip into a whole song");
+            check(LyricVersions.parse(LyricsSearch.query("Певец","Небо (2024)")).parts().isEmpty(),"Years are not speed multipliers");
             var partial=lookup(base,"DJ","Haze x Лето (mashup)",80000);
             check(partial.vocals().size()==1 && partial.vocals().getFirst().label().equals("Лето"),"ambiguous covers discarded, surviving part retained");
             check(LyricsSearch.query("Певец","Небо feat. Гость (prod. DJ).mp3").title().equals("Небо"),"production, featured artist and extension");
@@ -134,9 +163,52 @@ public class LyricVersionsTest {
         VisionLyricsSource.receiveMediaTrack(new SystemMediaTrack("Chrome","Mix","DJ",time,true,150000,1,true,"https://soundcloud.com/author/mix"),System.nanoTime());
     }
 
+    private static void replay() throws Exception {
+        VisionLyricsLookup.clearCache();
+        var field=VisionLyricsLookup.class.getDeclaredField("CACHE");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked") var cache=(java.util.Map<String,LyricsResult>)field.get(null);
+        String base="DJ\nMix\n150000\nsoundcloud:/artist/";
+        var first = new LyricsResult("[00:00]Base","","Fixture",150000);
+        var manual = new LyricsResult("[00:03]One\n[00:23]Two\n[00:43]Three","","Fixture",150000);
+        cache.put(base+"session",first);
+        cache.put(base+"other",first);
+        cache.put(base+"session\noriginal:Band — Song",manual);
+        java.util.function.BiConsumer<String,Integer> play=(source,pos)->{
+            var track = new SystemMediaTrack("Chrome","Mix","DJ",pos,true,150000,1,true,"https://soundcloud.com/artist/"+source);
+            VisionLyricsSource.receiveMediaTrack(track,System.nanoTime());
+            VisionLyricsLookup.tick();
+        };
+        play.accept("session",30000);
+        check(VisionLyricsLookup.searchOriginal("Band — Song"),"Choose an original from search");
+        check(VisionLyricsSource.chooseVocal(0,0,true),"First cue accepted");
+        play.accept("session",46000);
+        check(VisionLyricsSource.refineTempo(0,1),"Second cue accepted");
+        play.accept("other",62000);
+        check(!VisionLyricsLookup.manualSearch() && !VisionLyricsSource.anchored(0) && VisionLyricsSource.current().equals("Base"),
+            "A different SoundCloud upload cannot inherit an alignment with identical artist, title and duration");
+        play.accept("session?in=playlist#t=62",62000);
+        check(VisionLyricsLookup.manualSearch() && VisionLyricsSource.anchored(0) && VisionLyricsSource.current().equals("Three"),
+            "Replay recalls manual original and tempo despite playlist and time parameters");
+        play.accept("session",30000);
+        check(VisionLyricsSource.current().equals("One"),"Recall survives a backward seek");
+        VisionLyricsLookup.automaticSearch();
+        play.accept("other",30000);
+        play.accept("session",62000);
+        check(!VisionLyricsLookup.manualSearch() && !VisionLyricsSource.anchored(0) && VisionLyricsSource.current().equals("Base"),
+            "Auto removes the saved choice for the next play");
+        check(VisionLyricsSource.chooseVocal(0,0,true),"Can set another anchor");
+        VisionLyricsLookup.clearCache();
+        cache.put(base+"session",first);
+        play.accept("session",62000);
+        check(!VisionLyricsSource.anchored(0),"Clearing the cache also removes remembered cues");
+        VisionLyricsSource.clearMediaTrack();
+    }
+
     public static void main(String[] args) throws Exception {
         versions();
         sync();
+        replay();
         System.out.println("PASS: "+checks+" modified lyric, mashup, native position and multi-point sync assertions");
     }
 }

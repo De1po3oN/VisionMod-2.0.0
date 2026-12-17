@@ -13,6 +13,9 @@ public final class VisionLyricsLookup {
     private static final URI SERVICE=URI.create("https://lrclib.net"),YANDEX=URI.create("https://api.music.yandex.net"),PLAIN=URI.create("https://api.lyrics.ovh");
     private static final URI NETEASE=URI.create("https://music.163.com");
     private static final Map<String,LyricsResult> CACHE=new LinkedHashMap<>();
+    // Only explicit cue selections are recalled. Their lifetime is bounded by the lyric cache.
+    private record Choice(String resultKey,LyricsSearch.Query query,VisionLyricsSource.VocalChoice vocal) {}
+    private static final Map<String,Choice> choices=new HashMap<>();
     private static String appliedKey="",status="";
     private static boolean pending;
     private static LyricsSearch.Query override;
@@ -32,7 +35,19 @@ public final class VisionLyricsLookup {
         trackChanged();
     }
     public static void clear(){trackChanged();}
-    public static void clearCache(){CACHE.clear();trackChanged();}
+    public static void clearCache(){choices.clear();CACHE.clear();trackChanged();}
+    private static String recordingKey(){
+        String key=VisionLyricsSource.artist()+"\n"+VisionLyricsSource.title()+"\n"+VisionLyricsSource.durationMs();
+        String id=YandexLyricsClient.trackId(VisionLyricsSource.sourceUrl());
+        if (!id.isBlank()) key+="\n"+id;
+        if (VisionLyricsSource.soundCloudTrack()) key+="\n"+VisionLyricsSource.trackLocation();
+        return key;
+    }
+    static void remember(VisionLyricsSource.VocalChoice selection) {
+        if (appliedKey.isEmpty() || !CACHE.containsKey(appliedKey)) return;
+        if (selection==null) choices.remove(recordingKey());
+        else choices.put(recordingKey(),new Choice(appliedKey,override,selection));
+    }
     static boolean manualSearch() { return override != null; }
     static boolean searchOriginal(String name) {
         if (!VisionLyricsSource.mediaConnected() || name.isBlank()) return false;
@@ -44,6 +59,7 @@ public final class VisionLyricsLookup {
         return true;
     }
     static void automaticSearch() {
+        choices.remove(recordingKey());
         trackChanged();
         VisionLyricsSource.setAdvanceMs(0);
         VisionLyricsSource.setMediaLyrics(VisionLyricsSource.artist(), VisionLyricsSource.title(), LyricsResult.EMPTY);
@@ -52,13 +68,17 @@ public final class VisionLyricsLookup {
     public static void tick(){
         if(!VisionLyricsSource.mediaConnected())return;
         String artist=VisionLyricsSource.artist(),title=VisionLyricsSource.title();
-        long duration=VisionLyricsSource.durationMs();String key=artist+"\n"+title+"\n"+duration;
-        String knownId=YandexLyricsClient.trackId(VisionLyricsSource.sourceUrl());if(!knownId.isBlank())key+="\n"+knownId;
-        if (VisionLyricsSource.soundCloudTrack()) key+="\n"+VisionLyricsSource.trackLocation();
+        long duration=VisionLyricsSource.durationMs();
+        String key=recordingKey();
+        var saved=choices.get(key);
+        if (saved!=null && override==null && CACHE.containsKey(saved.resultKey())) override=saved.query();
         if (override != null) key += "\noriginal:" + LyricVersions.label(override);
         final String cacheKey=key;
         if(CACHE.containsKey(key)){
-            if(!key.equals(appliedKey))VisionLyricsSource.setMediaLyrics(artist,title,CACHE.get(key));
+            if(!key.equals(appliedKey)){
+                VisionLyricsSource.setMediaLyrics(artist,title,CACHE.get(key));
+                if(saved!=null && key.equals(saved.resultKey())) VisionLyricsSource.restoreVocal(saved.vocal());
+            }
             appliedKey=key;status=VisionLyricsSource.status();return;
         }
         long now=System.nanoTime();if(pending||now<retryAt)return;
@@ -81,7 +101,11 @@ public final class VisionLyricsLookup {
                 var vocal = new LyricsResult.Vocal(LyricVersions.label(override), lyrics);
                 found = new LyricVersions(LyricVersions.Kind.EDIT,List.of(override)).combine(List.of(vocal),duration);
             }
-            if(CACHE.size()>=24)CACHE.remove(CACHE.keySet().iterator().next());
+            if(CACHE.size()>=24){
+                var evicted=CACHE.keySet().iterator().next();
+                CACHE.remove(evicted);
+                choices.values().removeIf(choice -> evicted.equals(choice.resultKey()));
+            }
             CACHE.put(cacheKey,found);
             if(artist.equals(VisionLyricsSource.artist())&&title.equals(VisionLyricsSource.title())){
                 VisionLyricsSource.setMediaLyrics(artist,title,found);appliedKey=cacheKey;status=VisionLyricsSource.status();
@@ -193,9 +217,13 @@ public final class VisionLyricsLookup {
     private static CompletableFuture<LyricsResult> originals(URI catalog, URI yandex, URI plain, URI alternate, LyricVersions versions,
             long duration, String token, LyricsHttp.Flight flight, boolean soundCloud) {
         var lookups = new ArrayList<CompletableFuture<LyricsResult.Vocal>>();
-        for (var part : versions.parts()) {
-            long length = versions.kind() == LyricVersions.Kind.MASHUP ? 0 : duration;
-            var original = originalCatalog(catalog, part, length, flight, false, soundCloud)
+        for (var component : versions.parts()) {
+            long length = versions.originalLength(duration);
+            boolean inferred = versions.splitCredit() && !component.artist().isBlank();
+            var part = inferred ? new LyricsSearch.Query(component.artist(),component.title(),LyricVersions.label(component)) : component;
+            // Once a title supplies both fields, the performer is no longer an uploader guess.
+            boolean repost = soundCloud && !inferred;
+            var original = originalCatalog(catalog, part, length, flight, false, repost)
                 .exceptionally(error -> null)
                 .thenCompose(found -> {
                     if (flight.cancelled() || (found!=null && !found.song().timed().isBlank()))
@@ -205,7 +233,7 @@ public final class VisionLyricsLookup {
                         .exceptionally(error -> LyricsResult.EMPTY)
                         .thenCompose(ya -> {
                             if (!ya.timed().isBlank()) return CompletableFuture.completedFuture(ya);
-                            return NetEaseLyrics.fetch(alternate,part,length,soundCloud,true,flight)
+                            return NetEaseLyrics.fetch(alternate,part,length,repost,true,flight)
                                 .exceptionally(error -> LyricsResult.EMPTY)
                                 .thenCompose(other -> {
                                     if (other.hasText()) return CompletableFuture.completedFuture(other);
@@ -229,7 +257,12 @@ public final class VisionLyricsLookup {
             LyricsHttp.Flight flight, boolean structured, boolean soundCloud) {
         if (flight.catalogBlocked() || flight.cancelled()) return CompletableFuture.completedFuture(null);
         String title = LyricsHttp.encode(part.title());
-        String params = structured ? "track_name=" + title + "&artist_name=" + LyricsHttp.encode(part.artist()) : "q=" + title;
+        String params = "q=" + title;
+        if (!part.unsplitTitle().isBlank()) {
+            if (!structured) params = "q=" + LyricsHttp.encode(part.artist()+" "+part.title());
+        } else if (structured) {
+            params = "track_name=" + title + "&artist_name=" + LyricsHttp.encode(part.artist());
+        }
         return LyricsHttp.get(catalog.resolve("/api/search?" + params), "", flight, 2 * 1024 * 1024).thenCompose(reply -> {
             if (flight.deniedCatalog(reply.code())) return CompletableFuture.completedFuture(null);
             var found = reply.code() == 200 ? LyricsSearch.findVocal(reply.text(),part,length,soundCloud && !structured) : null;

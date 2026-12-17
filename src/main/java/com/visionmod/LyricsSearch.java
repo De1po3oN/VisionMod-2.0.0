@@ -191,9 +191,28 @@ public final class LyricsSearch {
         return candidates;
     }
 
+    /** Only an inferred "A — B" may be read either way. Some catalogs contain both
+     * orders for a song. Use matching duration first, then the better supported order. */
+    private static Query preferredOrder(JsonElement root, Query query, long length) {
+        if (query.unsplitTitle().isBlank() || query.artist().isBlank()) return query;
+        var reversed = new Query(query.title(),query.artist());
+        var direct = candidates(root,query,length);
+        var other = candidates(root,reversed,length);
+        if (length>0 && direct.isEmpty() && other.isEmpty()) {
+            direct = candidates(root,query,0);
+            other = candidates(root,reversed,0);
+        }
+        if (other.isEmpty()) return query;
+        if (direct.isEmpty()) return reversed;
+        double d1 = direct.stream().mapToDouble(Candidate::difference).min().orElseThrow();
+        double d2 = other.stream().mapToDouble(Candidate::difference).min().orElseThrow();
+        if (Math.abs(d1-d2)>1.5) return d2<d1 ? reversed : query;
+        return other.size()>direct.size()*2 ? reversed : query;
+    }
+
     // Catalogs with a separate lyrics endpoint must choose IDs before fetching any words.
     static List<JsonObject> recordings(JsonElement root, Query query, long length, boolean repost) {
-        var matches = candidates(root, query, length);
+        var matches = candidates(root,preferredOrder(root,query,length),length);
         if (matches.isEmpty()) {
             Query credit = embeddedCredit(root,query.title());
             if (credit != null) matches = candidates(root,credit,length);
@@ -264,8 +283,12 @@ public final class LyricsSearch {
 
     static LyricsResult.Vocal findVocal(String json, Query query, long length, boolean allowUploader) {
         JsonElement root = JsonParser.parseString(json);
-        Query chosen = query;
+        Query chosen = preferredOrder(root,query,length);
         LyricsResult words = original(root, chosen, length);
+        if (!words.hasText() && !query.unsplitTitle().isBlank()) {
+            chosen = new Query(chosen.title(),chosen.artist());
+            words = original(root,chosen,length);
+        }
         if (!words.hasText()) {
             Query inferred = embeddedCredit(root,query.title());
             if (inferred != null) {
@@ -276,6 +299,7 @@ public final class LyricsSearch {
         if (!words.hasText() && allowUploader && !query.artist().isBlank() && length > 0) {
             chosen = new Query("", query.title());
             words = selectResult(root, chosen, length, "LRCLIB");
+            if (Math.abs(words.durationMs()-length)>1500) return null;
         }
         return words.hasText() ? new LyricsResult.Vocal(LyricVersions.label(chosen), words) : null;
     }

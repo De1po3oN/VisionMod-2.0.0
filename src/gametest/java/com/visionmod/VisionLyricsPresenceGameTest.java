@@ -276,7 +276,17 @@ final class VisionLyricsPresenceGameTest {
         context.waitTicks(2);
         context.runOnClient(mc -> check("Отлив".equals(VisionWorldLyrics.lastRenderedText()),"Two-point tempo did not follow later seek"));
         VisualWorldGameTest.capture(context,"58-vocal-world");
-        System.out.println("[VisionMod][VOCALS] PASS: second song and line, alignment at 37s and 53s, seek to 69s, world text");
+        context.runOnClient(mc -> {
+            VisionLyricsSource.receiveMediaTrack("Test","Artist","Synced song",1500,true);
+            VisionLyricsLookup.tick();
+            check(!VisionLyricsSource.anchored(1),"Vocal alignment leaked to another song");
+            VisionLyricsSource.receiveMediaTrack("Test","Микс","Рассвет x Море",69000,true);
+            VisionLyricsLookup.tick();
+            check(VisionLyricsSource.anchored(1) && "Отлив".equals(VisionLyricsSource.current()),"Replay lost the second vocal or tempo");
+            VisionLyricsLookup.automaticSearch();
+            check(!VisionLyricsSource.anchored(1) && VisionLyricsSource.vocalIndex()==0,"Auto did not clear the remembered selection");
+        });
+        System.out.println("[VisionMod][VOCALS] PASS: second song and line, alignment at 37s and 53s, seek to 69s, world text, replay and reset");
     }
 
     private static void runManualImport(ClientGameTestContext context)throws Exception{

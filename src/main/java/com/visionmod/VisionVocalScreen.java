@@ -74,7 +74,8 @@ final class VisionVocalScreen extends VisionPanelScreen {
         button(g,x+16,top+99,half,22,anchored?"Уточнить темп":"Показать строку",anchored,mx,my);
         button(g,x+26+half,top+99,half,22,anchored?"Задать заново":"С этой строки",!anchored && timed && VisionLyricsSource.positionKnown(),mx,my);
         if (layout.bodyBottom()-top >= 151) {
-            String hint = "Колесо мыши над строкой листает текст. «Авто» сбрасывает привязку.";
+            String hint = anchored ? "Привязка в памяти игры. «Авто» сбрасывает её."
+                : "Колесо мыши над строкой листает текст. «Авто» сбрасывает привязку.";
             VisionFonts.fit(g,font,hint,x+16,top+135,w-32,VisionMenuTheme.MUTED);
         }
     }
