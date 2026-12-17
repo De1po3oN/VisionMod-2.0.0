@@ -1,7 +1,32 @@
 VISION MOD 2.0.0 · ПАМЯТКА ДЛЯ СЛЕДУЮЩЕГО РАЗРАБОТЧИКА
-Актуализировано 15.12.2026
+Актуализировано 17.12.2026
 
-=== АКТУАЛЬНАЯ СБОРКА · 15.12.2026 ===
+=== СБОРКА С PvP-ПАКАМИ · 17.12.2026 ===
+
+17.12.2026 · codex/visual-refresh · 764bbc8f51c5039941b2f49c8eeaf9557f45196a
+Правый Shift → Ресурспаки (РП). Сначала выбери Весь РП, затем при желании
+замени отдельные группы и нажми Применить. PvP — 10 популярных паков с
+Modrinth, Vision — 10 встроенных стилей, Мои РП — ZIP и папки из resourcepacks.
+Каталог и SHA-512 в src/main/resources/visionmod/packs/catalog.json.
+PackLibrary загружает файлы только по запросу игрока. Сторонние ZIP в JAR
+не входят. Встроенные текстуры создаёт tools/draw-packs.mjs.
+VisionPacksScreen и PackPreviews отвечают за меню и образцы. VisionPacks,
+ResourcePacksMixin и config/visionmod/packs.properties задают клиентский
+слой поверх обычных паков. Приоритет остаётся за серверными ресурсами.
+Бэкап backup/pre-packs-28f85ac. Версия Fabric 1.21.11, Java 21.
+JAR 7086651 байт, SHA-256
+47cb3260da829d55fed1aa34340cfcfc12fe32edad817f58790472708397e1ec
+
+На Linux прошли tests/run-core.sh, сборка и runClientGameTest с флагами
+-PvisualGameTest --offline -x downloadAssets. VISIONMOD_PACK_LIVE=1 включает
+реальные загрузки всех 10 РП и поочерёдную проверку каждого набора.
+PACKS и PACK_LIVE проверяют применение, сброс, кадры 78–85, модели булавы,
+локальный ZIP и 4 независимые замены. VISIONMOD_PACK_ONLY=1 запускает
+только раздел РП. В некоторых внешних РП Minecraft сообщает об отдельных
+отсутствующих текстурах, например, у воронки в Marlowww+. Проверяли
+обычный рендерер. Совместимость с Iris и Sodium не проверяли.
+
+=== ПРЕДЫДУЩИЙ ВЫПУСК БЕЗ МЕНЮ РП · 15.12.2026 ===
 
 Vision Mod 2.0.0 Open Beta для Minecraft Java 1.21.11. Нужны Java 21,
 Fabric Loader 0.19.3+ и Fabric API. JEI и MezzConfig уже в JAR.
