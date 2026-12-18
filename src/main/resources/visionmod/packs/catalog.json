@@ -13,7 +13,9 @@
       "TOTEM",
       "APPLE",
       "CRYSTAL",
-      "BLOCKS"
+      "BLOCKS",
+      "INVENTORY",
+      "ARMOR"
     ],
     "version": "F5ruBnE0",
     "size": 1903620,
@@ -75,7 +77,8 @@
       "TOTEM",
       "APPLE",
       "CRYSTAL",
-      "BLOCKS"
+      "BLOCKS",
+      "ARMOR"
     ],
     "version": "MltL3kKU",
     "size": 383939,
@@ -112,7 +115,9 @@
       "TOTEM",
       "APPLE",
       "CRYSTAL",
-      "BLOCKS"
+      "BLOCKS",
+      "INVENTORY",
+      "ARMOR"
     ],
     "version": "Bvna6wk3",
     "size": 2762352,
@@ -128,7 +133,8 @@
     "slots": [
       "MACE",
       "CRYSTAL",
-      "BLOCKS"
+      "BLOCKS",
+      "INVENTORY"
     ],
     "version": "B9pj9x1d",
     "size": 897289,
@@ -149,7 +155,9 @@
       "PEARL",
       "WIND",
       "APPLE",
-      "BLOCKS"
+      "BLOCKS",
+      "INVENTORY",
+      "ARMOR"
     ],
     "version": "DLkyKIYb",
     "size": 156905,
@@ -169,7 +177,9 @@
       "PEARL",
       "TOTEM",
       "APPLE",
-      "BLOCKS"
+      "BLOCKS",
+      "INVENTORY",
+      "ARMOR"
     ],
     "version": "ECIaQzxW",
     "size": 179861,

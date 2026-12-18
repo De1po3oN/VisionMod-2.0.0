@@ -33,6 +33,9 @@ public final class VisionPacks {
         PICK("Кирки",tools("pickaxe")),
         // These are preview samples only. The layer applies the entire block texture directory.
         BLOCKS("Блоки","block/dirt","block/oak_planks","block/cobblestone","block/stone"),
+        INVENTORY("Инвентарь","gui/container/inventory","gui/container/generic_54","gui/sprites/hud/hotbar"),
+        ARMOR("Броня","entity/equipment/humanoid/diamond","entity/equipment/humanoid_leggings/diamond",
+            "entity/equipment/humanoid/netherite","entity/equipment/humanoid_leggings/netherite"),
         PEARL("Перл","item/ender_pearl"), WIND("Заряд ветра","item/wind_charge"),
         TOTEM("Тотем","item/totem_of_undying"), APPLE("Яблоко","item/golden_apple"), CRYSTAL("Кристалл","item/end_crystal");
 
@@ -110,7 +113,7 @@ public final class VisionPacks {
             String path="/visionmod/packs/"+key+".zip",prefix="assets/minecraft/";
             try(var zip=new ZipInputStream(Objects.requireNonNull(VisionPacks.class.getResourceAsStream(path)))){
                 for(var entry=zip.getNextEntry();entry!=null;entry=zip.getNextEntry()){
-                    if(entry.getName().startsWith(prefix+"textures/"))
+                    if(!entry.isDirectory()&&entry.getName().startsWith(prefix))
                         data.put(Identifier.withDefaultNamespace(entry.getName().substring(prefix.length())),zip.readAllBytes());
                 }
             }catch(IOException ex){LOG.warn("Invalid bundled pack {}",key,ex);}
@@ -130,25 +133,20 @@ public final class VisionPacks {
     }
     static final Identifier MACE_ITEM=Identifier.withDefaultNamespace("items/mace.json");
 
-    // A held 3D mace can have a separate inventory sprite and models for enchantments.
-    // Keep the dependencies of the supported models together when switching only the mace.
-    private static void mace(TextureLayer overlay,PackResources external)throws IOException{
-        PackResources vanilla=net.minecraft.client.Minecraft.getInstance().getVanillaPackResources();
-        boolean custom=external!=null&&external.getResource(CLIENT_RESOURCES,MACE_ITEM)!=null;
-        for(String path:List.of("items/mace.json","models/item/mace.json","models/item/handheld_mace.json")){
-            var id=Identifier.withDefaultNamespace(path);
-            var input=custom?external.getResource(CLIENT_RESOURCES,id):null;
-            if(input==null)input=vanilla.getResource(CLIENT_RESOURCES,id);
-            byte[] data=readFile(input,1<<20);
-            if(data!=null)overlay.images.put(id,data);
-        }
-        if(!custom)return;
-        for(String name:List.of("mace_spike","mace_in_hand","mace_fusion_2d","breach","density","wind_burst_overlay")){
-            for(String path:List.of("models/item/"+name+".json","textures/item/"+name+".png","textures/item/"+name+".png.mcmeta")){
-                var id=Identifier.withDefaultNamespace(path);
-                byte[] data=readFile(external.getResource(CLIENT_RESOURCES,id),2<<20);
-                if(data!=null)overlay.images.put(id,data);
-            }
+    private static void builtinMace(TextureLayer layer,Map<Identifier,byte[]> art){
+        art.forEach((id,bytes)->{
+            if (id.equals(MACE_ITEM)||id.getPath().equals("models/item/vision_mace.json")||
+                id.getPath().equals("textures/item/vision_mace.png")) layer.images.put(id,bytes);
+        });
+    }
+
+    private static void loadMace(TextureLayer layer,PackResources pack){
+        try{
+            MaceModels.load(layer.images,pack);
+        }catch(IOException|RuntimeException ex){
+            // The import is atomic. Keep the underlying mace and unrelated selections.
+            LOG.warn("Cannot import mace from {}",pack==null?"Minecraft":pack.packId(),ex);
+            error="Не удалось загрузить модель булавы";
         }
     }
 
@@ -159,18 +157,40 @@ public final class VisionPacks {
             // If already enabled in vanilla, keep only one instance and retain its settings.
             var existing=result.stream().filter(p->p.packId().equals(base.getId())).findFirst().orElse(null);
             if(existing!=null)result.remove(existing);
-            result.add(existing!=null?existing:base.open());
-        }else overlay.images.putAll(builtin(selection.base));
+            PackResources resources=existing!=null?existing:base.open();
+            result.add(resources);
+            PackSections.supplyLegacyArmor(resources,overlay.images);
+            if(!selection.overrides.containsKey(Slot.MACE)&&MaceModels.available(resources))
+                loadMace(overlay,resources);
+        }else{
+            var art=builtin(selection.base);
+            if(!selection.overrides.containsKey(Slot.MACE)&&art.containsKey(MACE_ITEM))
+                loadMace(overlay,null);
+            overlay.images.putAll(art);
+        }
         var items=new EnumMap<Slot,String>(Slot.class);
         items.putAll(selection.overrides);
         String blocks=items.remove(Slot.BLOCKS);
+        var sections=new EnumMap<Slot,String>(Slot.class);
+        for(var slot:List.of(Slot.INVENTORY,Slot.ARMOR)){
+            String name=items.remove(slot);
+            if(name==null)continue;
+            if(local(repo,name)!=null)sections.put(slot,name);
+            else builtin(name).forEach((id,bytes)->{
+                if(PackSections.accepts(slot,id))overlay.images.put(id,bytes);
+            });
+        }
         for(var name:new HashSet<>(items.values())){
             Pack local=local(repo,name);
             try(PackResources external=local!=null?local.open():null){
                 var art=builtin(name);
                 for(var change:items.entrySet()){
                     if(!name.equals(change.getValue())||(external==null&&art.isEmpty()))continue;
-                    if(change.getKey()==Slot.MACE)mace(overlay,external);
+                    if(change.getKey()==Slot.MACE){
+                        loadMace(overlay,external);
+                        if(external!=null)continue;
+                        builtinMace(overlay,art);
+                    }
                     for(var id:change.getKey().files){
                         byte[] image=external==null?art.get(id):readFile(external.getResource(CLIENT_RESOURCES,id),4<<20);
                         if(image==null)continue;
@@ -191,6 +211,7 @@ public final class VisionPacks {
         if(!overlay.images.isEmpty())result.add(overlay);
         Pack external=blocks==null?null:local(repo,blocks);
         if(external!=null)result.add(new BlockLayer(external.open()));
+        sections.forEach((slot,id)->result.add(new PackSections(local(repo,id).open(),slot)));
     }
 
     public static List<PackResources> open(PackRepository repository,List<PackResources> packs){
@@ -250,17 +271,18 @@ public final class VisionPacks {
         TextureLayer(){
             super(new PackLocationInfo("visionmod:mix",Component.literal("Vision · Ресурспаки"),PackSource.BUILT_IN,Optional.empty()));
         }
-        public Set<String> getNamespaces(PackType type){return type==CLIENT_RESOURCES?Set.of("minecraft"):Set.of();}
+        public Set<String> getNamespaces(PackType type){return type==CLIENT_RESOURCES?
+            images.keySet().stream().map(Identifier::getNamespace).collect(java.util.stream.Collectors.toUnmodifiableSet()):Set.of();}
         public IoSupplier<InputStream> getRootResource(String... elements){return null;}
         public IoSupplier<InputStream> getResource(PackType type,Identifier id){
             byte[] data=type==CLIENT_RESOURCES?images.get(id):null;
             return data==null?null:()->new ByteArrayInputStream(data);
         }
         public void listResources(PackType type,String namespace,String path,PackResources.ResourceOutput output){
-            if(type!=CLIENT_RESOURCES||!"minecraft".equals(namespace))return;
+            if(type!=CLIENT_RESOURCES)return;
             String prefix=path.isEmpty()?"":path+"/";
             images.forEach((id,data)->{
-                if(id.getPath().startsWith(prefix))output.accept(id,()->new ByteArrayInputStream(data));
+                if(namespace.equals(id.getNamespace())&&id.getPath().startsWith(prefix))output.accept(id,()->new ByteArrayInputStream(data));
             });
         }
         public void close(){}

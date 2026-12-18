@@ -14,14 +14,15 @@ import static com.visionmod.VisionPacks.Slot.*;
 
 final class VisionPacksScreen extends VisionPanelScreen {
     private static final String[] SOURCES={"PvP","Vision","Мои РП"};
-    private static final String[] TABS={"Весь РП","Оружие","Блоки","Предметы"};
+    private static final String[] TABS={"Весь РП","Оружие","Блоки","Предметы","Инвентарь","Броня"};
+    private static final String[] SHORT_TABS={"Весь РП","Оружие","Блоки","Предм.","Инвент.","Броня"};
     private static final Slot[][] GROUPS={{},{SWORD,MACE,AXE,PICK},{BLOCKS},
-        {PEARL,WIND,TOTEM,APPLE,CRYSTAL}};
+        {PEARL,WIND,TOTEM,APPLE,CRYSTAL},{INVENTORY},{ARMOR}};
     private static final int[] COLORS={0xff49deca,0xfffc8fc8,0xfffc8c50,0xff8493ff,0xff68da90,
         0xffffce64,0xff7acbff,0xffcd86fa,0xffff6d84,0xff51c7fa};
 
     private record Card(String key,PackLibrary remote,PackPreviews.Image icon,PackPreviews.Image second,
-                        List<PackPreviews.Image> samples,boolean available,boolean installed,int color,ItemStack symbol){}
+                        List<PackPreviews.Image> samples,PackPreviews.Preview preview,boolean available,boolean installed,int color,ItemStack symbol){}
     private final PackPreviews previews=new PackPreviews();
     private final List<Card> cards=new ArrayList<>();
     private Selection draft=current;
@@ -49,7 +50,8 @@ final class VisionPacksScreen extends VisionPanelScreen {
         return x+(w+gap-n*(cw+gap))/2+i%columns*(cw+gap);
     }
     int cardY(int i){return grid+i/columns*(ch+gap);}
-    int tabX(int i){return left()+(span()+4)*i/4;}
+    int tabX(int i){return left()+(span()+4)*i/TABS.length;}
+    private static boolean section(Slot slot){return slot==BLOCKS||slot==INVENTORY||slot==ARMOR;}
     int slotX(int i){return left()+(span()+3)*i/GROUPS[tab].length;}
     int sourceX(int i){return x+w-48-(3-i)*65;}
     private int capacity(){return columns*2;}
@@ -93,7 +95,7 @@ final class VisionPacksScreen extends VisionPanelScreen {
         ch=n>0&&n<=columns?y+h-49-grid:(y+h-49-grid-gap)/2;
         pages=Math.max(0,(n-1)/capacity());
         int selected=keys.indexOf(draft.forSlot(slot));
-        if(revealSelection&&slot==BLOCKS&&selected>=0)page=selected/capacity();
+        if(revealSelection&&selected>=0)page=selected/capacity();
         page=Math.min(page,pages);
         allInstalled=missing().isEmpty();
         int offset=page*capacity();
@@ -103,13 +105,18 @@ final class VisionPacksScreen extends VisionPanelScreen {
             Pack pack=local(minecraft.getResourcePackRepository(),key);
             boolean onboard=STYLES.contains(key);
             var samples=slot==BLOCKS&&(onboard||pack!=null)?previews.blocks(key,pack,draft.base()):List.<PackPreviews.Image>of();
-            var icon=slot==BLOCKS?null:onboard?previews.embedded(key,slot==null?SWORD:slot):pack==null?null:previews.external(pack,slot);
+            var preview=(slot==ARMOR||slot==INVENTORY||slot==MACE&&pack!=null)&&(onboard||pack!=null)
+                ?previews.section(key,pack,slot):null;
+            var icon=slot==BLOCKS?null:preview!=null?preview.panel():onboard?previews.embedded(key,slot==null?SWORD:slot):
+                pack==null?null:previews.external(pack,slot);
             var second=onboard&&slot==null?previews.embedded(key,MACE):null;
-            boolean usable=slot==BLOCKS?!samples.isEmpty():onboard||pack!=null&&(slot!=null?icon!=null:pack.getCompatibility().isCompatible());
-            var symbol=slot==BLOCKS?Items.GRASS_BLOCK:entry!=null&&entry.slots().contains("MACE")?Items.MACE:
+            boolean usable=slot==BLOCKS?!samples.isEmpty():preview!=null?preview.available():
+                onboard||pack!=null&&(slot!=null?icon!=null:pack.getCompatibility().isCompatible());
+            var symbol=slot==BLOCKS?Items.GRASS_BLOCK:slot==ARMOR?Items.DIAMOND_CHESTPLATE:slot==INVENTORY?Items.CHEST:
+                slot==MACE||entry!=null&&entry.slots().contains("MACE")?Items.MACE:
                 entry!=null&&entry.slots().contains("CRYSTAL")?Items.END_CRYSTAL:Items.DIAMOND_SWORD;
             int index=entry==null?i:PackLibrary.catalog().indexOf(entry);
-            cards.add(new Card(key,entry,icon,second,samples,usable,onboard||pack!=null,COLORS[index%COLORS.length],new ItemStack(symbol)));
+            cards.add(new Card(key,entry,icon,second,samples,preview,usable,onboard||pack!=null,COLORS[index%COLORS.length],new ItemStack(symbol)));
         }
     }
 
@@ -136,11 +143,16 @@ final class VisionPacksScreen extends VisionPanelScreen {
         if(narrow())control(g,SOURCES[source]+"  ›",x+w-123,y+11,74,22,true,mx,my);
         else for(int i=0;i<3;i++)control(g,SOURCES[i],sourceX(i),y+11,60,22,i==source,mx,my);
         for(int i=0;i<TABS.length;i++)
-            control(g,TABS[i],tabX(i),bar,tabX(i+1)-tabX(i)-4,buttonHeight,tab==i,mx,my);
-        if(slot==BLOCKS){
+            control(g,narrow()?SHORT_TABS[i]:TABS[i],tabX(i),bar,tabX(i+1)-tabX(i)-4,buttonHeight,tab==i,mx,my);
+        if(section(slot)){
             boolean fetch=source==0&&!allInstalled;
             int extra=source==2?88:fetch?108:0;
-            VisionFonts.heading(g,font,narrow()?"Блоки одним набором":"Один ресурспак для всех блоков",
+            String description=switch(slot){
+                case INVENTORY -> narrow()?"Окна и хотбар":"Инвентарь, контейнеры и хотбар";
+                case ARMOR -> narrow()?"Комплект брони":"Броня на персонаже и иконки предметов";
+                default -> narrow()?"Блоки одним набором":"Один ресурспак для всех блоков";
+            };
+            VisionFonts.heading(g,font,description,
                 left()+2,sub+buttonHeight/2-5,span()-extra-4,WHITE);
             if(fetch)control(g,"Скачать наборы",right()-103,sub,103,buttonHeight,false,mx,my);
             if(source==2)control(g,"Обновить",right()-86,sub,86,buttonHeight,false,mx,my);
@@ -196,7 +208,15 @@ final class VisionPacksScreen extends VisionPanelScreen {
             return "Скачать "+pack.name()+" · "+pack.displaySize()+" · "+pack.author()+" · ЛКМ";
         if(!card.available)return slot==null?"Версия РП не подходит для 1.21.11":"В наборе нет этой текстуры";
         if(slot==BLOCKS)return label(card.key)+" · Выбрать все блоки пака";
+        if(slot==INVENTORY)return label(card.key)+" · Изменить оформление окон и хотбара";
+        if(slot==ARMOR)return label(card.key)+" · Заменить комплект брони";
+        if(slot==MACE&&is3d(card))return label(card.key)+" · 3D в руке, обычная иконка в инвентаре";
         return label(card.key)+" · "+(slot==null?"Выбрать весь набор":"Заменить только «"+slot.title+"»");
+    }
+
+    private boolean is3d(Card card){
+        return STYLES.contains(card.key)||card.remote!=null&&
+            (card.remote.project().equals("mace-but-3d-resourcepack")||card.remote.project().equals("mace-fusion"));
     }
 
     private void drawCard(GuiGraphics g,Card card,int i,boolean hover){
@@ -228,25 +248,29 @@ final class VisionPacksScreen extends VisionPanelScreen {
                 int dx=(2*(j%cols)-cols+1)*stepX/2,dy=(2*(j/cols)-rows+1)*stepY/2;
                 card.samples.get(j).cube(g,cx+dx,mid+dy,r);
             }
+        }else if(slot==ARMOR&&card.preview!=null&&(!card.preview.suits().isEmpty()||card.icon!=null)){
+            card.preview.drawArmor(g,cx,mid,cw-10,body-4);
+        }else if(slot==INVENTORY&&card.preview!=null&&(card.icon!=null||card.preview.bar()!=null)){
+            card.preview.drawInventory(g,cx,mid,cw-10,body-6);
         }else if(card.icon!=null){
             if(card.second!=null){
                 int s=Math.min(size,cw/2);
                 card.icon.draw(g,cx-s*2/5,mid+1,s);
                 card.second.draw(g,cx+s*2/5,mid-1,s);
             }else card.icon.draw(g,cx,mid,size);
-        }else if(fetch){
-            int s=Math.min(ch>=83?size-14:size,36);
-            if(ch>=72){
+        }else if(fetch||card.available&&slot!=null){
+            int s=Math.max(8,Math.min(fetch&&ch>=83?size-14:size,36));
+            if(ch>=72||!fetch){
                 round(g,cx-s/2-3,mid-s/2-2,s+6,s+6,s/2+2,VisionGeometry.blendRgb(fill,tone,.14f));
                 g.pose().pushMatrix();g.pose().translate(cx,mid);g.pose().scale(s/16f,s/16f);
                 g.renderItem(card.symbol,-8,-8);g.pose().popMatrix();
             }
-            if(ch>=83)centered(g,slot==BLOCKS?"Блоки":card.remote.subject(),cx,by+ch-26,cw-8,MUTED,false);
-            if(!captions)centered(g,"Скачать",cx,mid,cw-6,tone,false);
+            if(fetch&&ch>=83)centered(g,section(slot)?slot.title:card.remote.subject(),cx,by+ch-26,cw-8,MUTED,false);
+            if(fetch&&!captions)centered(g,"Скачать",cx,mid,cw-6,tone,false);
         }else centered(g,card.available?"Весь РП":"Нет",cx,mid,cw-6,MUTED,false);
         if(captions){
             String foot=fetch?"↓ "+card.remote.downloads()/1000+" тыс.":!card.available?"Недоступно":
-                selected?"Выбрано":slot==BLOCKS?"Выбрать":card.remote!=null?card.remote.author():card.second!=null?"Vision  ·  32x":"Выбрать";
+                selected?"Выбрано":slot==MACE&&is3d(card)?"3D в руке":section(slot)?"Выбрать":card.remote!=null?card.remote.author():card.second!=null?"Vision  ·  32x":"Выбрать";
             centered(g,foot,cx,by+ch-10,cw-8,active?tone:FAINT,false);
         }
         if(selected){
@@ -257,7 +281,7 @@ final class VisionPacksScreen extends VisionPanelScreen {
     }
 
     private List<PackLibrary> missing(){
-        return PackLibrary.catalog().stream().filter(p->slot!=BLOCKS||p.slots().contains(BLOCKS.name()))
+        return PackLibrary.catalog().stream().filter(p->slot==null||p.slots().contains(slot.name()))
             .filter(p->!minecraft.getResourcePackRepository().isAvailable(p.id())).toList();
     }
     private void refreshFiles(){
@@ -287,7 +311,10 @@ final class VisionPacksScreen extends VisionPanelScreen {
             if(err!=null||failed>0){screen.message="Не все РП скачаны. Проверь сеть и папку resourcepacks";return;}
             if(choose&&screen==this&&slot==selected&&source==from&&draft.equals(before)){
                 String key=list.getFirst().id();
-                if(cards.stream().anyMatch(c->c.key.equals(key)&&c.available))draft=draft.select(slot,key);
+                if(cards.stream().anyMatch(c->c.key.equals(key)&&c.available)){
+                    draft=draft.select(slot,key);
+                    screen.message="Выбран "+label(key)+" · Нажми «Применить»";
+                }else screen.message="Пак загружен. Выбери его карточку";
             }else screen.message="Загружено · "+list.size();
         },minecraft);
     }
@@ -299,14 +326,14 @@ final class VisionPacksScreen extends VisionPanelScreen {
         if(narrow()){
             if(hit(mx,my,x+w-123,y+11,74,22)){change((source+1)%3,tab,slot);return true;}
         }else for(int i=0;i<3;i++)if(hit(mx,my,sourceX(i),y+11,60,22)){change(i,tab,slot);return true;}
-        for(int i=0;i<4;i++)if(hit(mx,my,tabX(i),bar,tabX(i+1)-tabX(i)-4,buttonHeight)){
+        for(int i=0;i<TABS.length;i++)if(hit(mx,my,tabX(i),bar,tabX(i+1)-tabX(i)-4,buttonHeight)){
             Slot next=i==0?null:GROUPS[i][0];
             // Start with live examples even before the first PvP download.
-            boolean offline=next==BLOCKS&&slot!=BLOCKS&&source==0&&PackLibrary.catalog().stream()
-                .noneMatch(p->p.slots().contains(BLOCKS.name())&&minecraft.getResourcePackRepository().isAvailable(p.id()));
+            boolean offline=section(next)&&slot!=next&&source==0&&PackLibrary.catalog().stream()
+                .noneMatch(p->p.slots().contains(next.name())&&minecraft.getResourcePackRepository().isAvailable(p.id()));
             change(offline?1:source,i,next);return true;
         }
-        if(slot==BLOCKS){
+        if(section(slot)){
             if(source==0&&!allInstalled&&hit(mx,my,right()-103,sub,103,buttonHeight)){download(missing(),false);return true;}
             if(source==2&&hit(mx,my,right()-86,sub,86,buttonHeight)){refreshFiles();return true;}
         }else if(slot!=null){
@@ -329,7 +356,7 @@ final class VisionPacksScreen extends VisionPanelScreen {
         }
         if(cards.isEmpty()&&hit(mx,my,x+w/2-55,grid+ch+2,110,20)){change(1,tab,slot);return true;}
         int fy=y+h-29;
-        if(hit(mx,my,x+16,fy,75,20)){draft=EMPTY;if(slot==BLOCKS)rebuild();return true;}
+        if(hit(mx,my,x+16,fy,75,20)){draft=EMPTY;if(section(slot))rebuild();return true;}
         if(slot!=null&&hit(mx,my,x+95,fy,57,20)){draft=draft.select(slot,"");return true;}
         int px=x+w-153;
         if(maxPage()>0&&hit(mx,my,px,fy,50,20)){

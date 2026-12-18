@@ -1,4 +1,4 @@
-// Original pixel art for Vision. Run with Node 22+ and Python 3 from the project root.
+// Original pixel art for Vision. Run with Node 22+ and Python 3 with Pillow from the project root.
 // All sprites are drawn here, with no source images or downloads.
 import {mkdirSync, writeFileSync, mkdtempSync, rmSync} from "node:fs"
 import {tmpdir} from "node:os"
@@ -7,6 +7,10 @@ import {deflateSync, crc32} from "node:zlib"
 const dir="src/main/resources/visionmod/packs"
 mkdirSync(dir,{recursive:true})
 const root=mkdtempSync(tmpdir()+"/vision-art-")
+const gear=mkdtempSync(tmpdir()+"/vision-gear-")
+execFileSync("python3",["tools/generate_vision_inventories.py","--out",gear])
+execFileSync("python3",["tools/generate_vision_armor.py","--output",gear])
+for(const type of ["items","models/item"])mkdirSync(root+"/assets/minecraft/"+type,{recursive:true})
 const styles=[
  ["Aurora","59ffe5","6382ff","211952","b7f5ff","5e96aa"],
  ["Sakura","ff86c5","ffe7ab","511838","fff0fa","f5a1b5"],
@@ -121,6 +125,62 @@ for(const [id,[name,...colors]] of styles.entries()){
  }
  for(let material in metals)for(let type of ["sword","axe","pickaxe"])tool(type,material)
  tool("mace")
+ // Faceted crystal hammer for held views. Its flat sprite stays legible at 16px.
+ const head=mix(ink,metal,.42), steel=mix(metal,light,.28)
+ const swatches=[ink,head,metal,steel,gem,bright,light,shade(ink,.17)]
+ draw("item/vision_mace",32,(x,y)=>{
+  const t=(x>>3)+4*((y>>3)%2),u=x%8,v=y%8
+  if(y>=16){
+   const d=Math.abs(3.5-u)+Math.abs(3.5-v)
+   if(d<=1)return light
+   if(d<=3)return (u+v)<7?bright:gem
+   if(d<=4)return ink
+   if(d<=5)return metal
+   return shade(head,(3-v)/20)
+  }
+  return shade(swatches[t],(v===0?.19:v===7?-.23:u===0?.07:0)+.07*(noise(x,y)-.5))
+ })
+ const shape=[]
+ function cuboid(a,b,t){
+  const u=(t%4)*4,v=Math.floor(t/4)*4
+  const side={uv:[u,v,u+4,v+4],texture:"#metal"}
+  shape.push({from:a,to:b,faces:Object.fromEntries(["north","east","south","west","up","down"].map(face=>[face,side]))})
+ }
+ function ring(r,bottom,top,t){
+  cuboid([8-r,bottom,8-r],[8+r,top,8+r],t)
+ }
+ ring(1.05,0,13,1)
+ ring(1.5,-.4,.6,2)
+ ring(1.25,-1,-.4,4)
+ for(let j=0;j<5;j++)ring(1.13,1.3+j*1.6,2.1+j*1.6,7)
+ ring(1.4,8.7,9.6,4)
+ ring(1.65,9.6,10.4,3)
+ ring(2.4,10.4,11.3,1)
+ ring(3.45,11.3,12.1,2)
+ ring(3.9,12.1,16.9,8)
+ ring(3.45,16.9,17.7,2)
+ ring(2.5,17.7,18.3,7)
+ ring(1.75,18.3,19.1,4)
+ ring(.9,19.1,19.6,5)
+ for(const x of [3.7,10.3])for(const z of [3.7,10.3]){
+  cuboid([x,12.2,z],[x+2,16.8,z+2],7)
+  cuboid([x-.2,12.3,z-.2],[x+2.2,16.7,z+2.2],1)
+  cuboid([x-.3,14,z-.3],[x+2.3,15,z+2.3],4)
+  for(const y of [11.4,16.8])cuboid([x,y,z],[x+2,y+.8,z+2],3)
+ }
+ const display={}
+ for(const hand of ["righthand","lefthand"]){
+  display["firstperson_"+hand]={rotation:[0,28,8],translation:[1.35,2.2,-1.7],scale:[.45,.45,.45]}
+  display["thirdperson_"+hand]={rotation:[56,0,0],translation:[0,1.2,1.8],scale:[.8,.8,.8]}
+ }
+ const clientModel=(model)=>({type:"minecraft:model",model:"minecraft:item/"+model})
+ const item={model:{type:"minecraft:select",property:"minecraft:display_context",
+  cases:[{when:["firstperson_righthand","firstperson_lefthand","thirdperson_righthand","thirdperson_lefthand"],model:clientModel("vision_mace")}],
+  fallback:clientModel("mace")}}
+ writeFileSync(root+"/assets/minecraft/items/mace.json",JSON.stringify(item))
+ writeFileSync(root+"/assets/minecraft/models/item/vision_mace.json",JSON.stringify({
+  textures:{metal:"minecraft:item/vision_mace",particle:"#metal"},elements:shape,display
+ }))
  for(let key of ["ender_pearl","wind_charge","totem_of_undying","golden_apple","end_crystal"]){
   draw("item/"+key,32,(x,y)=>{
    let dx=x-15.5,dy=y-15.5,a=Math.abs(dx),b=Math.abs(dy),r=Math.hypot(dx,dy)
@@ -211,7 +271,9 @@ for(const [id,[name,...colors]] of styles.entries()){
  execFileSync("python3",["-c",`import sys,zipfile,pathlib
 root=pathlib.Path(sys.argv[1])
 with zipfile.ZipFile(sys.argv[2],"w") as z:
- for p in sorted(root.rglob("*")):
-  if p.is_file(): z.writestr(zipfile.ZipInfo(p.relative_to(root).as_posix()),p.read_bytes(),zipfile.ZIP_DEFLATED)`,root,dir+"/"+name+".zip"])
+ for folder in (root,pathlib.Path(sys.argv[3])):
+  for p in sorted(folder.rglob("*")):
+   if p.is_file(): z.writestr(zipfile.ZipInfo(p.relative_to(folder).as_posix()),p.read_bytes(),zipfile.ZIP_DEFLATED)`,root,dir+"/"+name+".zip",gear+"/"+name])
 }
 rmSync(root,{recursive:true})
+rmSync(gear,{recursive:true})
