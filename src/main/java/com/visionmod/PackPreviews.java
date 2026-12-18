@@ -102,35 +102,34 @@ final class PackPreviews implements AutoCloseable {
 
     private static Identifier texture(String name){return Identifier.withDefaultNamespace("textures/"+name+".png");}
 
-    Preview section(String key,Pack pack,Slot slot){
-        if(slot==Slot.MACE&&pack!=null){
+    Preview section(Pack pack,Slot slot){
+        if(slot==Slot.MACE){
             try(var source=pack.open()){
                 boolean present=MaceModels.available(source);
                 try{return new Preview(upload(MaceModels.preview(source)),null,List.of(),present);}
                 catch(IOException|RuntimeException e){return new Preview(null,null,List.of(),present);}
             }catch(RuntimeException ignored){return new Preview(null,null,List.of(),false);}
         }
-        try(var section=pack==null?null:new PackSections(pack.open(),slot)){
-            boolean present=section==null?VisionPacks.STYLES.contains(key):
-                section.files.keySet().stream().anyMatch(id->id.getPath().endsWith(".png"));
+        try(var section=new PackSections(pack.open(),slot)){
+            boolean present=section.files.keySet().stream().anyMatch(id->id.getPath().endsWith(".png"));
             if(slot==Slot.INVENTORY){
-                Image panel=sample(key,section,slot.files.get(0));
-                if(panel==null)panel=sample(key,section,slot.files.get(1));
-                if(panel==null)panel=sample(key,section,texture("gui/container/crafting_table"));
-                return new Preview(panel,sample(key,section,slot.files.get(2)),List.of(),present);
+                Image panel=sample(section,slot.files.get(0));
+                if(panel==null)panel=sample(section,slot.files.get(1));
+                if(panel==null)panel=sample(section,texture("gui/container/crafting_table"));
+                return new Preview(panel,sample(section,slot.files.get(2)),List.of(),present);
             }
             var suits=new ArrayList<Suit>();
             for(var material:List.of("diamond","netherite","iron","gold","copper","chainmail","leather")){
-                var body=sample(key,section,texture("entity/equipment/humanoid/"+material));
-                var legs=sample(key,section,texture("entity/equipment/humanoid_leggings/"+material));
+                var body=sample(section,texture("entity/equipment/humanoid/"+material));
+                var legs=sample(section,texture("entity/equipment/humanoid_leggings/"+material));
                 if(body!=null || legs!=null)suits.add(new Suit(body,legs));
                 if(suits.size()==2)break;
             }
             Image icon=null;
-            if(suits.isEmpty()&&section!=null){
+            if(suits.isEmpty()){
                 for(var id:section.files.keySet()){
                     if(!id.getPath().startsWith("textures/item/")||!id.getPath().endsWith(".png"))continue;
-                    icon=sample(key,section,id);
+                    icon=sample(section,id);
                     if(icon!=null)break;
                 }
             }
@@ -152,24 +151,23 @@ final class PackPreviews implements AutoCloseable {
     }
 
     private static final List<String> ALTERNATES=List.of("sand","obsidian","diamond_ore","gold_ore","iron_ore",
-        "coal_ore","diamond_block","emerald_block","gold_block","iron_block","stone_bricks","gravel");
+        "coal_ore","diamond_block","emerald_block","gold_block","iron_block","stone_bricks","gravel",
+        "oak_log","spruce_planks","end_stone","red_sandstone","nether_quartz_ore","blue_wool","red_wool");
 
-    List<Image> blocks(String key,Pack pack,String base){
+    List<Image> blocks(Pack pack,String base){
         var images=new LinkedHashMap<Identifier,Image>();
         var candidates=new LinkedHashSet<>(Slot.BLOCKS.files);
-        try(PackResources external=pack==null?null:pack.open()){
-            if(external!=null){
-                for(String name:ALTERNATES)candidates.add(Identifier.withDefaultNamespace("textures/block/"+name+".png"));
-            }
+        try(PackResources external=pack.open()){
+            for(String name:ALTERNATES)candidates.add(Identifier.withDefaultNamespace("textures/block/"+name+".png"));
             for(var id:candidates){
-                Image image=sample(key,external,id);
+                Image image=sample(external,id);
                 if(image!=null)images.put(id,image);
                 if(images.size()==4)break;
             }
-            if(external!=null&&images.size()<4){
+            if(images.size()<4){
                 external.listResources(PackType.CLIENT_RESOURCES,"minecraft","textures/block",(id,input)->{
                     if(images.size()==4||!id.getPath().endsWith(".png")||candidates.size()>=64||!candidates.add(id))return;
-                    Image image=sample(key,external,id);
+                    Image image=sample(external,id);
                     if(image!=null)images.put(id,image);
                 });
             }
@@ -182,25 +180,21 @@ final class PackPreviews implements AutoCloseable {
                 for(var id:Slot.BLOCKS.files){
                     if(images.size()==4)break;
                     if(images.containsKey(id))continue;
-                    Image image=sample(base,resources,id);
-                    if(image==null)image=sample("",mc.getVanillaPackResources(),id);
+                    Image image=sample(resources,id);
+                    if(image==null)image=sample(mc.getVanillaPackResources(),id);
                     if(image!=null)images.put(id,image);
                 }
             }catch(RuntimeException ignored){}
         }
         return List.copyOf(images.values());
     }
-    private Image sample(String key,PackResources pack,Identifier id){
+    private Image sample(PackResources pack,Identifier id){
+        if(pack==null)return null;
         try{
-            return upload(pack==null?VisionPacks.builtin(key).get(id):
-                VisionPacks.readFile(pack.getResource(PackType.CLIENT_RESOURCES,id),2<<20));
+            return upload(VisionPacks.readFile(pack.getResource(PackType.CLIENT_RESOURCES,id),2<<20));
         }catch(IOException|RuntimeException ignored){return null;}
     }
 
-    Image embedded(String source,Slot slot){
-        try{return upload(VisionPacks.builtin(source).get(slot.files.getFirst()));}
-        catch(IOException e){return null;}
-    }
     Image external(Pack pack,Slot slot){
         try(var resources=pack.open()){
             if(slot!=null)return first(resources,slot);

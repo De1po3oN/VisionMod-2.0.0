@@ -12,21 +12,22 @@ import net.minecraft.server.packs.resources.IoSupplier;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
-import java.util.zip.ZipInputStream;
 
 import static net.minecraft.server.packs.PackType.CLIENT_RESOURCES;
 
 /** A client-only layer above the user's normal packs and below server packs. */
 public final class VisionPacks {
-    static final List<String> STYLES=List.of("Aurora","Sakura","Ember","Abyss","Jade",
-        "Solar","Glacier","Amethyst","Eclipse","Mirage");
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("visionmod/packs.properties");
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("VisionPacks");
-    private static final Map<String,Map<Identifier,byte[]>> builtins=new HashMap<>();
     static final Selection EMPTY=new Selection("",Map.of());
     static Selection current=read();
     static String error="";
     private static boolean installed;
+    private static boolean lightLabels;
+
+    public static int containerLabelColor(int vanilla){
+        return installed&&lightLabels?0xffeeeeee:vanilla;
+    }
 
     enum Slot {
         SWORD("Мечи",tools("sword")), MACE("Булава","item/mace"), AXE("Топоры",tools("axe")),
@@ -64,7 +65,9 @@ public final class VisionPacks {
     }
 
     private static String source(String s){
-        return s!=null&&(STYLES.contains(s)||s.startsWith("file/"))?s:"";
+        // Retired embedded selections have no file/ prefix. Let each affected
+        // slot inherit its base without disturbing installed packs or local ZIPs.
+        return s!=null&&s.startsWith("file/")&&s.length()>5?s:"";
     }
     static Selection read(){
         Properties p=new Properties();
@@ -106,21 +109,6 @@ public final class VisionPacks {
         return key.substring(5).replaceFirst("(?i)\\.zip$","").replaceAll("§.","");
     }
 
-    static Map<Identifier,byte[]> builtin(String name){
-        if(!STYLES.contains(name))return Map.of();
-        return builtins.computeIfAbsent(name,key->{
-            Map<Identifier,byte[]> data=new HashMap<>();
-            String path="/visionmod/packs/"+key+".zip",prefix="assets/minecraft/";
-            try(var zip=new ZipInputStream(Objects.requireNonNull(VisionPacks.class.getResourceAsStream(path)))){
-                for(var entry=zip.getNextEntry();entry!=null;entry=zip.getNextEntry()){
-                    if(!entry.isDirectory()&&entry.getName().startsWith(prefix))
-                        data.put(Identifier.withDefaultNamespace(entry.getName().substring(prefix.length())),zip.readAllBytes());
-                }
-            }catch(IOException ex){LOG.warn("Invalid bundled pack {}",key,ex);}
-            return Map.copyOf(data);
-        });
-    }
-
     static Pack local(PackRepository repo,String id){
         return id.startsWith("file/")?repo.getPack(id):null;
     }
@@ -131,21 +119,12 @@ public final class VisionPacks {
             return data.length>limit?null:data;
         }
     }
-    static final Identifier MACE_ITEM=Identifier.withDefaultNamespace("items/mace.json");
-
-    private static void builtinMace(TextureLayer layer,Map<Identifier,byte[]> art){
-        art.forEach((id,bytes)->{
-            if (id.equals(MACE_ITEM)||id.getPath().equals("models/item/vision_mace.json")||
-                id.getPath().equals("textures/item/vision_mace.png")) layer.images.put(id,bytes);
-        });
-    }
-
     private static void loadMace(TextureLayer layer,PackResources pack){
         try{
             MaceModels.load(layer.images,pack);
         }catch(IOException|RuntimeException ex){
             // The import is atomic. Keep the underlying mace and unrelated selections.
-            LOG.warn("Cannot import mace from {}",pack==null?"Minecraft":pack.packId(),ex);
+            LOG.warn("Cannot import mace from {}",pack.packId(),ex);
             error="Не удалось загрузить модель булавы";
         }
     }
@@ -162,11 +141,6 @@ public final class VisionPacks {
             PackSections.supplyLegacyArmor(resources,overlay.images);
             if(!selection.overrides.containsKey(Slot.MACE)&&MaceModels.available(resources))
                 loadMace(overlay,resources);
-        }else{
-            var art=builtin(selection.base);
-            if(!selection.overrides.containsKey(Slot.MACE)&&art.containsKey(MACE_ITEM))
-                loadMace(overlay,null);
-            overlay.images.putAll(art);
         }
         var items=new EnumMap<Slot,String>(Slot.class);
         items.putAll(selection.overrides);
@@ -176,38 +150,29 @@ public final class VisionPacks {
             String name=items.remove(slot);
             if(name==null)continue;
             if(local(repo,name)!=null)sections.put(slot,name);
-            else builtin(name).forEach((id,bytes)->{
-                if(PackSections.accepts(slot,id))overlay.images.put(id,bytes);
-            });
         }
         for(var name:new HashSet<>(items.values())){
             Pack local=local(repo,name);
-            try(PackResources external=local!=null?local.open():null){
-                var art=builtin(name);
+            if(local==null)continue;
+            try(PackResources external=local.open()){
                 for(var change:items.entrySet()){
-                    if(!name.equals(change.getValue())||(external==null&&art.isEmpty()))continue;
+                    if(!name.equals(change.getValue()))continue;
                     if(change.getKey()==Slot.MACE){
                         loadMace(overlay,external);
-                        if(external!=null)continue;
-                        builtinMace(overlay,art);
+                        continue;
                     }
                     for(var id:change.getKey().files){
-                        byte[] image=external==null?art.get(id):readFile(external.getResource(CLIENT_RESOURCES,id),4<<20);
+                        byte[] image=readFile(external.getResource(CLIENT_RESOURCES,id),4<<20);
                         if(image==null)continue;
                         var meta=id.withSuffix(".mcmeta");
                         overlay.images.put(id,image);
                         overlay.images.remove(meta);
-                        if(external!=null){
-                            byte[] animation=readFile(external.getResource(CLIENT_RESOURCES,meta),64<<10);
-                            if(animation!=null)overlay.images.put(meta,animation);
-                        }
+                        byte[] animation=readFile(external.getResource(CLIENT_RESOURCES,meta),64<<10);
+                        if(animation!=null)overlay.images.put(meta,animation);
                     }
                 }
             }
         }
-        if(blocks!=null)builtin(blocks).forEach((id,data)->{
-            if(isBlockTexture(id))overlay.images.put(id,data);
-        });
         if(!overlay.images.isEmpty())result.add(overlay);
         Pack external=blocks==null?null:local(repo,blocks);
         if(external!=null)result.add(new BlockLayer(external.open()));
@@ -223,6 +188,12 @@ public final class VisionPacks {
         try{
             layer(repository,current,result);
             result.addAll(server);
+            // The isolated GUI layer excludes global text shaders and language files.
+            // Keep the two dedicated dark/transparent themes readable on vanilla.
+            String gui=current.overrides.get(Slot.INVENTORY);
+            lightLabels=gui!=null&&server.isEmpty()&&local(repository,gui)!=null&&
+                PackLibrary.catalog().stream().anyMatch(entry->entry.id().equals(gui)&&
+                    (entry.project().equals("default-dark-mode")||entry.project().equals("transparent-gui-and-hud")));
             installed=true;
             return result;
         }catch(IOException|RuntimeException ex){

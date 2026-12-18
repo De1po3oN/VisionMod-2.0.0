@@ -13,7 +13,7 @@ import static com.visionmod.VisionPacks.*;
 import static com.visionmod.VisionPacks.Slot.*;
 
 final class VisionPacksScreen extends VisionPanelScreen {
-    private static final String[] SOURCES={"PvP","Vision","Мои РП"};
+    private static final String[] SOURCES={"Популярные","Мои РП"};
     private static final String[] TABS={"Весь РП","Оружие","Блоки","Предметы","Инвентарь","Броня"};
     private static final String[] SHORT_TABS={"Весь РП","Оружие","Блоки","Предм.","Инвент.","Броня"};
     private static final Slot[][] GROUPS={{},{SWORD,MACE,AXE,PICK},{BLOCKS},
@@ -21,7 +21,7 @@ final class VisionPacksScreen extends VisionPanelScreen {
     private static final int[] COLORS={0xff49deca,0xfffc8fc8,0xfffc8c50,0xff8493ff,0xff68da90,
         0xffffce64,0xff7acbff,0xffcd86fa,0xffff6d84,0xff51c7fa};
 
-    private record Card(String key,PackLibrary remote,PackPreviews.Image icon,PackPreviews.Image second,
+    private record Card(String key,PackLibrary remote,PackPreviews.Image icon,
                         List<PackPreviews.Image> samples,PackPreviews.Preview preview,boolean available,boolean installed,int color,ItemStack symbol){}
     private final PackPreviews previews=new PackPreviews();
     private final List<Card> cards=new ArrayList<>();
@@ -33,7 +33,7 @@ final class VisionPacksScreen extends VisionPanelScreen {
     private static volatile String downloading="";
     private boolean refresh=true;
     private int pages;
-    private boolean allInstalled;
+    private String downloadAction;
 
     VisionPacksScreen(){super("РЕСУРСПАКИ");}
 
@@ -53,8 +53,8 @@ final class VisionPacksScreen extends VisionPanelScreen {
     int tabX(int i){return left()+(span()+4)*i/TABS.length;}
     private static boolean section(Slot slot){return slot==BLOCKS||slot==INVENTORY||slot==ARMOR;}
     int slotX(int i){return left()+(span()+3)*i/GROUPS[tab].length;}
-    int sourceX(int i){return x+w-48-(3-i)*65;}
-    private int capacity(){return columns*2;}
+    int sourceX(int i){return x+w-48-(SOURCES.length-i)*86;}
+    int capacity(){return columns*2;}
     private int maxPage(){return pages;}
     private boolean dirty(){return !draft.equals(current);}
     @Override protected String closeLabel(){return dirty()?"Применить":"Готово";}
@@ -75,9 +75,8 @@ final class VisionPacksScreen extends VisionPanelScreen {
         refresh=true;
         super.removed();
     }
-    private List<String> keys(){
-        if(source==1)return STYLES;
-        if(source==2)return minecraft.getResourcePackRepository().getAvailableIds().stream()
+    List<String> keys(){
+        if(source==1)return minecraft.getResourcePackRepository().getAvailableIds().stream()
             .filter(name->name.startsWith("file/")).sorted().toList();
         return PackLibrary.catalog().stream().filter(p->slot==null||p.slots().contains(slot.name())).map(PackLibrary::id).toList();
     }
@@ -97,26 +96,35 @@ final class VisionPacksScreen extends VisionPanelScreen {
         int selected=keys.indexOf(draft.forSlot(slot));
         if(revealSelection&&selected>=0)page=selected/capacity();
         page=Math.min(page,pages);
-        allInstalled=missing().isEmpty();
+        var pending=missing();
+        downloadAction=pending.isEmpty()?"":"Скачать все · "+PackLibrary.displaySize(pending.stream().mapToLong(PackLibrary::size).sum());
         int offset=page*capacity();
         for(int i=offset;i<Math.min(keys.size(),offset+capacity());i++){
             String key=keys.get(i);
             var entry=PackLibrary.catalog().stream().filter(p->key.equals(p.id())).findFirst().orElse(null);
             Pack pack=local(minecraft.getResourcePackRepository(),key);
-            boolean onboard=STYLES.contains(key);
-            var samples=slot==BLOCKS&&(onboard||pack!=null)?previews.blocks(key,pack,draft.base()):List.<PackPreviews.Image>of();
-            var preview=(slot==ARMOR||slot==INVENTORY||slot==MACE&&pack!=null)&&(onboard||pack!=null)
-                ?previews.section(key,pack,slot):null;
-            var icon=slot==BLOCKS?null:preview!=null?preview.panel():onboard?previews.embedded(key,slot==null?SWORD:slot):
-                pack==null?null:previews.external(pack,slot);
-            var second=onboard&&slot==null?previews.embedded(key,MACE):null;
+            var samples=slot==BLOCKS&&pack!=null?previews.blocks(pack,draft.base()):List.<PackPreviews.Image>of();
+            var preview=pack!=null&&(slot==ARMOR||slot==INVENTORY||slot==MACE)?previews.section(pack,slot):null;
+            var icon=pack==null||slot==BLOCKS?null:preview!=null?preview.panel():previews.external(pack,slot);
             boolean usable=slot==BLOCKS?!samples.isEmpty():preview!=null?preview.available():
-                onboard||pack!=null&&(slot!=null?icon!=null:pack.getCompatibility().isCompatible());
-            var symbol=slot==BLOCKS?Items.GRASS_BLOCK:slot==ARMOR?Items.DIAMOND_CHESTPLATE:slot==INVENTORY?Items.CHEST:
-                slot==MACE||entry!=null&&entry.slots().contains("MACE")?Items.MACE:
-                entry!=null&&entry.slots().contains("CRYSTAL")?Items.END_CRYSTAL:Items.DIAMOND_SWORD;
+                pack!=null&&(slot!=null?icon!=null:pack.getCompatibility().isCompatible());
+            var category=slot!=null?slot:entry==null?SWORD:Slot.valueOf(entry.slots().getFirst());
+            var symbol=switch(category){
+                case BLOCKS -> Items.GRASS_BLOCK;
+                case ARMOR -> Items.DIAMOND_CHESTPLATE;
+                case INVENTORY -> Items.CHEST;
+                case MACE -> Items.MACE;
+                case CRYSTAL -> Items.END_CRYSTAL;
+                case PEARL -> Items.ENDER_PEARL;
+                case WIND -> Items.WIND_CHARGE;
+                case TOTEM -> Items.TOTEM_OF_UNDYING;
+                case APPLE -> Items.GOLDEN_APPLE;
+                case AXE -> Items.DIAMOND_AXE;
+                case PICK -> Items.DIAMOND_PICKAXE;
+                default -> Items.DIAMOND_SWORD;
+            };
             int index=entry==null?i:PackLibrary.catalog().indexOf(entry);
-            cards.add(new Card(key,entry,icon,second,samples,preview,usable,onboard||pack!=null,COLORS[index%COLORS.length],new ItemStack(symbol)));
+            cards.add(new Card(key,entry,icon,samples,preview,usable,pack!=null,COLORS[index%COLORS.length],new ItemStack(symbol)));
         }
     }
 
@@ -141,12 +149,12 @@ final class VisionPacksScreen extends VisionPanelScreen {
 
     @Override protected void draw(GuiGraphics g,int mx,int my,float delta){
         if(narrow())control(g,SOURCES[source]+"  ›",x+w-123,y+11,74,22,true,mx,my);
-        else for(int i=0;i<3;i++)control(g,SOURCES[i],sourceX(i),y+11,60,22,i==source,mx,my);
+        else for(int i=0;i<SOURCES.length;i++)control(g,SOURCES[i],sourceX(i),y+11,81,22,i==source,mx,my);
         for(int i=0;i<TABS.length;i++)
             control(g,narrow()?SHORT_TABS[i]:TABS[i],tabX(i),bar,tabX(i+1)-tabX(i)-4,buttonHeight,tab==i,mx,my);
         if(section(slot)){
-            boolean fetch=source==0&&!allInstalled;
-            int extra=source==2?88:fetch?108:0;
+            boolean fetch=source==0&&!downloadAction.isEmpty();
+            int extra=source==1?88:fetch?108:0;
             String description=switch(slot){
                 case INVENTORY -> narrow()?"Окна и хотбар":"Инвентарь, контейнеры и хотбар";
                 case ARMOR -> narrow()?"Комплект брони":"Броня на персонаже и иконки предметов";
@@ -154,8 +162,8 @@ final class VisionPacksScreen extends VisionPanelScreen {
             };
             VisionFonts.heading(g,font,description,
                 left()+2,sub+buttonHeight/2-5,span()-extra-4,WHITE);
-            if(fetch)control(g,"Скачать наборы",right()-103,sub,103,buttonHeight,false,mx,my);
-            if(source==2)control(g,"Обновить",right()-86,sub,86,buttonHeight,false,mx,my);
+            if(fetch)control(g,downloadAction,right()-103,sub,103,buttonHeight,false,mx,my);
+            if(source==1)control(g,"Обновить",right()-86,sub,86,buttonHeight,false,mx,my);
         }else if(slot!=null){
             for(int i=0;i<GROUPS[tab].length;i++){
                 var option=GROUPS[tab][i];
@@ -164,11 +172,11 @@ final class VisionPacksScreen extends VisionPanelScreen {
                 if(draft.overrides().containsKey(option))round(g,x1+w1-6,sub+3,3,3,1,accent());
             }
         }else if(source==0){
-            String action=allInstalled?"Обновить":"Скачать все · 6,4 МБ";
-            VisionFonts.heading(g,font,narrow()?"PvP · Modrinth":"Популярные PvP-паки  /  Modrinth",left()+2,sub+buttonHeight/2-5,span()-115,WHITE);
+            String action=downloadAction.isEmpty()?"Обновить":downloadAction;
+            String provider=narrow()?"Modrinth":"Популярные паки  /  Modrinth";
+            VisionFonts.heading(g,font,provider+"  ·  "+PackLibrary.catalog().size(),left()+2,sub+buttonHeight/2-5,span()-115,WHITE);
             control(g,action,right()-103,sub,103,buttonHeight,false,mx,my);
-        }else if(source==1)VisionFonts.heading(g,font,"10 встроенных наборов",left()+2,sub+buttonHeight/2-5,span()-4,WHITE);
-        else{
+        }else{
             VisionFonts.fit(g,font,"resourcepacks",left()+2,sub+buttonHeight/2-4,span()-170,MUTED);
             control(g,"Папка",right()-161,sub,70,buttonHeight,false,mx,my);
             control(g,"Обновить",right()-86,sub,86,buttonHeight,false,mx,my);
@@ -181,9 +189,9 @@ final class VisionPacksScreen extends VisionPanelScreen {
             if(over)info=hint(card);
         }
         if(cards.isEmpty()){
-            centered(g,source==2?"Добавь ZIP в resourcepacks и нажми «Обновить»":"В этой группе нет PvP-текстур",
+            centered(g,source==1?"Добавь ZIP в resourcepacks и нажми «Обновить»":"В этой группе нет PvP-текстур",
                 x+w/2,grid+ch-13,span(),MUTED,true);
-            control(g,"Открыть Vision",x+w/2-55,grid+ch+2,110,20,false,mx,my);
+            control(g,source==1?"Популярные":"Мои РП",x+w/2-55,grid+ch+2,110,20,false,mx,my);
         }
         String summary=slot==null?"Основа · "+label(draft.base()):slot.title+" · "+label(draft.forSlot(slot));
         if(!draft.overrides().isEmpty())summary+="   /   Замен "+draft.overrides().size();
@@ -210,13 +218,13 @@ final class VisionPacksScreen extends VisionPanelScreen {
         if(slot==BLOCKS)return label(card.key)+" · Выбрать все блоки пака";
         if(slot==INVENTORY)return label(card.key)+" · Изменить оформление окон и хотбара";
         if(slot==ARMOR)return label(card.key)+" · Заменить комплект брони";
-        if(slot==MACE&&is3d(card))return label(card.key)+" · 3D в руке, обычная иконка в инвентаре";
+        if(slot==MACE&&is3d(card))return label(card.key)+" · Объёмная модель в руке";
         return label(card.key)+" · "+(slot==null?"Выбрать весь набор":"Заменить только «"+slot.title+"»");
     }
 
     private boolean is3d(Card card){
-        return STYLES.contains(card.key)||card.remote!=null&&
-            (card.remote.project().equals("mace-but-3d-resourcepack")||card.remote.project().equals("mace-fusion"));
+        return card.remote!=null&&
+            (card.remote.project().equals("mace-but-3d-resourcepack")||card.remote.project().equals("mace-fusion")||card.remote.project().equals("amazing-mace-3d"));
     }
 
     private void drawCard(GuiGraphics g,Card card,int i,boolean hover){
@@ -253,11 +261,7 @@ final class VisionPacksScreen extends VisionPanelScreen {
         }else if(slot==INVENTORY&&card.preview!=null&&(card.icon!=null||card.preview.bar()!=null)){
             card.preview.drawInventory(g,cx,mid,cw-10,body-6);
         }else if(card.icon!=null){
-            if(card.second!=null){
-                int s=Math.min(size,cw/2);
-                card.icon.draw(g,cx-s*2/5,mid+1,s);
-                card.second.draw(g,cx+s*2/5,mid-1,s);
-            }else card.icon.draw(g,cx,mid,size);
+            card.icon.draw(g,cx,mid,size);
         }else if(fetch||card.available&&slot!=null){
             int s=Math.max(8,Math.min(fetch&&ch>=83?size-14:size,36));
             if(ch>=72||!fetch){
@@ -265,12 +269,12 @@ final class VisionPacksScreen extends VisionPanelScreen {
                 g.pose().pushMatrix();g.pose().translate(cx,mid);g.pose().scale(s/16f,s/16f);
                 g.renderItem(card.symbol,-8,-8);g.pose().popMatrix();
             }
-            if(fetch&&ch>=83)centered(g,section(slot)?slot.title:card.remote.subject(),cx,by+ch-26,cw-8,MUTED,false);
+            if(fetch&&ch>=83)centered(g,card.remote.subject(),cx,by+ch-26,cw-8,MUTED,false);
             if(fetch&&!captions)centered(g,"Скачать",cx,mid,cw-6,tone,false);
         }else centered(g,card.available?"Весь РП":"Нет",cx,mid,cw-6,MUTED,false);
         if(captions){
-            String foot=fetch?"↓ "+card.remote.downloads()/1000+" тыс.":!card.available?"Недоступно":
-                selected?"Выбрано":slot==MACE&&is3d(card)?"3D в руке":section(slot)?"Выбрать":card.remote!=null?card.remote.author():card.second!=null?"Vision  ·  32x":"Выбрать";
+            String foot=fetch?"↓ "+card.remote.popularity():!card.available?"Недоступно":
+                selected?"Выбрано":slot==MACE&&is3d(card)?"3D в руке":section(slot)?"Выбрать":card.remote!=null?card.remote.author():"Выбрать";
             centered(g,foot,cx,by+ch-10,cw-8,active?tone:FAINT,false);
         }
         if(selected){
@@ -286,7 +290,7 @@ final class VisionPacksScreen extends VisionPanelScreen {
     }
     private void refreshFiles(){
         minecraft.getResourcePackRepository().reload();
-        message="";rebuild();
+        message="";rebuild(false);
     }
     private void download(List<PackLibrary> list,boolean choose){
         if(!downloading.isEmpty())return;
@@ -324,24 +328,21 @@ final class VisionPacksScreen extends VisionPanelScreen {
         if(e.button()!=0)return super.mouseClicked(e,doubled);
         message="";error="";
         if(narrow()){
-            if(hit(mx,my,x+w-123,y+11,74,22)){change((source+1)%3,tab,slot);return true;}
-        }else for(int i=0;i<3;i++)if(hit(mx,my,sourceX(i),y+11,60,22)){change(i,tab,slot);return true;}
+            if(hit(mx,my,x+w-123,y+11,74,22)){change((source+1)%SOURCES.length,tab,slot);return true;}
+        }else for(int i=0;i<SOURCES.length;i++)if(hit(mx,my,sourceX(i),y+11,81,22)){change(i,tab,slot);return true;}
         for(int i=0;i<TABS.length;i++)if(hit(mx,my,tabX(i),bar,tabX(i+1)-tabX(i)-4,buttonHeight)){
             Slot next=i==0?null:GROUPS[i][0];
-            // Start with live examples even before the first PvP download.
-            boolean offline=section(next)&&slot!=next&&source==0&&PackLibrary.catalog().stream()
-                .noneMatch(p->p.slots().contains(next.name())&&minecraft.getResourcePackRepository().isAvailable(p.id()));
-            change(offline?1:source,i,next);return true;
+            change(source,i,next);return true;
         }
         if(section(slot)){
-            if(source==0&&!allInstalled&&hit(mx,my,right()-103,sub,103,buttonHeight)){download(missing(),false);return true;}
-            if(source==2&&hit(mx,my,right()-86,sub,86,buttonHeight)){refreshFiles();return true;}
+            if(source==0&&!downloadAction.isEmpty()&&hit(mx,my,right()-103,sub,103,buttonHeight)){download(missing(),false);return true;}
+            if(source==1&&hit(mx,my,right()-86,sub,86,buttonHeight)){refreshFiles();return true;}
         }else if(slot!=null){
             for(int i=0;i<GROUPS[tab].length;i++)if(hit(mx,my,slotX(i),sub,slotX(i+1)-slotX(i)-3,buttonHeight)){
                 change(source,tab,GROUPS[tab][i]);return true;
             }
         }else if(source==0&&hit(mx,my,right()-103,sub,103,buttonHeight)){download(missing(),false);return true;}
-        else if(source==2){
+        else if(source==1){
             if(hit(mx,my,right()-161,sub,70,buttonHeight)){
                 net.minecraft.util.Util.getPlatform().openPath(minecraft.getResourcePackDirectory());return true;
             }
@@ -354,7 +355,7 @@ final class VisionPacksScreen extends VisionPanelScreen {
             else message=hint(card);
             return true;
         }
-        if(cards.isEmpty()&&hit(mx,my,x+w/2-55,grid+ch+2,110,20)){change(1,tab,slot);return true;}
+        if(cards.isEmpty()&&hit(mx,my,x+w/2-55,grid+ch+2,110,20)){change(1-source,tab,slot);return true;}
         int fy=y+h-29;
         if(hit(mx,my,x+16,fy,75,20)){draft=EMPTY;if(section(slot))rebuild();return true;}
         if(slot!=null&&hit(mx,my,x+95,fy,57,20)){draft=draft.select(slot,"");return true;}

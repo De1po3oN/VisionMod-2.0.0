@@ -26,7 +26,14 @@ record PackLibrary(String name,String subject,String author,String project,int d
     }
     String filename(){return "Vision-"+project+"-"+version+".zip";}
     String id(){return "file/"+filename();}
-    String displaySize(){return size<1048576?(size+1023)/1024+" КБ":String.format(Locale.ROOT,"%.1f МБ",size/1048576.0);}
+    String displaySize(){return displaySize(size);}
+    static String displaySize(long bytes){
+        return bytes<1048576?(bytes+1023)/1024+" КБ":String.format(Locale.ROOT,"%.1f МБ",bytes/1048576.0).replace('.',',');
+    }
+    String popularity(){
+        return downloads<1_000_000?downloads/1000+" тыс.":
+            String.format(Locale.ROOT,"%.1f млн",downloads/1_000_000.0).replace('.',',');
+    }
     void download(Path directory)throws Exception{
         URI uri=URI.create(url);
         if(!"https".equals(uri.getScheme())||!"cdn.modrinth.com".equals(uri.getHost())||

@@ -11,6 +11,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.resources.Identifier;
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
@@ -26,8 +33,32 @@ final class VisionPacksGameTest {
     private static void tap(ClientGameTestContext c,int x,int y){
         click(c,x,y,0);c.waitTicks(2);
     }
-    private static void pick(ClientGameTestContext c,VisionPacksScreen s,int n){
+    private static final String BASE="file/base.zip", OTHER="file/other.zip", ALT="file/alt.zip", HELD="file/held";
+    private static String catalog(String project){
+        return PackLibrary.catalog().stream().filter(p->project.equals(p.project())).findFirst().orElseThrow().id();
+    }
+    private static int show(ClientGameTestContext c,VisionPacksScreen s,String key){
+        int index=c.computeOnClient(mc->s.keys().indexOf(key));
+        check(index>=0,"Missing card "+key+" in tab "+s.tab);
+        int page=index/s.capacity();
+        while(s.page!=page){
+            int from=s.page;
+            int step=Integer.compare(page,from);
+            tap(c,s.x+s.w-(step>0?117:144),s.y+s.h-18);
+            check(s.page==from+step,"Pagination for "+key);
+        }
+        return index%s.capacity();
+    }
+    private static void pick(ClientGameTestContext c,VisionPacksScreen s,String key){
+        int n=show(c,s,key);
         tap(c,s.cardX(n)+10,s.cardY(n)+10);
+    }
+    private static void snapPages(ClientGameTestContext c,VisionPacksScreen s,String name)throws IOException{
+        var keys=c.computeOnClient(mc->s.keys());
+        for(int i=0;i<keys.size();i+=s.capacity()){
+            show(c,s,keys.get(i));
+            snap(c,i==0?name:name+"-p"+(s.page+1));
+        }
     }
     private static void apply(ClientGameTestContext c,VisionPacksScreen s){
         tap(c,s.x+s.w-61,s.y+s.h-20);
@@ -45,13 +76,78 @@ final class VisionPacksGameTest {
     private static void migration(){
         var old=new Properties();
         old.setProperty("base","Ember");
-        old.setProperty("MACE","Jade");
-        for(String key:List.of("DIRT","PLANKS","LOGS","STONE","GRASS","COBBLE","BRICKS","SAND"))old.setProperty(key,"Solar");
-        check(fromProperties(old).forSlot(BLOCKS).equals("Solar"),"Matching legacy blocks");
-        old.setProperty("STONE","Abyss");
-        check(fromProperties(old).forSlot(BLOCKS).equals("Ember")&&fromProperties(old).forSlot(MACE).equals("Jade"),"Mixed legacy blocks");
-        old.setProperty("BLOCKS","Glacier");
-        check(fromProperties(old).forSlot(BLOCKS).equals("Glacier"),"Explicit block choice must win");
+        old.setProperty("MACE",OTHER);
+        old.setProperty("ARMOR","Jade");
+        check(fromProperties(old).equals(EMPTY.select(MACE,OTHER)),"Deleted styles should not displace local choices");
+        old.setProperty("base",BASE);
+        check(fromProperties(old).forSlot(ARMOR).equals(BASE),"Deleted armor falls back to base");
+        for(String key:List.of("DIRT","PLANKS","LOGS","STONE","GRASS","COBBLE","BRICKS","SAND"))old.setProperty(key,OTHER);
+        check(fromProperties(old).forSlot(BLOCKS).equals(OTHER),"Matching legacy blocks");
+        old.setProperty("STONE",ALT);
+        check(fromProperties(old).forSlot(BLOCKS).equals(BASE)&&fromProperties(old).forSlot(MACE).equals(OTHER),"Mixed legacy blocks");
+        old.setProperty("BLOCKS",ALT);
+        check(fromProperties(old).forSlot(BLOCKS).equals(ALT),"Explicit block choice must win");
+    }
+
+    // Tiny test-only resources in the isolated client's resourcepacks directory.
+    private static byte[] png(int width,int height,int rgb)throws IOException{
+        var img=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++)img.setRGB(x,y,0xff000000|rgb);
+        var out=new ByteArrayOutputStream();
+        ImageIO.write(img,"png",out);
+        return out.toByteArray();
+    }
+    private static final String META="""
+        {"pack":{"description":"Test","min_format":75,"max_format":75}}
+        """;
+    private static void fixture(Path dir,String key,int rgb)throws IOException{
+        try(var zip=new ZipOutputStream(Files.newOutputStream(dir.resolve(key.substring(5))))){
+            zip.putNextEntry(new ZipEntry("pack.mcmeta"));
+            zip.write(META.getBytes(StandardCharsets.UTF_8));
+            var tile=png(16,16,rgb);
+            for(var slot:List.of(BLOCKS,SWORD,MACE,PEARL,ARMOR,INVENTORY)){
+                for(var id:slot.files){
+                    zip.putNextEntry(new ZipEntry("assets/minecraft/"+id.getPath()));
+                    zip.write(switch(slot){
+                        case ARMOR -> png(64,32,rgb);
+                        case INVENTORY -> id.getPath().endsWith("/hotbar.png")?png(182,22,rgb):png(256,256,rgb);
+                        default -> tile;
+                    });
+                }
+            }
+        }
+    }
+    private static void fixtures(Path dir)throws IOException{
+        fixture(dir,BASE,0x4389b0);
+        fixture(dir,OTHER,0xfcae36);
+        fixture(dir,ALT,0x8577ca);
+        // This model-only folder has neither a pack icon, a GUI sprite nor an item selector.
+        var held=Files.createDirectory(dir.resolve("held"));
+        Files.writeString(held.resolve("pack.mcmeta"),META);
+        var root=held.resolve("assets/minecraft");
+        Files.createDirectories(root.resolve("models/item"));
+        Files.createDirectories(root.resolve("textures/item"));
+        Files.write(root.resolve("textures/item/fixture.png"),png(16,16,0xaa66ee));
+        Files.writeString(root.resolve("models/item/mace_in_hand.json"),"""
+            {"textures":{"0":"minecraft:item/fixture"},"elements":[
+              {"from":[4,0,4],"to":[12,16,12],"faces":{
+                "north":{"texture":"#0"},"south":{"texture":"#0"},"up":{"texture":"#0"},
+                "west":{"texture":"#0"},"east":{"texture":"#0"},"down":{"texture":"#0"}}}]}
+            """);
+    }
+    private static void verifySection(Minecraft mc,Slot slot){
+        try(var section=new PackSections(local(mc.getResourcePackRepository(),current.forSlot(slot)).open(),slot)){
+            var manager=mc.getResourceManager();
+            for(var id:slot.files.subList(0,slot==ARMOR?2:1)){
+                var src=manager.getResource(id).orElseThrow().sourcePackId();
+                check(src.equals(slot==ARMOR?"visionmod:armor":"visionmod:inventory"),"Wrong "+id+" from "+src);
+            }
+            section.files.forEach((id,input)->{
+                try(var in=input.get()){
+                    check(Arrays.equals(image(mc,id),in.readAllBytes()),"Wrong "+slot+" "+id);
+                }catch(IOException ex){throw new AssertionError(ex);}
+            });
+        }
     }
     private static String maceSprite(ItemStackRenderState state){
         check(!state.isEmpty(),"Empty mace");
@@ -63,30 +159,25 @@ final class VisionPacksGameTest {
         var before=current;
         c.getInput().resizeWindow(1440,900);
         c.waitTicks(4);
-        if(live){
-            tap(c,s.sourceX(0)+7,s.y+19);
-            tap(c,s.tabX(1)+8,s.bar+7);
-            tap(c,s.slotX(1)+8,s.sub+7);
-            pick(c,s,0);
-            snap(c,"87-gear-pvp-mace");
-        }
-        tap(c,s.sourceX(1)+7,s.y+19);
+        var inventory=live?catalog("default-dark-mode"):OTHER;
+        var armor=live?catalog("spryzeens-knight-armor"):ALT;
+        var mace=live?catalog("mace-but-3d-resourcepack"):HELD;
+        tap(c,s.tabX(1)+8,s.bar+7);
+        tap(c,s.slotX(1)+8,s.sub+7);
+        pick(c,s,mace);
+        snap(c,"87-gear-pvp-mace");
         tap(c,s.tabX(4)+8,s.bar+7);
-        pick(c,s,0);
-        snap(c,"87-gear-inventory");
+        pick(c,s,inventory);
+        snapPages(c,s,"87-gear-inventory");
         tap(c,s.tabX(5)+8,s.bar+7);
-        pick(c,s,6);
-        snap(c,"88-gear-armor");
+        pick(c,s,armor);
+        snapPages(c,s,"88-gear-armor");
         apply(c,s);
-        var expected=before.select(INVENTORY,"Aurora").select(ARMOR,"Glacier");
-        if(live)expected=expected.select(MACE,PackLibrary.catalog().get(2).id());
+        var expected=before.select(INVENTORY,inventory).select(ARMOR,armor).select(MACE,mace);
         check(current.equals(expected),"Mixed gear "+current);
         c.runOnClient(mc->{
-            for(var slot:List.of(INVENTORY,ARMOR)){
-                builtin(current.forSlot(slot)).forEach((id,data)->{
-                    if(PackSections.accepts(slot,id))check(Arrays.equals(image(mc,id),data),"Wrong "+slot+" "+id);
-                });
-            }
+            verifySection(mc,INVENTORY);
+            verifySection(mc,ARMOR);
             if(live){
                 for(String path:List.of("models/item/mace_in_hand.json","textures/item/mace_in_hand.png"))
                     check(mc.getResourceManager().getResource(Identifier.withDefaultNamespace(path)).orElseThrow()
@@ -101,7 +192,7 @@ final class VisionPacksGameTest {
                 System.out.println("[VisionMod][MACE] "+context+" "+box);
                 boolean gui=context==ItemDisplayContext.GUI;
                 var sprite=maceSprite(state);
-                check(sprite.equals(gui?"item/mace":live?"item/mace_in_hand":"item/vision_mace"),"Wrong "+context+" sprite "+sprite);
+                check(sprite.equals(gui?"item/mace":live?"item/mace_in_hand":"item/visionmod_mace/item/fixture"),"Wrong "+context+" sprite "+sprite);
                 // Display transforms include rotation, so a held item's depth may approach its length.
                 check(gui?box.getZsize()<0.1:box.getZsize()>0.18,"Missing mace geometry "+context);
             }
@@ -126,85 +217,95 @@ final class VisionPacksGameTest {
         c.runOnClient(mc->mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         c.waitTicks(10);
         snap(c,"91-gear-front");
-        if(live){
-            c.setScreen(()->s);c.waitTicks(4);
-            tap(c,s.tabX(1)+8,s.bar+7);
-            tap(c,s.slotX(1)+8,s.sub+7);
-            pick(c,s,6);
-            snap(c,"91-vision-maces");
-            tap(c,s.tabX(5)+8,s.bar+7);
-            apply(c,s);
-            check(current.equals(expected.select(MACE,"Glacier")),"Replace downloaded mace only");
-            c.setScreen(()->null);c.waitTicks(12);
-            snap(c,"91-vision-front");
-        }
         c.runOnClient(mc->mc.options.setCameraType(CameraType.FIRST_PERSON));
-        if(live){
-            c.waitTicks(10);
-            snap(c,"91-vision-hand");
-        }
         world.getServer().runCommand("gamemode creative @p");
         c.setScreen(()->s);c.waitTicks(4);
-        tap(c,s.sourceX(live?0:2)+7,s.y+19);
-        pick(c,s,1);
+        var nextArmor=live?catalog("minimal-armor-countxd"):OTHER;
+        var nextInventory=live?catalog("transparent-gui-and-hud"):ALT;
+        pick(c,s,nextArmor);
         snap(c,"92-gear-other-armor");
         tap(c,s.tabX(4)+8,s.bar+7);
-        pick(c,s,1);
+        pick(c,s,nextInventory);
         snap(c,"93-gear-other-inventory");
         apply(c,s);
+        check(current.equals(expected.select(ARMOR,nextArmor).select(INVENTORY,nextInventory)),"Replaced other choices");
         c.runOnClient(mc->{
-            for(var slot:List.of(INVENTORY,ARMOR)){
-                for(var id:slot.files.subList(0,slot==ARMOR?2:1)){
-                    var src=mc.getResourceManager().getResource(id).orElseThrow().sourcePackId();
-                    check(src.equals(slot==ARMOR?"visionmod:armor":"visionmod:inventory"),"Wrong "+id+" from "+src);
-                }
-            }
+            verifySection(mc,ARMOR);
+            verifySection(mc,INVENTORY);
         });
         var mixed=current;
         tap(c,s.x+110,s.y+s.h-20);
         apply(c,s);
         check(current.equals(mixed.select(INVENTORY,"")),"Restore inventory only");
     }
-    private static void localMaces(ClientGameTestContext c,VisionPacksScreen s)throws IOException{
-        var dir=c.computeOnClient(Minecraft::getResourcePackDirectory);
-        var style=builtin("Jade");
-        for(String name:List.of("z-flat","z-held")){
-            var pack=Files.createDirectory(dir.resolve(name));
-            Files.writeString(pack.resolve("pack.mcmeta"),
-                "{\"pack\":{\"description\":\"Test\",\"min_format\":75,\"max_format\":75}}");
-            // No pack.png. The model-only pack also has no GUI mace sprite.
-            for(String file:name.equals("z-flat")?List.of("textures/item/mace.png"):
-                    List.of("items/mace.json","models/item/vision_mace.json","textures/item/vision_mace.png")){
-                var out=pack.resolve("assets/minecraft/"+file);
-                Files.createDirectories(out.getParent());
-                Files.write(out,style.get(Identifier.withDefaultNamespace(file)));
-            }
-        }
-        tap(c,s.x+s.w-35,s.sub+7);
+    private static void localMaces(ClientGameTestContext c,VisionPacksScreen s){
         tap(c,s.tabX(1)+8,s.bar+7);
         tap(c,s.slotX(1)+8,s.sub+7);
         var before=current;
-        for(int i:List.of(2,3)){
-            pick(c,s,i);
+        for(var key:List.of(OTHER,HELD)){
+            pick(c,s,key);
             apply(c,s);
-            check(current.equals(before.select(MACE,i==2?"file/z-flat":"file/z-held")),"Local mace "+current);
+            check(current.equals(before.select(MACE,key)),"Local mace "+current);
             c.runOnClient(mc->{
                 var state=new ItemStackRenderState();
                 mc.getItemModelResolver().updateForLiving(state,new ItemStack(Items.MACE),ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,mc.player);
                 var sprite=maceSprite(state);
-                check(sprite.equals(i==2?"item/mace":"item/visionmod_mace/item/vision_mace"),"Old geometry or missing model "+sprite);
-                if(i==2)check(Arrays.equals(image(mc,MACE),style.get(MACE.files.getFirst())),"Flat icon missing");
+                check(sprite.equals(key.equals(OTHER)?"item/mace":"item/visionmod_mace/item/fixture"),"Old geometry or missing model "+sprite);
+                if(key.equals(OTHER))check(Arrays.equals(image(mc,MACE),image(mc,SWORD)),"Flat icon missing");
             });
         }
+    }
+    // Optionally replay a previous verified download offline in the isolated client.
+    private static void cachedPacks(ClientGameTestContext c,VisionPacksScreen s,TestSingleplayerContext world,Path cache)throws Exception{
+        var dir=c.computeOnClient(Minecraft::getResourcePackDirectory);
+        for(var pack:PackLibrary.catalog()){
+            try(var input=Files.newInputStream(cache.resolve(pack.filename()))){
+                pack.install(input,dir);
+            }
+        }
+        tap(c,s.tabX(0)+7,s.bar+7);
+        tap(c,s.sourceX(1)+7,s.y+19);
+        tap(c,s.x+s.w-35,s.sub+7);
+        tap(c,s.sourceX(0)+7,s.y+19);
+        tap(c,s.tabX(2)+8,s.bar+7);
+        pick(c,s,catalog("sharpless-pvp"));
+        snap(c,"94-blocks");
+        tap(c,s.tabX(4)+8,s.bar+7);
+        pick(c,s,catalog("default-dark-mode"));
+        tap(c,s.tabX(5)+8,s.bar+7);
+        pick(c,s,catalog("minimal-armor-countxd"));
+        tap(c,s.tabX(1)+8,s.bar+7);
+        tap(c,s.slotX(1)+8,s.sub+7);
+        pick(c,s,catalog("amazing-mace-3d"));
+        apply(c,s);
+        check(current.base().isEmpty()&&current.overrides().size()==4,"Cached pack combination "+current);
+        c.runOnClient(mc->{
+            verifySection(mc,INVENTORY);
+            verifySection(mc,ARMOR);
+            var state=new ItemStackRenderState();
+            mc.getItemModelResolver().updateForLiving(state,new ItemStack(Items.MACE),ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,mc.player);
+            check(maceSprite(state).endsWith("/heavy_core"),"Missing Amazing Mace 3D texture "+maceSprite(state));
+        });
+        c.setScreen(()->null);
+        world.getServer().runCommand("gamemode survival @p");
+        c.waitFor(mc->!mc.player.isCreative(),160);
+        c.runOnClient(mc->{mc.gui.getChat().clearMessages(false);mc.getToastManager().clear();});
+        c.waitTicks(16);
+        snap(c,"95-amazing-mace");
+        c.setScreen(()->new InventoryScreen(Minecraft.getInstance().player));
+        snap(c,"96-cached-inventory");
+        world.getServer().runCommand("gamemode creative @p");
+        c.setScreen(()->s);c.waitTicks(4);
+        tap(c,s.x+30,s.y+s.h-20);
+        apply(c,s);
+        check(current.equals(EMPTY),"Reset cached packs");
     }
     static void run(ClientGameTestContext c,TestSingleplayerContext world)throws Exception{
         migration();
         boolean live="1".equals(System.getenv("VISIONMOD_PACK_LIVE"));
         check(current.equals(EMPTY),"Unexpected packs at start");
         var packs=PackLibrary.catalog();
-        check(packs.size()==10&&STYLES.size()==10,"Catalog size");
-        for(String name:STYLES)for(var type:Slot.values())for(var id:type.files)
-            check(builtin(name).containsKey(id),name+" lacks "+id);
+        check(packs.size()>=10,"Popular catalog size");
         int scale=c.computeOnClient(mc->mc.options.guiScale().get());
         c.runOnClient(mc->mc.options.guiScale().set(2));
         var stone=Identifier.withDefaultNamespace("textures/block/stone.png");
@@ -225,11 +326,11 @@ final class VisionPacksGameTest {
             // it, without a prior bulk download or a second click.
             tap(c,s.tabX(1)+8,s.bar+7);
             tap(c,s.slotX(1)+8,s.sub+7);
-            pick(c,s,0);
-            c.waitFor(mc->mc.getResourcePackRepository().isAvailable(packs.get(2).id()),1000);
+            pick(c,s,catalog("mace-but-3d-resourcepack"));
+            c.waitFor(mc->mc.getResourcePackRepository().isAvailable(catalog("mace-but-3d-resourcepack")),1000);
             c.waitTicks(4);
             apply(c,s);
-            check(current.equals(EMPTY.select(MACE,packs.get(2).id())),"One-click 3D download");
+            check(current.equals(EMPTY.select(MACE,catalog("mace-but-3d-resourcepack"))),"One-click 3D download");
             c.runOnClient(mc->{
                 var state=new ItemStackRenderState();
                 mc.getItemModelResolver().updateForLiving(state,new ItemStack(Items.MACE),ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,mc.player);
@@ -239,63 +340,58 @@ final class VisionPacksGameTest {
             apply(c,s);
             tap(c,s.tabX(0)+7,s.bar+7);
             tap(c,s.x+s.w-35,s.sub+7);
-            c.waitFor(mc->packs.stream().allMatch(p->mc.getResourcePackRepository().isAvailable(p.id())),1400);
+            c.waitFor(mc->packs.stream().allMatch(p->mc.getResourcePackRepository().isAvailable(p.id())),3200);
             c.runOnClient(mc->{
                 for(var p:packs)check(mc.getResourcePackRepository().getPack(p.id()).getCompatibility().isCompatible(),p.name());
             });
-            snap(c,"80-installed");
-            pick(c,s,0);
-            tap(c,s.tabX(1)+8,s.bar+7);
-            snap(c,"81-pvp-swords");
-            pick(c,s,1);
-            tap(c,s.slotX(1)+8,s.sub+7);
-            pick(c,s,1);
-            snap(c,"82-maces");
+            snapPages(c,s,"80-installed");
         }else{
-            // A real ZIP opened via the vanilla pack repository, in the isolated test instance.
-            var path=c.computeOnClient(mc->mc.getResourcePackDirectory().resolve("test-ember.zip"));
-            try(var in=VisionPacks.class.getResourceAsStream("/visionmod/packs/Ember.zip")){Files.copy(in,path);}
-            try(var in=VisionPacks.class.getResourceAsStream("/visionmod/packs/Glacier.zip")){
-                Files.copy(in,path.resolveSibling("test-glacier.zip"));
-            }
-            tap(c,s.sourceX(2)+7,s.y+19);
-            tap(c,s.x+s.w-35,s.sub+7);
-            pick(c,s,0);
+            fixtures(c.computeOnClient(Minecraft::getResourcePackDirectory));
             tap(c,s.sourceX(1)+7,s.y+19);
-            tap(c,s.tabX(1)+8,s.bar+7);
-            pick(c,s,4);
-            tap(c,s.slotX(1)+8,s.sub+7);
-            pick(c,s,1);
+            tap(c,s.x+s.w-35,s.sub+7);
         }
-        tap(c,s.sourceX(1)+7,s.y+19);
+        var base=live?catalog("marlowww-plus"):BASE;
+        var sword=live?catalog("short-pvp-swords"):OTHER;
+        var mace=live?catalog("mace-fusion"):ALT;
+        var blocks=live?catalog("pvp"):OTHER;
+        var external=live?catalog("lumin16x"):ALT;
+        pick(c,s,base);
+        tap(c,s.tabX(1)+8,s.bar+7);
+        snapPages(c,s,"81-pvp-swords");
+        pick(c,s,sword);
+        tap(c,s.slotX(1)+8,s.sub+7);
+        pick(c,s,mace);
+        snapPages(c,s,"82-maces");
         tap(c,s.tabX(2)+8,s.bar+7);
         check(s.slot==BLOCKS,"Block tab");
-        tap(c,s.cardX(6)+s.cw/3,s.cardY(6)+s.ch/3);
-        tap(c,s.cardX(7)+2*s.cw/3,s.cardY(7)+2*s.ch/3);
-        snap(c,"83-pack-blocks");
+        int first=show(c,s,external);
+        tap(c,s.cardX(first)+s.cw/3,s.cardY(first)+s.ch/3);
+        int second=show(c,s,blocks);
+        tap(c,s.cardX(second)+2*s.cw/3,s.cardY(second)+2*s.ch/3);
+        snapPages(c,s,"83-pack-blocks");
         check(current.equals(EMPTY),"Choice leaked before apply");
         apply(c,s);
-        check(current.base().equals(live?packs.get(0).id():"file/test-ember.zip")&&current.overrides().size()==3&&current.forSlot(BLOCKS).equals("Amethyst"),
+        check(current.equals(EMPTY.select(null,base).select(SWORD,sword).select(MACE,mace).select(BLOCKS,blocks)),
             "Mixed pack state "+current);
         c.runOnClient(mc->{
-            builtin("Amethyst").forEach((id,data)->{
-                if(isBlockTexture(id))check(Arrays.equals(image(mc,id),data),"Wrong block "+id);
-            });
             check(selected.equals(List.copyOf(mc.getResourcePackRepository().getSelectedIds())),"Modified vanilla list");
             if(live){
                 check(mc.getResourceManager().getResource(Identifier.withDefaultNamespace("models/item/mace_spike.json")).isPresent(),"Missing 3D mace");
-                check(current.forSlot(SWORD).equals(packs.get(1).id()),"PvP swords");
             }else{
-                check(Arrays.equals(image(mc,PEARL),builtin("Ember").get(PEARL.files.getFirst())),"Whole ZIP missing");
-                check(Arrays.equals(image(mc,SWORD),builtin("Jade").get(SWORD.files.getFirst())),"Mixed sword missing");
-                check(Arrays.equals(image(mc,MACE),builtin("Sakura").get(MACE.files.getFirst())),"Mixed mace missing");
+                check(mc.getResourceManager().getResource(PEARL.files.getFirst()).orElseThrow().sourcePackId().equals(BASE),"Whole ZIP missing");
+                check(Arrays.equals(image(mc,SWORD),image(mc,stone)),"Mixed sword missing");
+                check(!Arrays.equals(image(mc,MACE),image(mc,PEARL)),"Mixed mace missing");
             }
         });
+        tap(c,s.sourceX(0)+7,s.y+19);
+        tap(c,s.tabX(0)+7,s.bar+7);
         c.getInput().resizeWindow(640,480);c.waitTicks(3);
+        var last=c.computeOnClient(mc->s.keys().getLast());
+        show(c,s,last);
         snap(c,"84-pack-compact");
-        check(s.page==1,"Resized grid should keep the selected set visible");
-        tap(c,s.x+s.w-144,s.y+s.h-18);
-        check(s.page==0,"Manual pagination on the block tab");
+        check(s.page>0,"Expected paged catalog at compact size");
+        show(c,s,c.computeOnClient(mc->s.keys().getFirst()));
+        check(s.page==0,"Manual pagination on the catalog");
         c.setScreen(()->null);
         world.getServer().runCommand("tp @p 0 -60 24 0 15");
         c.waitFor(mc->mc.player.getZ()>23&&mc.level.hasChunkAt(new net.minecraft.core.BlockPos(0,-60,28)),180);
@@ -317,9 +413,9 @@ final class VisionPacksGameTest {
         snap(c,"85-pack-world");
         c.setScreen(()->s);c.waitTicks(3);
         var before=current;
-        tap(c,s.sourceX(live?0:2)+10,s.y+19);
-        var external=live?packs.getLast().id():"file/test-glacier.zip";
-        pick(c,s,live?5:1);
+        tap(c,s.sourceX(live?0:1)+10,s.y+19);
+        tap(c,s.tabX(2)+8,s.bar+7);
+        pick(c,s,external);
         snap(c,"86-pack-external");
         apply(c,s);
         check(current.equals(before.select(BLOCKS,external)),"Block set changed other choices "+current);
@@ -341,13 +437,12 @@ final class VisionPacksGameTest {
         check(current.equals(before.select(BLOCKS,"")),"Restore base blocks only");
         gear(c,s,world,live);
         if(!live)localMaces(c,s);
-        if(live){
+        if(live&&!"1".equals(System.getenv("VISIONMOD_PACK_MIX_ONLY"))){
             tap(c,s.sourceX(0)+10,s.y+19);
             tap(c,s.tabX(0)+7,s.bar+7);
-            for(int i=0;i<packs.size();i++){
-                pick(c,s,i);
+            for(var p:packs){
+                pick(c,s,p.id());
                 apply(c,s);
-                var p=packs.get(i);
                 c.runOnClient(mc->{
                     check(current.base().equals(p.id())&&current.overrides().isEmpty(),"Apply full "+p.name());
                     check(mc.getResourceManager().listPacks().anyMatch(a->a.packId().equals(p.id())),"Missing pack "+p.name());
@@ -363,6 +458,8 @@ final class VisionPacksGameTest {
         tap(c,s.x+30,s.y+s.h-20);
         apply(c,s);
         check(current.equals(EMPTY)&&Arrays.equals(original,c.computeOnClient(mc->image(mc,stone))),"Reset");
+        String cache=System.getenv("VISIONMOD_PACK_CACHE");
+        if(!live&&cache!=null)cachedPacks(c,s,world,Path.of(cache));
         c.setScreen(()->null);
         world.getServer().runCommand("clear @p");
         world.getServer().runCommand("fill -2 -60 28 2 -60 28 minecraft:air");

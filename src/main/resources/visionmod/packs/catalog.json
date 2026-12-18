@@ -1,10 +1,94 @@
 [
   {
+    "name": "Default Dark Mode",
+    "subject": "Тёмная классика",
+    "author": "nebulr",
+    "project": "default-dark-mode",
+    "downloads": 8811972,
+    "slots": [
+      "INVENTORY"
+    ],
+    "version": "UflVO4Z8",
+    "size": 754894,
+    "url": "https://cdn.modrinth.com/data/6SLU7tS5/versions/UflVO4Z8/Default-Dark-Mode-1.21.11-2026.12.0.zip",
+    "sha512": "3d9310bdf7d1d9bb592311bb2fcde687cb45bf8af82050e71b6bd07ecfe4c599e483e19519782f60b248d22bc3f68a30b46661ca02424706dee1921de5d8ede1"
+  },
+  {
+    "name": "PvP Swords",
+    "subject": "Короткие мечи",
+    "author": "achrp",
+    "project": "short-pvp-swords",
+    "downloads": 931513,
+    "slots": [
+      "SWORD"
+    ],
+    "version": "2OVvYAK5",
+    "size": 4765,
+    "url": "https://cdn.modrinth.com/data/BpaObV8j/versions/2OVvYAK5/shorterswords.zip",
+    "sha512": "20dff3a26cae2c20afd1b65ad8cf1017b6eaeb821d2c3621f1918a2e135bf65e755d056c530cf91a5a4f04bdd057050af1507df47688fef848710c4365cf88c4"
+  },
+  {
+    "name": "Mace but 3D",
+    "subject": "3D-булава в руке",
+    "author": "Volery",
+    "project": "mace-but-3d-resourcepack",
+    "downloads": 873052,
+    "slots": [
+      "MACE"
+    ],
+    "version": "awf1UkmW",
+    "size": 66087,
+    "url": "https://cdn.modrinth.com/data/r9aFsDLk/versions/awf1UkmW/macebut3d-1.0.1.zip",
+    "sha512": "6a45a69208638bb373718c4a7b8d2ea90208d938db11e8df1b697313f79ea8f3ed494ccda64cb1f22ccdeedb20b2a4c6fd780e0d3f296e0245bea51675282dbe"
+  },
+  {
+    "name": "Mace Fusion",
+    "subject": "Булава с шипами",
+    "author": "OrkaMC",
+    "project": "mace-fusion",
+    "downloads": 686667,
+    "slots": [
+      "MACE"
+    ],
+    "version": "Z3JtFYNf",
+    "size": 9475,
+    "url": "https://cdn.modrinth.com/data/8262nqZo/versions/Z3JtFYNf/Mace%20Fusion%203.zip",
+    "sha512": "fee55f0af595354604a782c2eb3887fdce8ad2e6b7e29e78819233a1d14397027c57e12c9a73522a31d6df17a051505cb238e20e630a86b298f3fb2caf4968db"
+  },
+  {
+    "name": "Transparent GUI",
+    "subject": "Прозрачные окна",
+    "author": "VirxEC",
+    "project": "transparent-gui-and-hud",
+    "downloads": 667306,
+    "slots": [
+      "INVENTORY"
+    ],
+    "version": "Kf31qvyA",
+    "size": 130250,
+    "url": "https://cdn.modrinth.com/data/CpA767Rl/versions/Kf31qvyA/TransparentGUI-1.21.X-R1.4.zip",
+    "sha512": "37e2c119b839b44f87d6fa7c7641fe5d8773f49935347b185f2672a60d8554d72538275633526a01bedf343a0ccb0aaa9bfff0355984d1e3f573008ac65f7a5b"
+  },
+  {
+    "name": "Amazing Mace 3D",
+    "subject": "Объёмная булава",
+    "author": "spunkyinsaan",
+    "project": "amazing-mace-3d",
+    "downloads": 535938,
+    "slots": [
+      "MACE"
+    ],
+    "version": "lrIYRbFr",
+    "size": 109082,
+    "url": "https://cdn.modrinth.com/data/8fds9qyj/versions/lrIYRbFr/Amazing%20Mace%203D.zip",
+    "sha512": "fb8e084ba709e942ea2c437fcac87762349a601c87ad600d7c141d418f04299321a4b0f9a0b14080cc740a1637ecb132b40e997dbd7f3b670cf24dbe2ea787d0"
+  },
+  {
     "name": "Marlowww+",
     "subject": "Кристаллы и мечи",
     "author": "KhayHank",
     "project": "marlowww-plus",
-    "downloads": 513481,
+    "downloads": 515829,
     "slots": [
       "SWORD",
       "AXE",
@@ -23,53 +107,11 @@
     "sha512": "37fc7c69d2c6f405aaaa31bcfb77fb207c1bebb0b3e1fcec1fa2418e1795822a6ed447f8ac7462b29a4443845357623520b8757c7f6d1220dfe34838bcce30de"
   },
   {
-    "name": "PvP Swords",
-    "subject": "Короткие мечи",
-    "author": "achrp",
-    "project": "short-pvp-swords",
-    "downloads": 927588,
-    "slots": [
-      "SWORD"
-    ],
-    "version": "2OVvYAK5",
-    "size": 4765,
-    "url": "https://cdn.modrinth.com/data/BpaObV8j/versions/2OVvYAK5/shorterswords.zip",
-    "sha512": "20dff3a26cae2c20afd1b65ad8cf1017b6eaeb821d2c3621f1918a2e135bf65e755d056c530cf91a5a4f04bdd057050af1507df47688fef848710c4365cf88c4"
-  },
-  {
-    "name": "Mace but 3D",
-    "subject": "3D-булава в руке",
-    "author": "Volery",
-    "project": "mace-but-3d-resourcepack",
-    "downloads": 872014,
-    "slots": [
-      "MACE"
-    ],
-    "version": "awf1UkmW",
-    "size": 66087,
-    "url": "https://cdn.modrinth.com/data/r9aFsDLk/versions/awf1UkmW/macebut3d-1.0.1.zip",
-    "sha512": "6a45a69208638bb373718c4a7b8d2ea90208d938db11e8df1b697313f79ea8f3ed494ccda64cb1f22ccdeedb20b2a4c6fd780e0d3f296e0245bea51675282dbe"
-  },
-  {
-    "name": "Mace Fusion",
-    "subject": "Булава с шипами",
-    "author": "OrkaMC",
-    "project": "mace-fusion",
-    "downloads": 683777,
-    "slots": [
-      "MACE"
-    ],
-    "version": "Z3JtFYNf",
-    "size": 9475,
-    "url": "https://cdn.modrinth.com/data/8262nqZo/versions/Z3JtFYNf/Mace%20Fusion%203.zip",
-    "sha512": "fee55f0af595354604a782c2eb3887fdce8ad2e6b7e29e78819233a1d14397027c57e12c9a73522a31d6df17a051505cb238e20e630a86b298f3fb2caf4968db"
-  },
-  {
     "name": "PvP Scroutopia",
     "subject": "Crystal и Sword",
     "author": "Scroutop",
     "project": "pvp",
-    "downloads": 500712,
+    "downloads": 502014,
     "slots": [
       "SWORD",
       "AXE",
@@ -86,11 +128,57 @@
     "sha512": "7ddb95a082f4143aebb3571d2aaf4c14a89edc47d8e95476ca4a359660a686b9ae7f48b730f2fc44dfda6604fcc5406a8171a26848b8a5a4ae95e9a54b1dccbc"
   },
   {
+    "name": "My Minimal Armor",
+    "subject": "Минимум брони",
+    "author": "CountXD",
+    "project": "minimal-armor-countxd",
+    "downloads": 427300,
+    "slots": [
+      "ARMOR"
+    ],
+    "version": "bT3ZOKe1",
+    "size": 97386,
+    "url": "https://cdn.modrinth.com/data/BBx79tDa/versions/bT3ZOKe1/my-minimal-armor-1.21.11-v1.4.zip",
+    "sha512": "5eec5503221753ed138554e1d65f747454bc1b3c1751682669c191956f657805813be9563afbe7a4202ee9d7f083d8500a7deaeac147ed610db5bee034b8eba5"
+  },
+  {
+    "name": "Knight Armor",
+    "subject": "Рыцарские доспехи",
+    "author": "Spryzeen",
+    "project": "spryzeens-knight-armor",
+    "downloads": 382050,
+    "slots": [
+      "ARMOR"
+    ],
+    "version": "VZs5wyOV",
+    "size": 68690,
+    "url": "https://cdn.modrinth.com/data/EwJHG2NA/versions/VZs5wyOV/%21%C2%A7bKnightArmor.zip",
+    "sha512": "5c66ef86af6032dba0a740acd8023532217926536da39fa3247bc70e8be780673fba5ce0acc001658b06462690a6ba80dde88479966c458994a1dd871e8abd8c"
+  },
+  {
+    "name": "Fine Armory",
+    "subject": "Броня и оружие",
+    "author": "bebebea_loste",
+    "project": "fine-armoury",
+    "downloads": 336633,
+    "slots": [
+      "ARMOR",
+      "SWORD",
+      "AXE",
+      "PICK",
+      "MACE"
+    ],
+    "version": "rGNW4u8E",
+    "size": 85871,
+    "url": "https://cdn.modrinth.com/data/H0Q0y5Fn/versions/rGNW4u8E/Fine%20Armoury%20v1.8.zip",
+    "sha512": "d298dec421c19f2f6dd329daaabc502b2e87f27689c11692e2a7ecc40ce49ca861e317dc320f8da88708ecd818642a36a97376043dc56f6d4d35d90761d06690"
+  },
+  {
     "name": "Swight",
     "subject": "Топоры и мечи",
     "author": "KhayHank",
     "project": "axe-pvp-texure-pack",
-    "downloads": 239520,
+    "downloads": 240932,
     "slots": [
       "SWORD",
       "AXE",
@@ -106,7 +194,7 @@
     "subject": "Перлы и кристаллы",
     "author": "Kreklins",
     "project": "kreklinokpackpvp",
-    "downloads": 187914,
+    "downloads": 189481,
     "slots": [
       "SWORD",
       "AXE",
@@ -129,7 +217,7 @@
     "subject": "Булава и копья",
     "author": "ArshuPac",
     "project": "pvp-texture-pack",
-    "downloads": 183338,
+    "downloads": 184204,
     "slots": [
       "MACE",
       "CRYSTAL",
@@ -142,11 +230,75 @@
     "sha512": "59bfcd4bd5262153dd1ff5507ed7e72e77b9538ec973f369e524feee39ffd030862d10800a8a5ee0c3e5852694e1065c12692a94fe3933b7b3e6d5871082f8e2"
   },
   {
+    "name": "Bare Bones X PvP",
+    "subject": "Мечи и броня",
+    "author": "phonextox1",
+    "project": "bare-bones-x-pvp-pack",
+    "downloads": 130634,
+    "slots": [
+      "SWORD",
+      "MACE",
+      "AXE",
+      "PICK",
+      "APPLE",
+      "BLOCKS",
+      "INVENTORY",
+      "ARMOR"
+    ],
+    "version": "H7rvtg7S",
+    "size": 2745363,
+    "url": "https://cdn.modrinth.com/data/wqDYvUus/versions/H7rvtg7S/Bare%20Bones%20X%20PvP%203.0.zip",
+    "sha512": "0662165a90dcce37ce49627508f21b867aab65ddf2b73765b4bc194f63b5cefa75a4752f7cbb48636255da98b55a670641ba811db83f79c10e766534ebcec404"
+  },
+  {
+    "name": "Lavander Crystal",
+    "subject": "Фиолетовый CPvP",
+    "author": "Upwqrd",
+    "project": "lavander-crystal-pvp-resourcepack",
+    "downloads": 113252,
+    "slots": [
+      "SWORD",
+      "MACE",
+      "AXE",
+      "PICK",
+      "PEARL",
+      "TOTEM",
+      "APPLE",
+      "CRYSTAL",
+      "BLOCKS",
+      "INVENTORY",
+      "ARMOR"
+    ],
+    "version": "DXUTThqA",
+    "size": 3455372,
+    "url": "https://cdn.modrinth.com/data/KraPDiLv/versions/DXUTThqA/Lavander%201.21.11.zip",
+    "sha512": "66cbbc97b54627f7ab734bd1a710ef623d2585f9aa537dfea82dd88f90470388f57ba1c338d9639377b1b961253e836edd2e4e014ef3679e8c6165ae27d76692"
+  },
+  {
+    "name": "Sharpless PvP",
+    "subject": "Чистые текстуры",
+    "author": "igorsta150",
+    "project": "sharpless-pvp",
+    "downloads": 57915,
+    "slots": [
+      "SWORD",
+      "AXE",
+      "PICK",
+      "BLOCKS",
+      "INVENTORY",
+      "ARMOR"
+    ],
+    "version": "BnKLMMWa",
+    "size": 4522964,
+    "url": "https://cdn.modrinth.com/data/6lP6Bk1L/versions/BnKLMMWa/sharpless%20pvp%20%5B1.21.9-11%5D%20v1.1.1.zip",
+    "sha512": "d3f32f5d4b31003885529fabec74ea078d5062b1829f9b850c5d5dbdc84e7a2535ad8253d7a2dc43fc8405f632e82dcc294d1543fbb93ab37eb5022a480dc37c"
+  },
+  {
     "name": "Bow 16x",
     "subject": "Мечи и заряды",
     "author": "zir",
     "project": "bow16x",
-    "downloads": 45214,
+    "downloads": 45406,
     "slots": [
       "SWORD",
       "MACE",
@@ -165,11 +317,36 @@
     "sha512": "518956807b2003023bf1cc232140fc12bc27e380fd887a23320aa176d9a22704308d4ffde220fb838d1c61043bcbb1d5c5f0fa19570a56807a1d93c94aecd1b1"
   },
   {
+    "name": "AZURYX 16x",
+    "subject": "Неоновый PvP",
+    "author": "PocialJ",
+    "project": "azuryx-pvp",
+    "downloads": 34714,
+    "slots": [
+      "SWORD",
+      "MACE",
+      "AXE",
+      "PICK",
+      "PEARL",
+      "WIND",
+      "TOTEM",
+      "APPLE",
+      "CRYSTAL",
+      "BLOCKS",
+      "INVENTORY",
+      "ARMOR"
+    ],
+    "version": "VjOgBKQV",
+    "size": 1959881,
+    "url": "https://cdn.modrinth.com/data/nwRvUms3/versions/VjOgBKQV/%21%20AZURYX%20PvP%20%5BNeon%2016x%5D%201.21.9%2B.zip",
+    "sha512": "40b49729d3b422e8a4ddce2d29ec5caab5be7572d8eaa67416cde3ec5527c11fbd352d03c56be3f34f684402d55e562d25d7e1f4acf12301e2299a4b4f747d09"
+  },
+  {
     "name": "Lumin 16x",
     "subject": "Мечи и блоки",
     "author": "FirestormFMD",
     "project": "lumin16x",
-    "downloads": 34507,
+    "downloads": 34644,
     "slots": [
       "SWORD",
       "AXE",
