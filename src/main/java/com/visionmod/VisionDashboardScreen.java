@@ -2,7 +2,6 @@ package com.visionmod;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -21,7 +20,7 @@ import java.util.function.BooleanSupplier;
  * The dashboard deliberately reuses existing module toggles/settings so that
  * a visual refresh does not silently reset the user's configurations.
  */
-public final class VisionDashboardScreen extends Screen {
+public final class VisionDashboardScreen extends VisionMenuScreen {
     record Module(int category, String title, String info, int binding,
                           BooleanSupplier enabled, Runnable toggle, Runnable options) { }
 
@@ -154,7 +153,7 @@ public final class VisionDashboardScreen extends Screen {
             ()->VisionAdvanced.pearlClutch,()->{VisionAdvanced.pearlClutch=!VisionAdvanced.pearlClutch;VisionAdvanced.save();},null));
         m.add(new Module(COMBAT,"Crystal Optimizer","Ускоренное размещение кристаллов при удержании ПКМ",VisionHotkeys.CRYSTAL_OPTIMIZER,
             ()->VisionAdvanced.crystalOptimizer,()->{VisionAdvanced.crystalOptimizer=!VisionAdvanced.crystalOptimizer;VisionAdvanced.save();},null));
-        filter(m,VISUAL,HITBOXES,"Hitboxes · игроки, животные и другие группы",VisionHotkeys.HITBOXES,VisionFilter.HITBOXES);
+        filter(m,VISUAL,HITBOXES,"Hitboxes · цвет рамки, игроки и животные",VisionHotkeys.HITBOXES,VisionFilter.HITBOXES);
         filter(m,TOOLS,NO_INTERACT,"Пропуск ПКМ по сундукам, верстакам и другим блокам",VisionHotkeys.NO_INTERACT,VisionFilter.NO_INTERACT);
         return List.copyOf(m);
     }
@@ -328,7 +327,6 @@ public final class VisionDashboardScreen extends Screen {
         page=Math.min(page,maxPage(filtered()));
         VisionMenuSession.entered(this);
     }
-    @Override public void renderBackground(GuiGraphics g,int mx,int my,float delta) {}
     private int accent(){return VisionMenuTheme.CYAN;}
     private static boolean inside(double mx,double my,int x,int y,int w,int h){return mx>=x&&my>=y&&mx<x+w&&my<y+h;}
     private static void round(GuiGraphics g,int x,int y,int w,int h,int r,int color){VisionGuiTheme.round(g,x,y,w,h,r,color);}
@@ -353,10 +351,9 @@ public final class VisionDashboardScreen extends Screen {
     private int cardWidth(){return layout.cardWidth();}
     private int maxPage(List<Module> m){return Math.max(0,(m.size()-1)/cardsPerPage);}
 
-    @Override public void render(GuiGraphics g,int mx,int my,float delta){
+    @Override protected void renderMenu(GuiGraphics g,int mx,int my,float delta){
         long now=System.nanoTime();
         float approach=motion.begin(now);
-        VisionGuiTheme.backdrop(g,width,height);
         search.visible=details==null && modal==0;
         search.active=search.visible;
         if (!search.visible) {
@@ -374,16 +371,20 @@ public final class VisionDashboardScreen extends Screen {
         g.fill(left+1,top+banner,left+sidebar,top+banner+12,VisionGuiTheme.RAIL);
         g.fill(left+sidebar,top+banner,left+sidebar+1,top+h-12,VisionGuiTheme.BORDER);
         VisionGuiTheme.skyline(g,left,top,w,banner);
-        int logo=layout.dense()?21:34;
+        int logo=layout.dense() || !layout.showWordmark()?21:34;
         VisionGuiTheme.mark(g,left+15,top+(banner-logo)/2,logo);
-        g.pose().pushMatrix();
-        g.pose().translate(left+logo+21,top+banner/2-(layout.dense()?6:15));
-        float zoom=layout.dense()?1.2f:1.75f;
-        g.pose().scale(zoom,zoom);
-        VisionFonts.heading(g,font,"VISION",0,0,70,WHITE);
-        g.pose().popMatrix();
-        if(!layout.dense())VisionFonts.draw(g,font,"2.0   /   OPEN BETA",left+logo+22,top+banner/2+8,0xFFDEDAFF);
+        if(layout.showWordmark()){
+            g.pose().pushMatrix();
+            g.pose().translate(left+logo+21,top+banner/2-(layout.dense()?6:15));
+            float zoom=layout.dense()?1.2f:1.75f;
+            g.pose().scale(zoom,zoom);
+            VisionFonts.heading(g,font,"VISION",0,0,70,WHITE);
+            g.pose().popMatrix();
+            if(!layout.dense())VisionFonts.draw(g,font,"2.0   /   OPEN BETA",left+logo+22,top+banner/2+8,0xFFDEDAFF);
+        }
         String tooltip=renderNavigation(g,mx,my,approach);
+        drawScale(g,mx,my);
+        if(overScale(mx,my))tooltip="Масштаб меню · Ctrl + колесо · Нажми на % для сброса";
         int sx=left+layout.searchLeft(),sw=layout.searchWidth(),sy=top+layout.searchTop(),sh=layout.searchHeight();
         float focus=motion.light(sx,sy,search.isFocused()||inside(mx,my,sx,sy,sw,sh));
         round(g,sx-1,sy-1,sw+2,sh+2,9,VisionGuiTheme.tint(0xFF4A4766,focus*.82f));
@@ -428,11 +429,40 @@ public final class VisionDashboardScreen extends Screen {
         }
         String footerTooltip=renderFooter(g,mx,my,modules);if(footerTooltip!=null)tooltip=footerTooltip;
         VisionGuiTheme.branding(g,font,left,top,w,h);
-        super.render(g,mx,my,delta);
+        super.renderMenu(g,mx,my,delta);
         if(tooltip==null){hoverLabel="";hoverStarted=now;}
         else{
             if(!tooltip.equals(hoverLabel)){hoverLabel=tooltip;hoverStarted=now;}
             if(now-hoverStarted>350_000_000L)VisionGuiTheme.tooltip(g,font,tooltip,mx,my,width,height);
+        }
+    }
+    private boolean overScale(double mx,double my){
+        return inside(mx,my,left+layout.scaleLeft(),top+layout.searchTop(),layout.scaleWidth(),layout.searchHeight());
+    }
+    private int scalePart(double mx){
+        double x=mx-left-layout.scaleLeft();
+        return x<layout.scaleButton() ? -1 : x>=layout.scaleWidth()-layout.scaleButton() ? 1 : 0;
+    }
+    private void drawScale(GuiGraphics g,int mx,int my){
+        int x=left+layout.scaleLeft(),y=top+layout.searchTop(),w=layout.scaleWidth(),h=layout.searchHeight();
+        int bw=layout.scaleButton(),cy=y+h/2,percent=VisionAppearance.menuScale.percent();
+        boolean over=overScale(mx,my);
+        round(g,x-1,y-1,w+2,h+2,9,VisionGuiTheme.tint(0xFF4A4766,motion.light(x,y,over)*.82f));
+        round(g,x,y,w,h,8,0xFF18182B);
+        for(int direction=-1;direction<=1;direction++){
+            int bx=direction<0?x:direction>0?x+w-bw:x+bw;
+            int width=direction==0?w-bw*2:bw,cx=bx+width/2;
+            boolean enabled=direction<0 ? percent>MenuScale.MIN : percent<MenuScale.MAX;
+            boolean hover=enabled && over && scalePart(mx)==direction;
+            float light=motion.light(bx+2,y+2,hover);
+            if(light>.005f)round(g,bx+2,y+2,width-4,h-4,6,VisionGuiTheme.tint(0xFF18182B,.28f*light));
+            if(direction==0){
+                VisionFonts.centered(g,font,percent+"%",cx,cy-4,enabled?accent():WHITE);
+            }else{
+                int ink=enabled?WHITE:VisionGuiTheme.FAINT;
+                round(g,cx-5,cy-1,10,2,1,ink);
+                if(direction>0)round(g,cx-1,cy-5,2,10,1,ink);
+            }
         }
     }
     private String renderNavigation(GuiGraphics g,int mx,int my,float approach){
@@ -605,7 +635,7 @@ public final class VisionDashboardScreen extends Screen {
         detailPanel=null;
     }
 
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         double mx=e.x(),my=e.y();int b=e.button();
         if (modal!=0) {
             if(b==0&&inside(mx,my,left+w-43,top+8,30,30)){closeDetails();return true;}
@@ -626,13 +656,17 @@ public final class VisionDashboardScreen extends Screen {
             return true;
         }
         if (details!=null) {detailPanel.click(this,mx,my,b);return true;}
+        if(b==0 && overScale(mx,my)){
+            VisionAppearance.changeMenuScale(scalePart(mx));
+            return true;
+        }
         if (b==0 && inside(mx,my,left+layout.closeLeft(),top+layout.closeTop(),layout.closeSize(),layout.closeSize())) {
             onClose();
             return true;
         }
         if(b==0&&inside(mx,my,left+layout.searchLeft(),top+layout.searchTop(),layout.searchWidth(),layout.searchHeight())){
             if(mx>=left+layout.searchLeft()+layout.searchWidth()-24&&!search.getValue().isBlank()){search.setValue("");setFocused(search);search.setFocused(true);return true;}
-            if(inside(mx,my,search.getX(),search.getY(),search.getWidth(),search.getHeight()))return super.mouseClicked(e,doubled);
+            if(inside(mx,my,search.getX(),search.getY(),search.getWidth(),search.getHeight()))return super.menuClicked(e,doubled);
             setFocused(search);search.setFocused(true);return true;
         }
         if(b==0){
@@ -659,20 +693,31 @@ public final class VisionDashboardScreen extends Screen {
             else if(b==2)bind(m.binding,m.title);
             return true;
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
-    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
+    @Override protected boolean menuScrolled(double mx,double my,double horizontal,double vertical){
+        if(vertical!=0 && modal==0 && details==null && (overScale(mx,my) || minecraft.hasControlDown())){
+            VisionAppearance.changeMenuScale(vertical>0?1:-1);
+            return true;
+        }
         if(vertical!=0 && modal==0 && details==null &&
             inside(mx,my,contentX,top+layout.gridTop(),contentW,h-layout.gridTop())){
             page=Math.clamp(page+(vertical<0?1:-1),0,maxPage(filtered()));
             return true;
         }
-        return super.mouseScrolled(mx,my,horizontal,vertical);
+        return super.menuScrolled(mx,my,horizontal,vertical);
     }
     @Override public boolean keyPressed(KeyEvent e){
         if(VisionMenuSession.closeFromKey(this,e))return true;
         if(e.key()==GLFW.GLFW_KEY_ESCAPE&&(details!=null||modal!=0)){closeDetails();return true;}
         if(details!=null||modal!=0)return true;
+        if(e.hasControlDown()){
+            switch(e.key()){
+                case GLFW.GLFW_KEY_MINUS, GLFW.GLFW_KEY_KP_SUBTRACT -> {VisionAppearance.changeMenuScale(-1);return true;}
+                case GLFW.GLFW_KEY_EQUAL, GLFW.GLFW_KEY_KP_ADD -> {VisionAppearance.changeMenuScale(1);return true;}
+                case GLFW.GLFW_KEY_0, GLFW.GLFW_KEY_KP_0 -> {VisionAppearance.changeMenuScale(0);return true;}
+            }
+        }
         if(e.hasControlDown() && e.key()==GLFW.GLFW_KEY_F){
             setFocused(search);
             search.setFocused(true);

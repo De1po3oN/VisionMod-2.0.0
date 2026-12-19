@@ -12,6 +12,7 @@
     "RocketTimerMixin",
     "VisionRenderTypeAccess",
     "VisionTextMixin",
+    "VisionFontAtlasMixin",
     "CameraBlurMixin",
     "NoMovementMixin",
     "LightTextureMixin",

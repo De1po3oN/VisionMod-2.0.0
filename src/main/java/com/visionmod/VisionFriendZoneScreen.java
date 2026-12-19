@@ -95,8 +95,8 @@ public final class VisionFriendZoneScreen extends VisionPanelScreen {
             row.friend() ? VisionGuiTheme.MUTED : VisionGuiTheme.accent());
     }
 
-    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-        if (event.button() != 0) return super.mouseClicked(event, doubled);
+    @Override protected boolean menuClicked(MouseButtonEvent event, boolean doubled) {
+        if (event.button() != 0) return super.menuClicked(event, doubled);
         double mx = event.x(), my = event.y();
         int top = layout.bodyTop(), width = tabWidth();
         if (hit(mx, my, x+16, top, width, 22) || hit(mx, my, x+26+width, top, width, 22)) {
@@ -124,15 +124,15 @@ public final class VisionFriendZoneScreen extends VisionPanelScreen {
             }
             return true;
         }
-        return super.mouseClicked(event, doubled);
+        return super.menuClicked(event, doubled);
     }
 
-    @Override public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+    @Override protected boolean menuScrolled(double mx, double my, double horizontal, double vertical) {
         if (vertical != 0 && lastPage > 0 && hit(mx, my, x+16, listTop(), w-32, rowsPerPage()*ROW_STEP)) {
             page = Math.clamp(page+(vertical < 0 ? 1 : -1), 0, lastPage);
             return true;
         }
-        return super.mouseScrolled(mx, my, horizontal, vertical);
+        return super.menuScrolled(mx, my, horizontal, vertical);
     }
 
     private boolean add(String value) {

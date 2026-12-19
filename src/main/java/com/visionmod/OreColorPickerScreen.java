@@ -87,7 +87,7 @@ public final class OreColorPickerScreen extends VisionPanelScreen {
         if(squareDrag){sat=EffectMath.unit((float)(mx-sx)/(size-1));value=1-EffectMath.unit((float)(my-sy)/(size-1));}
         if(hueDrag)hue=EffectMath.unit((float)(my-sy)/(size-1));update();
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         if(e.button()==0){
             int step=fieldWidth/7;
             for(int i=0;i<COLORS.length;i++)if(hit(e.x(),e.y(),fieldX+i%7*step,sy+96+i/7*18,step,18)){
@@ -95,9 +95,9 @@ public final class OreColorPickerScreen extends VisionPanelScreen {
             }
         }
         if(e.button()==0){squareDrag=hit(e.x(),e.y(),sx,sy,size,size);hueDrag=hit(e.x(),e.y(),hx,sy,12,size);if(squareDrag||hueDrag){pick(e.x(),e.y());return true;}}
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
-    @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy){if(squareDrag||hueDrag){pick(e.x(),e.y());return true;}return super.mouseDragged(e,dx,dy);}
+    @Override protected boolean menuDragged(MouseButtonEvent e,double dx,double dy){if(squareDrag||hueDrag){pick(e.x(),e.y());return true;}return super.menuDragged(e,dx,dy);}
     @Override public void onClose(){if(parent==null)super.onClose();else minecraft.setScreen(parent);}
-    @Override public boolean mouseReleased(MouseButtonEvent e){if(squareDrag||hueDrag){squareDrag=hueDrag=false;return true;}return super.mouseReleased(e);}
+    @Override protected boolean menuReleased(MouseButtonEvent e){if(squareDrag||hueDrag){squareDrag=hueDrag=false;return true;}return super.menuReleased(e);}
 }

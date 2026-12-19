@@ -73,7 +73,7 @@ final class VisionModulePanel {
 
     private String optionLabel() {
         return switch(module.title()) {
-            case VisionDashboardScreen.HITBOXES -> "Кого показывать";
+            case VisionDashboardScreen.HITBOXES -> "Группы и цвет";
             case VisionDashboardScreen.NO_INTERACT -> "Какие блоки пропускать";
             case "World Lyrics" -> "Текст и синхронизация";
             case "Точки · Waypoints" -> "Управление точками";

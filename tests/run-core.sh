@@ -13,7 +13,7 @@ else
 fi
 printf '527175ca6d81050b53bdd4c457a6d6e017626b0e  %s\n' "$gson" | sha1sum -c -
 "$javac_bin" -encoding UTF-8 --release 21 -cp "$gson" -d "$work/classes" \
-  src/main/java/com/visionmod/{LrcTimeline,LyricsResult,LyricsSearch,LyricVersions,MediaClock,SystemMediaTrack,SystemMediaReader,BoundedLyricsBody,DashboardLayout,ModuleLayout,PanelLayout,EffectMath,HudPacking,HotbarTween,FastScrollGesture,PetMotion,WorldLyricMotion,LyricEntrance,SpearLungeTrigger}.java tests/CoreRegressionTest.java tests/MediaClockTest.java tests/ModuleLayoutTest.java tests/PetMotionRegressionTest.java tests/WorldLyricMotionTest.java tests/LyricEntranceTest.java tests/SpearLungeTriggerTest.java
+  src/main/java/com/visionmod/{LrcTimeline,LyricsResult,LyricsSearch,LyricVersions,MediaClock,SystemMediaTrack,SystemMediaReader,BoundedLyricsBody,MenuScale,DashboardLayout,ModuleLayout,PanelLayout,EffectMath,HudPacking,HotbarTween,FastScrollGesture,PetMotion,WorldLyricMotion,LyricEntrance,SpearLungeTrigger}.java tests/CoreRegressionTest.java tests/MediaClockTest.java tests/ModuleLayoutTest.java tests/PetMotionRegressionTest.java tests/WorldLyricMotionTest.java tests/LyricEntranceTest.java tests/SpearLungeTriggerTest.java
 "$java_bin" -ea -cp "$work/classes:$gson" CoreRegressionTest "$@"
 "$java_bin" -ea -cp "$work/classes" com.visionmod.ModuleLayoutTest
 "$java_bin" -ea -cp "$work/classes" com.visionmod.MediaClockTest

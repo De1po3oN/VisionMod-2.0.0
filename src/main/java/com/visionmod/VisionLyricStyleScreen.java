@@ -110,14 +110,14 @@ final class VisionLyricStyleScreen extends VisionPanelScreen {
         VisionAdvanced.lyricSize=change==0?100:Math.clamp(VisionAdvanced.lyricSize+change,50,200);
         VisionAdvanced.save();
     }
-    @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
+    @Override protected boolean menuScrolled(double mx,double my,double dx,double dy){
         if(dy!=0 && (hit(mx,my,left,row(3),inner,rowH)||hit(mx,my,left,layout.bodyTop(),inner,previewH))){
             resizeText(dy>0?10:-10);return true;
         }
-        return super.mouseScrolled(mx,my,dx,dy);
+        return super.menuScrolled(mx,my,dx,dy);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
-        if(e.button()!=0)return super.mouseClicked(e,doubled);
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
+        if(e.button()!=0)return super.menuClicked(e,doubled);
         double mx=e.x(),my=e.y();
         if(hit(mx,my,left,layout.bodyTop(),inner,previewH)){light=!light;return true;}
         for(int n=0;n<2;n++)for(int i=0;i<count(n);i++){
@@ -139,7 +139,7 @@ final class VisionLyricStyleScreen extends VisionPanelScreen {
             resizeText(0);
             build();return true;
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
     @Override public void onClose(){minecraft.setScreen(parent);}
 }

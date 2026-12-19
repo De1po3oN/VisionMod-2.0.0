@@ -11,7 +11,7 @@ import org.lwjgl.glfw.GLFW;
 import static com.visionmod.VisionGuiTheme.*;
 
 /** A transient editor. Closing, Escape and typing a reserved menu key never erase an assignment. */
-final class VisionBindScreen extends Screen {
+final class VisionBindScreen extends VisionMenuScreen {
     private final Screen parent;
     private final int action;
     private final String name;
@@ -33,7 +33,6 @@ final class VisionBindScreen extends Screen {
     }
     @Override public boolean isPauseScreen(){return false;}
     @Override public void onClose(){minecraft.setScreen(parent);}
-    @Override public void renderBackground(GuiGraphics g,int mx,int my,float delta){}
 
     private int columns(){return pending!=0 || VisionHotkeys.defaultCode(action)==0 ? 2 : 3;}
     private int buttonWidth(){return (w-32-6*(columns()-1))/columns();}
@@ -44,9 +43,8 @@ final class VisionBindScreen extends Screen {
         motion.button(g,left,top,bw,27,primary,over);
         VisionFonts.centered(g,font,title,left+bw/2,top+9,primary||over?WHITE:MUTED);
     }
-    @Override public void render(GuiGraphics g,int mx,int my,float delta) {
+    @Override protected void renderMenu(GuiGraphics g,int mx,int my,float delta) {
         motion.begin(System.nanoTime());
-        backdrop(g,width,height);
         frame(g,x,y,w,194);
         editorSkyline(g,x,y,w,47,x+43+Math.min(w-94,VisionFonts.headingWidth(font,name)));
         icon(g,KEY,x+16,y+14,19,WHITE);
@@ -113,7 +111,7 @@ final class VisionBindScreen extends Screen {
     private static boolean inside(double mx,double my,int x,int y,int w,int h) {
         return mx>=x && mx<x+w && my>=y && my<y+h;
     }
-    @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubled) {
+    @Override protected boolean menuClicked(MouseButtonEvent event,boolean doubled) {
         double mx=event.x(), my=event.y();
         if (event.button()==0) {
             if (inside(mx,my,x+w-41,y+9,28,28)) { onClose(); return true; }

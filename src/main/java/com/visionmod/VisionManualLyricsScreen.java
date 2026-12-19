@@ -47,7 +47,7 @@ final class VisionManualLyricsScreen extends VisionPanelScreen {
         VisionFonts.fit(g, font, text, x+16, yy, w-32, color);
     }
 
-    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+    @Override protected boolean menuClicked(MouseButtonEvent event, boolean doubled) {
         int top = layout.bodyTop(), half = (w-42)/2, controls = (w-122)/2;
         double mx = event.x(), my = event.y();
         if (event.button() == 0) {
@@ -75,7 +75,7 @@ final class VisionManualLyricsScreen extends VisionPanelScreen {
                 return true;
             }
         }
-        return super.mouseClicked(event, doubled);
+        return super.menuClicked(event, doubled);
     }
 
     private void changeClock() {

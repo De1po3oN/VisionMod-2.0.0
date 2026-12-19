@@ -86,7 +86,7 @@ final class VisionWaypointScreen extends VisionPanelScreen {
         }
         if(!error.isEmpty())VisionFonts.fit(g,font,error,x+16,layout.bodyBottom()-12,w-32,VisionMenuTheme.RED);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean twice){
         double mx=e.x(),my=e.y();int top=layout.bodyTop();
         if(e.button()==0 && scope!=null && scope.equals(VisionWaypoints.scope())){
             if(form){
@@ -111,9 +111,9 @@ final class VisionWaypointScreen extends VisionPanelScreen {
                 }
             }
         }
-        return super.mouseClicked(e,twice);
+        return super.menuClicked(e,twice);
     }
-    @Override public boolean mouseScrolled(double x,double y,double h,double v){
+    @Override protected boolean menuScrolled(double x,double y,double h,double v){
         if(form||v==0)return false;
         page=Math.clamp(page+(v>0?-1:1),0,last());return true;
     }

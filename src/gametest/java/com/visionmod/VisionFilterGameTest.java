@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -19,15 +20,16 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import org.joml.Matrix4f;
+import org.lwjgl.glfw.GLFW;
 import static com.visionmod.GuiTestInput.*;
 import static com.visionmod.VisionFilter.*;
 import static com.visionmod.VisionFilter.Group.*;
 
 final class VisionFilterGameTest {
     private static final BlockPos BENCH=new BlockPos(5,-59,15);
+    private static final int CYAN=0xFF00FFFF, WHITE=0xFFFFFFFF;
 
     private static void open(ClientGameTestContext c,String name,VisionFilter filter){
         var panel=VisionBindingGameTest.open(c,name);
@@ -48,14 +50,54 @@ final class VisionFilterGameTest {
         c.waitTicks(1);
     }
 
+    private static void colorButton(ClientGameTestContext c,int button){
+        int[] pos=c.computeOnClient(mc->{
+            var screen=(VisionFilterScreen)mc.screen;
+            return new int[]{screen.colorX()+10,screen.y+screen.h-19};
+        });
+        click(c,pos[0],pos[1],button);
+        c.waitTicks(2);
+    }
+
+    private static void chooseColor(ClientGameTestContext c)throws Exception{
+        colorButton(c,0);
+        c.runOnClient(mc->{
+            check(mc.screen instanceof OreColorPickerScreen,"Hitbox palette not open");
+            ((EditBox)field(mc.screen,"field")).setValue("#00FFFF");
+            check(VisionAdvanced.hitboxColor==CYAN,"Invalid hitbox HEX value");
+        });
+        move(c,3,3);c.waitTicks(2);
+        VisualWorldGameTest.capture(c,"73-hitbox-color");
+        c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);c.waitTicks(2);
+        c.runOnClient(mc->{
+            check(mc.screen instanceof VisionFilterScreen screen && screen.filter==HITBOXES,"Palette lost hitbox editor");
+            VisionAdvanced.hitboxColor=WHITE;
+            VisionAdvanced.load();
+            check(VisionAdvanced.hitboxColor==CYAN,"Hitbox palette did not save immediately");
+        });
+    }
+
     private static void menus(ClientGameTestContext c)throws Exception{
         c.getInput().resizeWindow(1440,900);c.waitTicks(3);
         open(c,"Hitboxes",HITBOXES);
         toggle(c,ANIMALS);
+        chooseColor(c);
         move(c,3,3);c.waitTicks(3);
         VisualWorldGameTest.capture(c,"73-hitbox-groups");
-        c.runOnClient(mc->check(HITBOXES.selected.equals(java.util.EnumSet.of(ANIMALS,PLAYERS)),"Non-exclusive groups"));
+        c.getInput().resizeWindow(640,480);c.waitTicks(3);
+        VisualWorldGameTest.capture(c,"73-hitbox-compact");
+        colorButton(c,1);
+        c.runOnClient(mc->check(VisionAdvanced.hitboxColor==WHITE && HITBOXES.enabled &&
+            HITBOXES.selected.equals(java.util.EnumSet.of(ANIMALS,PLAYERS)),"Right click must reset only the hitbox color"));
+        colorButton(c,0);
+        c.runOnClient(mc->{
+            var hex=(EditBox)field(mc.screen,"field");
+            check(hex.getValue().equals("#FFFFFF"),"Palette was not reset");
+            hex.setValue("#00FFFF");
+        });
+        c.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);c.waitTicks(2);
         c.setScreen(()->null);
+        c.getInput().resizeWindow(1440,900);c.waitTicks(3);
         open(c,"no intract",NO_INTERACT);
         toggle(c,CRAFTING);
         move(c,3,3);c.waitTicks(3);
@@ -65,13 +107,16 @@ final class VisionFilterGameTest {
             try {
                 VisionProfiles.save("filter-test");
                 for(var filter:VisionFilter.values()){filter.enabled=false;filter.selected.clear();}
+                VisionAdvanced.hitboxColor=WHITE;
                 VisionAdvanced.load();
-                check(HITBOXES.enabled && HITBOXES.selected.contains(ANIMALS) && NO_INTERACT.enabled &&
+                check(VisionAdvanced.hitboxColor==CYAN && HITBOXES.enabled && HITBOXES.selected.contains(ANIMALS) && NO_INTERACT.enabled &&
                     !NO_INTERACT.selected.contains(CRAFTING) && NO_INTERACT.selected.contains(CHESTS),"Advanced filter config");
                 for(var filter:VisionFilter.values()){filter.enabled=false;filter.resetSelection();}
+                VisionAdvanced.hitboxColor=WHITE;
+                VisionAdvanced.save();
                 VisionProfiles.load("filter-test");
                 VisionProfiles.delete("filter-test");
-                check(HITBOXES.enabled && HITBOXES.selected.contains(ANIMALS) && NO_INTERACT.enabled &&
+                check(VisionAdvanced.hitboxColor==CYAN && HITBOXES.enabled && HITBOXES.selected.contains(ANIMALS) && NO_INTERACT.enabled &&
                     !NO_INTERACT.selected.contains(CRAFTING) && NO_INTERACT.selected.contains(CHESTS),"Filter profile roundtrip");
             }catch(Exception e){throw new AssertionError(e);}
         });
@@ -84,7 +129,7 @@ final class VisionFilterGameTest {
         c.setScreen(()->null);c.getInput().resizeWindow(1280,720);c.waitTicks(3);
     }
 
-    private static List<AABB> boxes(Minecraft mc,DebugRenderer debug){
+    private static List<CuboidGizmo> boxes(Minecraft mc,DebugRenderer debug){
         var collector=new SimpleGizmoCollector();
         var frustum=new Frustum(new Matrix4f(),new Matrix4f().scaling(.1f));
         var pos=mc.player.position();
@@ -93,12 +138,13 @@ final class VisionFilterGameTest {
             debug.emitGizmos(frustum,pos.x,pos.y,pos.z,1f);
         }
         return collector.getGizmos().stream().map(g->g.gizmo()).filter(CuboidGizmo.class::isInstance)
-            .map(g->((CuboidGizmo)g).aabb()).toList();
+            .map(CuboidGizmo.class::cast).toList();
     }
 
-    private static void expect(List<AABB> boxes,Entity entity,int count){
-        long actual=boxes.stream().filter(b->b.getCenter().distanceTo(entity.getBoundingBox().getCenter())<.001).count();
-        check(actual==count,entity.getType()+" boxes "+actual+" expected "+count);
+    private static void expect(List<CuboidGizmo> boxes,Entity entity,Integer... strokes){
+        var actual=boxes.stream().filter(b->b.aabb().getCenter().distanceTo(entity.getBoundingBox().getCenter())<.001)
+            .map(b->b.style().stroke()).toList();
+        check(actual.equals(List.of(strokes)),entity.getType()+" hitbox strokes "+actual+" expected "+List.of(strokes));
     }
 
     private static void render(Minecraft mc,Entity pig,Entity villager){
@@ -110,19 +156,22 @@ final class VisionFilterGameTest {
             var debug=mc.levelRenderer.debugRenderer;
             debug.refreshRendererList();
             var first=boxes(mc,debug);
-            expect(first,mc.player,1);expect(first,pig,1);expect(first,villager,0);
+            expect(first,mc.player,CYAN);expect(first,pig,CYAN);expect(first,villager);
             HITBOXES.selected.remove(ANIMALS);HITBOXES.selected.add(VILLAGERS);
             var second=boxes(mc,debug);
-            expect(second,mc.player,1);expect(second,pig,0);expect(second,villager,1);
+            expect(second,mc.player,CYAN);expect(second,pig);expect(second,villager,CYAN);
             VisionModClient.enabled=false;
-            expect(boxes(mc,debug),mc.player,0);
+            expect(boxes(mc,debug),mc.player);
             VisionModClient.enabled=true;
             mc.debugEntries.setStatus(id,DebugScreenEntryStatus.ALWAYS_ON);
             debug.refreshRendererList();
             var nativeBoxes=boxes(mc,debug);
-            expect(nativeBoxes,mc.player,1);expect(nativeBoxes,pig,0);expect(nativeBoxes,villager,1);
+            expect(nativeBoxes,mc.player,CYAN);expect(nativeBoxes,pig);expect(nativeBoxes,villager,CYAN);
+            VisionModClient.enabled=false;
+            expect(boxes(mc,debug),pig,WHITE);
+            VisionModClient.enabled=true;
             HITBOXES.enabled=false;
-            expect(boxes(mc,debug),pig,1);
+            expect(boxes(mc,debug),pig,WHITE);
         } finally {
             mc.debugEntries.setStatus(id,status);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -186,7 +235,7 @@ final class VisionFilterGameTest {
         for(int y=frame.getHeight()/4;y<frame.getHeight()*4/5;y++)
             for(int x=frame.getWidth()/4;x<frame.getWidth()*3/4;x++){
                 int rgb=frame.getRGB(x,y);
-                if(((rgb>>16)&255)<233 || ((rgb>>8)&255)<233 || (rgb&255)<233)continue;
+                if(((rgb>>16)&255)>22 || ((rgb>>8)&255)<233 || (rgb&255)<233)continue;
                 if(x<frame.getWidth()/2-30)left++;
                 if(x>frame.getWidth()/2+30)right++;
             }
@@ -231,6 +280,7 @@ final class VisionFilterGameTest {
 
     static void run(ClientGameTestContext c,TestSingleplayerContext world)throws Exception{
         int scale=c.computeOnClient(mc->mc.options.guiScale().get());
+        int savedColor=c.computeOnClient(mc->VisionAdvanced.hitboxColor);
         var server=world.getServer();
         server.runCommand("tp @p 0.5 -60 12.5 0 9");
         server.runCommand("summon minecraft:pig -0.6 -60 16.5 {NoAI:1b,Tags:[\"filter_test\"]}");
@@ -251,11 +301,12 @@ final class VisionFilterGameTest {
         c.runOnClient(mc->{
             VisionModClient.enabled=true;
             for(var filter:VisionFilter.values()){filter.enabled=false;filter.resetSelection();}
+            VisionAdvanced.hitboxColor=savedColor;
             VisionAdvanced.save();
             mc.options.guiScale().set(scale);
         });
         c.getInput().resizeWindow(854,480);
         c.waitTicks(3);
-        System.out.println("[VisionMod][FILTERS] PASS: GUI, config, profiles, hitbox geometry and F3+B, chest, crafting table, offhand, sneak placement and global OFF");
+        System.out.println("[VisionMod][FILTERS] PASS: GUI, palette, reset, config, profiles, hitbox geometry and color, F3+B, chest, crafting table, offhand, sneak placement and global OFF");
     }
 }

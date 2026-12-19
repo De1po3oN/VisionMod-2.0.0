@@ -27,7 +27,7 @@ public final class ConfigsScreen extends VisionPanelScreen {
         VisionFonts.fit(g,font,status,x+16,layout.bodyBottom()-10,w-32,VisionMenuTheme.MUTED);
         button(g,x+16,y+h-29,Math.min(176,w-119),20,"Открыть папку",false,mx,my);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         if(e.button()==0){
             int top=layout.bodyTop(),bw=(w-42)/2;
             if(hit(e.x(),e.y(),x+16,top+27,w-32,24)){if(!profiles.isEmpty())selected=(selected+1)%profiles.size();return true;}
@@ -43,6 +43,6 @@ public final class ConfigsScreen extends VisionPanelScreen {
             }
             if(hit(e.x(),e.y(),x+16,y+h-29,Math.min(176,w-119),20)){status=VisionProfiles.openFolder()?"Папка открыта":"config/visionmod/profiles";return true;}
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
 }

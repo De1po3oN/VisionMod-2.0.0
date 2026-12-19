@@ -161,6 +161,7 @@ public final class VisionProfiles {
         data.addProperty("lyricFont",VisionAdvanced.lyricFont.name());
         data.addProperty("lyricOutline",VisionAdvanced.lyricOutline.name());
         data.addProperty("lyricOutlineColor",VisionAdvanced.lyricOutlineColor);
+        data.addProperty("hitboxColor",VisionAdvanced.hitboxColor);
         data.addProperty("hitTint",VisionAdvanced.hitTint);
         data.addProperty("worldTop",VisionAdvanced.worldTop);
         data.addProperty("worldBottom",VisionAdvanced.worldBottom);
@@ -323,6 +324,7 @@ public final class VisionProfiles {
         var lyricFont=LyricStyle.Face.valueOf(optionalText(data,"lyricFont",VisionAdvanced.lyricFont.name()));
         var lyricOutline=LyricStyle.Edge.valueOf(optionalText(data,"lyricOutline",VisionAdvanced.lyricOutline.name()));
         int lyricOutlineColor=optionalRange(data,"lyricOutlineColor",VisionAdvanced.lyricOutlineColor,-16777216,-1);
+        int hitboxColor=optionalRange(data,"hitboxColor",VisionAdvanced.hitboxColor,-16777216,-1);
         int hitTint=optionalRange(data,"hitTint",VisionAdvanced.hitTint,-16777216,0);
         int worldTop=optionalRange(data,"worldTop",VisionAdvanced.worldTop,-16777216,0);
         int worldBottom=optionalRange(data,"worldBottom",VisionAdvanced.worldBottom,-16777216,0);
@@ -424,6 +426,7 @@ public final class VisionProfiles {
         VisionAdvanced.lyricFont=lyricFont;
         VisionAdvanced.lyricOutline=lyricOutline;
         VisionAdvanced.lyricOutlineColor=lyricOutlineColor;
+        VisionAdvanced.hitboxColor=hitboxColor;
         VisionAdvanced.hitTint=hitTint;
         VisionAdvanced.worldTop=worldTop;
         VisionAdvanced.worldBottom=worldBottom;

@@ -47,16 +47,16 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
         button(g,x+w-187,y+h-29,78,20,"Поиск",!VisionLyricsSource.vocals().isEmpty(),mx,my);
     }
     private void line(GuiGraphics g,String text,int top,int color){VisionFonts.fit(g,font,text,x+16,top,w-32,color);}
-    @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
+    @Override protected boolean menuScrolled(double mx,double my,double dx,double dy){
         int half=(w-42)/2;
         if(dy!=0 && hit(mx,my,x+26+half,layout.bodyBottom()-47,half,22) &&
                 !VisionLyricsSource.plainMode() && VisionLyricsSource.hasTimedLyrics()){
             VisionLyricsSource.setAdvanceMs(VisionLyricsSource.advanceMs()+(dy>0?50:-50));
             return true;
         }
-        return super.mouseScrolled(mx,my,dx,dy);
+        return super.menuScrolled(mx,my,dx,dy);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         if(e.button()==0&&hit(e.x(),e.y(),x+w-187,y+h-29,78,20)){minecraft.setScreen(new VisionVocalScreen(this));return true;}
         if(e.button()==0&&hit(e.x(),e.y(),x+16,y+h-29,w-211,20)){minecraft.setScreen(new VisionManualLyricsScreen(this));return true;}
         if(e.button()==0&&hit(e.x(),e.y(),x+w-118,layout.bodyTop(),102,24)){minecraft.setScreen(new VisionLyricStyleScreen(this));return true;}
@@ -72,9 +72,9 @@ public final class VisionLyricsScreen extends VisionPanelScreen {
             if (hit(e.x(),e.y(),right,row,28,22)) VisionLyricsSource.setAdvanceMs(shift-250);
             else if (hit(e.x(),e.y(),right+half-28,row,28,22)) VisionLyricsSource.setAdvanceMs(shift+250);
             else if (hit(e.x(),e.y(),right+30,row,half-60,22)) VisionLyricsSource.setAdvanceMs(0);
-            else return super.mouseClicked(e,doubled);
+            else return super.menuClicked(e,doubled);
             return true;
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
 }

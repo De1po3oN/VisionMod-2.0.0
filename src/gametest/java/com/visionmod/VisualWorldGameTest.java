@@ -19,6 +19,13 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamemode creative @p");
             world.getServer().runCommand("time set day");
             world.getServer().runCommand("weather clear");
+            if ("1".equals(System.getenv("VISIONMOD_MENU_ONLY"))) {
+                VisionMenuScaleGameTest.run(context);
+                VisionFilterGameTest.run(context,world);
+                VisionGuiDesignGameTest.run(context);
+                VisionBindingGameTest.run(context);
+                return;
+            }
             VisionPacksGameTest.run(context,world);
             if("1".equals(System.getenv("VISIONMOD_PACK_ONLY")))return;
             VisionFilterGameTest.run(context,world);
@@ -73,6 +80,7 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             VisionInventoryGameTest.run(context,world);
             VisionMenuMemoryGameTest.run(context);
             VisionGuiDesignGameTest.run(context);
+            VisionMenuScaleGameTest.run(context);
             VisionBindingGameTest.run(context);
             VisionSpearGameTest.run(context,world);
             VisionNameTagGameTest.run(context);

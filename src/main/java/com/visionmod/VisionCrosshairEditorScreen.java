@@ -38,7 +38,7 @@ public final class VisionCrosshairEditorScreen extends VisionPanelScreen {
         }
         lastX=col;lastY=row;
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         if((e.button()==0||e.button()==1)&&hit(e.x(),e.y(),cx,cy,canvas,canvas)){
             painting=true;erase=e.button()==1;lastX=lastY=-1;paint(e);return true;
         }
@@ -53,10 +53,10 @@ public final class VisionCrosshairEditorScreen extends VisionPanelScreen {
             if((cy+155<layout.bodyBottom()&&hit(e.x(),e.y(),bx,cy+132,bw,21))||
                 (cy+155>=layout.bodyBottom()&&hit(e.x(),e.y(),x+16,y+h-29,80,20))){VisionExtras.resetPixels();return true;}
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
-    @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy){if(painting){paint(e);return true;}return super.mouseDragged(e,dx,dy);}
+    @Override protected boolean menuDragged(MouseButtonEvent e,double dx,double dy){if(painting){paint(e);return true;}return super.menuDragged(e,dx,dy);}
     @Override public void onClose(){if(painting)VisionExtras.commitPixels();super.onClose();}
     @Override public void removed(){if(painting){painting=false;VisionExtras.commitPixels();}super.removed();}
-    @Override public boolean mouseReleased(MouseButtonEvent e){if(painting){painting=false;VisionExtras.commitPixels();return true;}return super.mouseReleased(e);}
+    @Override protected boolean menuReleased(MouseButtonEvent e){if(painting){painting=false;VisionExtras.commitPixels();return true;}return super.menuReleased(e);}
 }

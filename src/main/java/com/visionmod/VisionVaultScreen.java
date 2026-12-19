@@ -40,7 +40,7 @@ public final class VisionVaultScreen extends VisionPanelScreen {
         VisionFonts.draw(g,font,(page+1)+" / "+(lastPage()+1),x+83,bottom+6,VisionGuiTheme.MUTED);
     }
 
-    @Override public boolean mouseClicked(MouseButtonEvent e, boolean doubled) {
+    @Override protected boolean menuClicked(MouseButtonEvent e, boolean doubled) {
         if (e.button()==0) {
             int bottom=y+h-29;
             if (hit(e.x(),e.y(),x+16,bottom,28,20)) { page=Math.max(0,page-1); return true; }
@@ -52,11 +52,11 @@ public final class VisionVaultScreen extends VisionPanelScreen {
                 }
             }
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
 
-    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
-        if (vertical==0 || !hit(mx,my,x,gridTop(),w,layout.bodyBottom()-gridTop())) return super.mouseScrolled(mx,my,horizontal,vertical);
+    @Override protected boolean menuScrolled(double mx,double my,double horizontal,double vertical) {
+        if (vertical==0 || !hit(mx,my,x,gridTop(),w,layout.bodyBottom()-gridTop())) return super.menuScrolled(mx,my,horizontal,vertical);
         page=Math.clamp(page+(vertical<0?1:-1),0,lastPage());
         return true;
     }

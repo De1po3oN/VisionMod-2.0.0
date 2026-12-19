@@ -26,7 +26,7 @@ public final class VisionYandexScreen extends VisionPanelScreen {
         line(g,"Токен хранится только до закрытия Minecraft.",top+109,VisionMenuTheme.MUTED);
     }
     private void line(GuiGraphics g,String value,int yy,int color){VisionFonts.fit(g,font,value,x+16,yy,w-32,color);}
-    @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent event,boolean doubled){
         int top=layout.bodyTop();
         if(event.button()==0&&hit(event.x(),event.y(),x+16,top+59,(w-42)/2,22)){
             if(YandexMusicAccess.connect(draft)){draft="";token.setValue("");}return true;
@@ -34,7 +34,7 @@ public final class VisionYandexScreen extends VisionPanelScreen {
         if(event.button()==0&&hit(event.x(),event.y(),x+26+(w-42)/2,top+59,(w-42)/2,22)){
             YandexMusicAccess.disconnect();draft="";token.setValue("");return true;
         }
-        return super.mouseClicked(event,doubled);
+        return super.menuClicked(event,doubled);
     }
     @Override public void onClose(){minecraft.setScreen(new VisionLyricsScreen());}
     /** Draw only bullets; neither the text renderer nor narrator receives the credential. */

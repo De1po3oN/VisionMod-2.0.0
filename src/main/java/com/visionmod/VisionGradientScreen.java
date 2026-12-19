@@ -42,7 +42,7 @@ final class VisionGradientScreen extends VisionPanelScreen {
             g.fillGradient(xx+5,top+92,xx+step-9,top+120,preset(i,0),preset(i,1));
         }
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean twice){
         int top=layout.bodyTop(),step=(w-32)/count(),half=(w-42)/2;
         if(e.button()==0){
             for(int i=0;i<2;i++)if(hit(e.x(),e.y(),x+16+i*(half+10),top+50,half,27)){
@@ -55,7 +55,7 @@ final class VisionGradientScreen extends VisionPanelScreen {
                 return true;
             }
         }
-        return super.mouseClicked(e,twice);
+        return super.menuClicked(e,twice);
     }
     @Override public void onClose(){if(theme==null)super.onClose();else minecraft.setScreen(theme);}
 }

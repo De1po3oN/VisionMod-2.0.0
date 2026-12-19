@@ -58,7 +58,7 @@ public abstract class VisionOptionsScreen extends VisionPanelScreen {
         }
         if(tooltip!=null) VisionGuiTheme.tooltip(g,font,tooltip,mx,my,width,height);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         if(e.button()==0){
             if(page>0&&hit(e.x(),e.y(),x+16,y+h-29,30,20)){page--;return true;}
             if(page<maxPage()&&hit(e.x(),e.y(),x+51,y+h-29,30,20)){page++;return true;}
@@ -76,6 +76,6 @@ public abstract class VisionOptionsScreen extends VisionPanelScreen {
             else if(e.button()==0)entry.action.run();
             return true;
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
 }

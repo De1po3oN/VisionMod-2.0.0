@@ -17,6 +17,10 @@ public record DashboardLayout(int width,int height,int sidebar,int contentWidth,
     public int closeLeft(){return width-12-closeSize();}
     public int closeTop(){return (banner()-closeSize())/2;}
     public int searchLeft(){return closeLeft()-8-searchWidth();}
+    public int scaleWidth(){return dense() || width<550 ? 82 : 94;}
+    public int scaleLeft(){return showWordmark() ? (dense()?108:150) : 48;}
+    public int scaleButton(){return (scaleWidth()-38)/2;}
+    public boolean showWordmark(){return searchLeft()-8-scaleWidth()>=(dense()?108:150);}
     public int cards(){return columns*rows;}
     public int cardWidth(){return (contentWidth-10*(columns-1))/columns;}
     public boolean dense(){return height<330;}

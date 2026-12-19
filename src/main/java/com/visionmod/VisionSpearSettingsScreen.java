@@ -12,7 +12,7 @@ public final class VisionSpearSettingsScreen extends VisionPanelScreen {
         button(g,x+16,top+58,width,24,"Масштаб: "+Math.round(VisionMotionEffects.spearSize()*100)+"%",false,mx,my);
         button(g,x+16,top+92,width,24,"Цвет эффекта  "+VisionWorldEffects.trailColorHex(VisionMotionEffects.spearColor()),true,mx,my);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         if(e.button()==0){
             int top=layout.bodyTop(),width=w-32;
             if(hit(e.x(),e.y(),x+16,top+24,width,24)){VisionMotionEffects.cycleSpearDuration();return true;}
@@ -21,6 +21,6 @@ public final class VisionSpearSettingsScreen extends VisionPanelScreen {
                 minecraft.setScreen(new OreColorPickerScreen("Эффекты копья",VisionMotionEffects::spearColor,VisionMotionEffects::setSpearColor,this));return true;
             }
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
 }

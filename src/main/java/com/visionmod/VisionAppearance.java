@@ -8,6 +8,7 @@ import java.util.Properties;
 public final class VisionAppearance {
     private static final Path FILE=FabricLoader.getInstance().getConfigDir().resolve("visionmod/appearance.properties");
     public static int detail=1,opacity=190,brightness=6;
+    static MenuScale menuScale = MenuScale.DEFAULT;
     public static float handScale=.72f;
     public static HandOffset mainHand = HandOffset.ZERO, offHand = HandOffset.ZERO;
     public static boolean animations=true;
@@ -22,6 +23,12 @@ public final class VisionAppearance {
     public static void cycleBrightness(){brightness=brightness==3?6:brightness==6?12:3;save();}
     public static void cycleHandScale(){handScale=handScale<.7f?.72f:handScale<.8f?.84f:.60f;save();}
     public static void toggleAnimations(){animations=!animations;save();}
+    static void changeMenuScale(int direction) {
+        MenuScale next = menuScale.step(direction);
+        if (next.equals(menuScale)) return;
+        menuScale = next;
+        save();
+    }
     public static void toggleEntityNames(){
         hideEntityNames = !hideEntityNames;
         save();
@@ -33,6 +40,7 @@ public final class VisionAppearance {
         if(!Files.isRegularFile(FILE))return;
         try(var in=Files.newInputStream(FILE)){
             Properties p=new Properties();p.load(in);
+            menuScale = MenuScale.parse(p.getProperty("menuScale", "100"));
             detail=Math.clamp(Integer.parseInt(p.getProperty("detail","1")),0,2);
             opacity=Math.clamp(Integer.parseInt(p.getProperty("opacity","190")),100,240);
             brightness=Math.clamp(Integer.parseInt(p.getProperty("brightness","6")),3,16);
@@ -60,6 +68,7 @@ public final class VisionAppearance {
     public static void save(){
         try{
             Files.createDirectories(FILE.getParent());Properties p=new Properties();
+            p.setProperty("menuScale", Integer.toString(menuScale.percent()));
             p.setProperty("detail",Integer.toString(detail));p.setProperty("opacity",Integer.toString(opacity));
             p.setProperty("brightness",Integer.toString(brightness));p.setProperty("handScale",Float.toString(handScale));
             writeHand(p, "mainHand", mainHand);

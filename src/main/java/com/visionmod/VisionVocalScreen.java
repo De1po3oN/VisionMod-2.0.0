@@ -107,7 +107,7 @@ final class VisionVocalScreen extends VisionPanelScreen {
         return super.keyPressed(event);
     }
 
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled) {
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled) {
         refresh();
         int top=layout.bodyTop(), half=(w-42)/2;
         double mx=e.x(), my=e.y();
@@ -141,9 +141,9 @@ final class VisionVocalScreen extends VisionPanelScreen {
                 }
             }
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
-    @Override public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+    @Override protected boolean menuScrolled(double mx, double my, double dx, double dy) {
         refresh();
         if (vocals.size()>1 && dy!=0 && hit(mx,my,x+16,layout.bodyTop()+43,w-32,22)) {
             choose(vocal+(dy>0 ? -1 : 1));
@@ -153,7 +153,7 @@ final class VisionVocalScreen extends VisionPanelScreen {
             row = Math.clamp(row+(dy > 0 ? -1 : 1),0,lines.size()-1);
             return true;
         }
-        return super.mouseScrolled(mx,my,dx,dy);
+        return super.menuScrolled(mx,my,dx,dy);
     }
     @Override public void onClose() { minecraft.setScreen(parent); }
 }

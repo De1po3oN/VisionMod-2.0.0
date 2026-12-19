@@ -28,6 +28,8 @@ public final class VisionAdvanced {
     static LyricStyle.Face lyricFont=LyricStyle.Face.INTER;
     static LyricStyle.Edge lyricOutline=LyricStyle.Edge.SHADOW;
     static int lyricOutlineColor=LyricStyle.DEFAULT_EDGE;
+    static final int DEFAULT_HITBOX_COLOR=0xFFFFFFFF;
+    public static int hitboxColor=DEFAULT_HITBOX_COLOR;
     public static int hitTint=0;
     public static int worldTop=0;
     public static int worldBottom=0;
@@ -65,6 +67,7 @@ public final class VisionAdvanced {
             catch(IllegalArgumentException e){lyricFont=LyricStyle.Face.INTER;}
             try {lyricOutline=LyricStyle.Edge.valueOf(p.getProperty("lyricOutline","SHADOW"));}
             catch(IllegalArgumentException e){lyricOutline=LyricStyle.Edge.SHADOW;}
+            hitboxColor=readColor(p,"hitboxColor",DEFAULT_HITBOX_COLOR);
             hitTint=Integer.parseInt(p.getProperty("hitTint",Integer.toString(0)));
             worldTop=Integer.parseInt(p.getProperty("worldTop",Integer.toString(0)));
             worldBottom=Integer.parseInt(p.getProperty("worldBottom",Integer.toString(0)));
@@ -99,6 +102,7 @@ public final class VisionAdvanced {
             p.setProperty("lyricFont",lyricFont.name());
             p.setProperty("lyricOutline",lyricOutline.name());
             p.setProperty("lyricOutlineColor",String.valueOf(lyricOutlineColor));
+            p.setProperty("hitboxColor",String.valueOf(hitboxColor));
             p.setProperty("hitTint",String.valueOf(hitTint));
             p.setProperty("worldTop",String.valueOf(worldTop));
             p.setProperty("worldBottom",String.valueOf(worldBottom));

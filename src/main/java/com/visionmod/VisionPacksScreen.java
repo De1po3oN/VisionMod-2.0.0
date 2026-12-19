@@ -323,9 +323,9 @@ final class VisionPacksScreen extends VisionPanelScreen {
         },minecraft);
     }
 
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         double mx=e.x(),my=e.y();
-        if(e.button()!=0)return super.mouseClicked(e,doubled);
+        if(e.button()!=0)return super.menuClicked(e,doubled);
         message="";error="";
         if(narrow()){
             if(hit(mx,my,x+w-123,y+11,74,22)){change((source+1)%SOURCES.length,tab,slot);return true;}
@@ -374,14 +374,14 @@ final class VisionPacksScreen extends VisionPanelScreen {
             }
             return true;
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
     private void turn(int n){
         int next=Math.clamp(page+n,0,maxPage());
         if(next!=page){page=next;rebuild(false);}
     }
-    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){
+    @Override protected boolean menuScrolled(double mx,double my,double horizontal,double vertical){
         if(vertical!=0&&maxPage()>0&&hit(mx,my,left(),grid,span(),2*ch+gap)){turn(vertical<0?1:-1);return true;}
-        return super.mouseScrolled(mx,my,horizontal,vertical);
+        return super.menuScrolled(mx,my,horizontal,vertical);
     }
 }

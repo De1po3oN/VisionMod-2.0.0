@@ -45,7 +45,7 @@ public final class VisionTrailSettingsScreen extends VisionPanelScreen {
         }
         if(h>280)VisionFonts.fit(g,font,error.isEmpty()?"Цвет и режим сохраняются автоматически":error,x+16,top+141,w-32,error.isEmpty()?VisionMenuTheme.MUTED:VisionMenuTheme.RED);
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled){
+    @Override protected boolean menuClicked(MouseButtonEvent e,boolean doubled){
         if(e.button()==0){
             int top=layout.bodyTop(),half=(w-42)/2,third=(w-48)/3;
             for(int i=0;i<3;i++)if(hit(e.x(),e.y(),x+16+i*(third+8),top+69,third,22)){VisionWorldEffects.setTrailMode(i);return true;}
@@ -61,6 +61,6 @@ public final class VisionTrailSettingsScreen extends VisionPanelScreen {
                 int[] colors=PALETTES[i];start.setValue(VisionWorldEffects.trailColorHex(colors[0]));end.setValue(VisionWorldEffects.trailColorHex(colors[1]));return true;
             }
         }
-        return super.mouseClicked(e,doubled);
+        return super.menuClicked(e,doubled);
     }
 }
