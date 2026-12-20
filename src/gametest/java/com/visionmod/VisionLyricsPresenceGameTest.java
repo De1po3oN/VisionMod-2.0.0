@@ -303,6 +303,8 @@ final class VisionLyricsPresenceGameTest {
                 var field=VisionLyricsLookup.class.getDeclaredField("CACHE");field.setAccessible(true);
                 @SuppressWarnings("unchecked") var cache=(java.util.Map<String,LyricsResult>)field.get(null);
                 cache.put("Микс\nРассвет x Море\n0\noriginal:Звезда",choices);
+                cache.put("Микс\nРассвет x Море\n0\noriginal:https://soundcloud.com/test/some_track",
+                    new LyricsResult("", "Первая строка\nВторая строка", "Описание SoundCloud"));
             } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
             VisionLyricsSource.receiveMediaTrack("Test","Микс","Рассвет x Море",69000,true);
         });
@@ -342,6 +344,25 @@ final class VisionLyricsPresenceGameTest {
             VisionLyricsLookup.automaticSearch();
             check(!VisionLyricsLookup.manualSearch() && !VisionLyricsSource.anchored(1),"Picker reset failed");
         });
+        context.setScreen(() -> new VisionVocalScreen(new VisionLyricsScreen()));
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            var screen=(VisionVocalScreen)mc.screen;
+            var box=(net.minecraft.client.gui.components.EditBox)GuiTestInput.field(screen,"query");
+            box.setValue("https://soundcloud.com/test/some_track?si="+"x".repeat(145));
+            screen.setFocused(box);
+        });
+        context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            check(VisionLyricsLookup.manualSearch() && VisionLyricsSource.plainMode()
+                && VisionLyricsSource.vocals().size()==1 && VisionLyricsSource.plainLineCount()==2,
+                "Public SoundCloud link with share parameters did not resolve");
+            check(!VisionLyricsLookup.searchOriginal("https://soundcloud.com/test/track/s-secret"),
+                "Private link was accepted");
+            VisionLyricsLookup.automaticSearch();
+        });
+        System.out.println("[VisionMod][SOUNDCLOUD] PASS: public URL, canonical cache, plain words, private link rejected");
         System.out.println("[VisionMod][TITLE_PICKER] PASS: title only, search button, Enter, three artists, wheel, blank before selection, second performer, reset");
     }
 

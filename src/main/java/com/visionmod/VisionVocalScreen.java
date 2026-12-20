@@ -25,9 +25,9 @@ final class VisionVocalScreen extends VisionPanelScreen {
 
     @Override protected void build() {
         String previous = query == null ? "" : query.getValue();
-        query = new EditBox(font, x+16, layout.bodyTop(), w-171, 20, Component.literal("Исполнитель — Название"));
-        query.setHint(Component.literal("Название или артист — трек"));
-        query.setMaxLength(140);
+        query = new EditBox(font, x+16, layout.bodyTop(), w-171, 20, Component.literal("Название или ссылка SoundCloud"));
+        query.setHint(Component.literal("Название или ссылка"));
+        query.setMaxLength(2048);
         query.setValue(previous);
         addRenderableWidget(query);
         refresh();
@@ -75,7 +75,7 @@ final class VisionVocalScreen extends VisionPanelScreen {
         }
         VisionFonts.fit(g,font,status,x+16,top+27,w-32,VisionMenuTheme.CYAN);
         if (lines.isEmpty()) {
-            VisionFonts.fit(g,font,"Введи название песни. Можно без исполнителя.",x+16,top+50,w-32,VisionMenuTheme.WHITE);
+            VisionFonts.fit(g,font,"Название, артист — трек или ссылка SoundCloud.",x+16,top+50,w-32,VisionMenuTheme.WHITE);
             VisionFonts.fit(g,font,"Если нашлось несколько версий, выбери нужную стрелками.",x+16,top+68,w-32,VisionMenuTheme.MUTED);
             return;
         }
@@ -97,7 +97,12 @@ final class VisionVocalScreen extends VisionPanelScreen {
     }
 
     private void search() {
-        message=VisionLyricsLookup.searchOriginal(query.getValue()) ? "" : "Включи песню и введи название оригинала.";
+        String value=query.getValue().strip();
+        if (VisionLyricsLookup.searchInput(value)==null) {
+            message="Введи название или прямую ссылку soundcloud.com/автор/трек";
+            return;
+        }
+        message=VisionLyricsLookup.searchOriginal(value) ? "" : "Включи песню и введи название оригинала.";
     }
     @Override public boolean keyPressed(KeyEvent event) {
         if (query.isFocused() && (event.key()==GLFW.GLFW_KEY_ENTER || event.key()==GLFW.GLFW_KEY_KP_ENTER)) {

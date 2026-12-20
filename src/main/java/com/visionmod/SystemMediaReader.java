@@ -74,19 +74,28 @@ public final class SystemMediaReader implements AutoCloseable {
     private SystemMediaTrack decodeWindows(JsonObject doc)throws IOException{
         if(doc.has("error"))throw new IOException("Windows media API returned an error");
         if(!doc.has("title")){lastWindows=null;return null;}
-        var track = new SystemMediaTrack(text(doc,"provider"),text(doc,"title"),text(doc,"artist"),
+        String artist=text(doc,"artist"),albumArtist=text(doc,"albumArtist");
+        String subtitle=text(doc,"subtitle"),album=text(doc,"album");
+        String url=SystemMediaTrack.publicTrackUrl(text(doc,"url"),subtitle,album);
+        boolean sc=url.isBlank() && (SystemMediaTrack.soundCloudLabel(album) || SystemMediaTrack.soundCloudLabel(subtitle)
+            || SystemMediaTrack.soundCloudLabel(artist) || SystemMediaTrack.soundCloudLabel(albumArtist));
+        var track = new SystemMediaTrack(text(doc,"provider"),text(doc,"title"),SystemMediaTrack.credit(artist,albumArtist),
             doc.get("positionMs").getAsLong(),doc.get("paused").getAsBoolean(),doc.get("durationMs").getAsLong(),
-            doc.get("rate").getAsDouble(),doc.get("positionKnown").getAsBoolean(),text(doc,"url"));
+            doc.get("rate").getAsDouble(),doc.get("positionKnown").getAsBoolean(),url,sc);
         // WinRT usually gives a fixed position and its observation time. Some players advance
         // Position themselves while keeping the timestamp. Adding age then counts playback twice.
         long stamp = doc.has("stampMs") ? doc.get("stampMs").getAsLong() : 0;
         if (lastWindows == null || stamp != lastStamp || !track.title().equals(lastWindows.title())
-                || !track.artist().equals(lastWindows.artist()) || !track.provider().equals(lastWindows.provider())) {
+                || !track.artist().equals(lastWindows.artist()) || !track.provider().equals(lastWindows.provider())
+                || !track.sourceUrl().equals(lastWindows.sourceUrl()) || track.isSoundCloud()!=lastWindows.isSoundCloud()) {
             movingPosition = false;
         } else if (track.positionMs() != lastWindows.positionMs()) movingPosition = true;
         lastWindows = track;
         lastStamp = stamp;
-        if (!track.positionKnown() || track.paused() || movingPosition || !doc.has("ageMs")) return track;
+        // Some browsers advance Position but never populate LastUpdatedTime.
+        // Confirm actual movement before trusting a timestamp-less sample.
+        if (!track.positionKnown())return movingPosition && track.positionMs()>0 ? track.atPosition(track.positionMs()) : track;
+        if (track.paused() || movingPosition || !doc.has("ageMs")) return track;
         long age = Math.clamp(doc.get("ageMs").getAsLong(), 0, 86_400_000L);
         long position = track.positionMs() + Math.round(age*track.playbackRate());
         return track.atPosition(track.durationMs() > 0 ? Math.min(position,track.durationMs()) : position);

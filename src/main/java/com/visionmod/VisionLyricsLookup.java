@@ -41,6 +41,7 @@ public final class VisionLyricsLookup {
         String id=YandexLyricsClient.trackId(VisionLyricsSource.sourceUrl());
         if (!id.isBlank()) key+="\n"+id;
         if (VisionLyricsSource.soundCloudTrack()) key+="\n"+VisionLyricsSource.trackLocation();
+        else if (VisionLyricsSource.browserTrack()) key+="\nbrowser";
         return key;
     }
     static void remember(VisionLyricsSource.VocalChoice selection) {
@@ -49,10 +50,20 @@ public final class VisionLyricsLookup {
         else choices.put(recordingKey(),new Choice(appliedKey,override,selection));
     }
     static boolean manualSearch() { return override != null; }
+    static LyricsSearch.Query searchInput(String name) {
+        name=name.strip();
+        if (name.isBlank() || name.length()>2048) return null;
+        if (name.matches("(?i)(?:[a-z0-9-]+\\.)*soundcloud\\.com/.*")) name="https://"+name;
+        String path=SystemMediaTrack.soundCloudPath(name);
+        if (!path.isEmpty()) return new LyricsSearch.Query("","https://soundcloud.com"+path);
+        if (name.length()>140 || name.contains("://") || name.toLowerCase(Locale.ROOT).contains("soundcloud.com/")) return null;
+        var q=LyricsSearch.query("",name);
+        return q.title().isBlank() ? null : q;
+    }
     static boolean searchOriginal(String name) {
-        if (!VisionLyricsSource.mediaConnected() || name.isBlank()) return false;
-        var q = LyricsSearch.query("", name);
-        if (q.title().isBlank()) return false;
+        if (!VisionLyricsSource.mediaConnected()) return false;
+        var q=searchInput(name);
+        if (q==null) return false;
         trackChanged();
         override = q;
         VisionLyricsSource.setMediaLyrics(VisionLyricsSource.artist(),VisionLyricsSource.title(),LyricsResult.EMPTY);
@@ -83,12 +94,13 @@ public final class VisionLyricsLookup {
             appliedKey=key;status=VisionLyricsSource.status();return;
         }
         long now=System.nanoTime();if(pending||now<retryAt)return;
-        retryAt=now+15_000_000_000L;pending=true;status="Ищем слова · LRCLIB / Яндекс / NetEase…";
+        retryAt=now+15_000_000_000L;pending=true;status="Ищем текст и сверяем версию трека…";
         final int current=generation;
         inFlight = override == null
-            ? fetchAll(SERVICE,YANDEX,PLAIN,NETEASE,LyricsSearch.query(artist,title),duration,
-                YandexMusicAccess.token(),VisionLyricsSource.sourceUrl(),VisionLyricsSource.soundCloudTrack())
-            : fetchAll(SERVICE,YANDEX,PLAIN,NETEASE,override,0,YandexMusicAccess.token(),"",false);
+            ? searchPublic(LyricsSearch.query(artist,title),duration,YandexMusicAccess.token(),
+                VisionLyricsSource.sourceUrl(),VisionLyricsSource.soundCloudTrack(),VisionLyricsSource.browserTrack())
+            : searchPublic(override,SystemMediaTrack.soundCloudPath(override.title()).isEmpty()?0:duration,
+                YandexMusicAccess.token(),"",false,false);
         inFlight.whenComplete((lyrics,error)->Minecraft.getInstance().execute(()->{
             if(current!=generation)return;
             pending=false;inFlight=null;
@@ -117,7 +129,7 @@ public final class VisionLyricsLookup {
     public static CompletableFuture<String> fetch(URI service,LyricsSearch.Query query,long duration){
         LyricsHttp.Flight flight=new LyricsHttp.Flight();var result=new CompletableFuture<String>();
         result.whenComplete((value,error)->flight.cancel());
-        lookup(service, null, null, null, query, duration, "", "", false, flight)
+        lookup(service, null, null, null, query, duration, "", "", false, false, null, flight)
             .whenComplete((lyrics,error)->{if(error!=null)result.completeExceptionally(error);else result.complete(lyrics.timed());});
         return result;
     }
@@ -129,21 +141,57 @@ public final class VisionLyricsLookup {
     }
     static CompletableFuture<LyricsResult> fetchAll(URI catalog,URI yandex,URI plain,URI alternate,
             LyricsSearch.Query query,long duration,String token,String sourceUrl,boolean soundCloud) {
+        return fetchAll(catalog,yandex,plain,alternate,query,duration,token,sourceUrl,soundCloud,false,null);
+    }
+
+    static CompletableFuture<LyricsResult> searchPublic(LyricsSearch.Query query,long duration,String token,
+            String sourceUrl,boolean soundCloud,boolean browser) {
+        return fetchAll(SERVICE,YANDEX,PLAIN,NETEASE,query,duration,token,sourceUrl,soundCloud,browser,LyricsDiscovery.PUBLIC);
+    }
+
+    static CompletableFuture<LyricsResult> fetchAll(URI catalog,URI yandex,URI plain,URI alternate,
+            LyricsSearch.Query query,long duration,String token,String sourceUrl,boolean soundCloud,
+            boolean browser,LyricsDiscovery discovery) {
         if(query.title().isBlank())return CompletableFuture.completedFuture(LyricsResult.EMPTY);
         LyricsHttp.Flight flight=new LyricsHttp.Flight();var result=new CompletableFuture<LyricsResult>();
         result.whenComplete((value,error)->flight.cancel());
-        lookup(catalog, yandex, plain, alternate, query, duration, token, sourceUrl, soundCloud, flight)
-            .whenComplete((lyrics,error)->{
+        CompletableFuture<LyricsResult> search;
+        if (discovery!=null && query.artist().isBlank() && !SystemMediaTrack.soundCloudPath(query.title()).isEmpty()) {
+            // A pasted link is a public page, never a search term. Share one deadline
+            // and one cancellation scope with the lookup for the resolved track.
+            search=SoundCloudLyrics.page(discovery.descriptions(),query.title(),duration,flight).thenCompose(page -> {
+                if (flight.cancelled() || page.track().title().isBlank())
+                    return CompletableFuture.completedFuture(page.words());
+                if (!page.words().timed().isBlank())
+                    return CompletableFuture.completedFuture(withCredit(page.words(),page.track()));
+                return lookup(catalog,yandex,plain,alternate,page.track(),duration,token,"",true,false,discovery,flight)
+                    .handle((match,problem) -> {
+                        if (page.words().hasText() && (match==null || match.timed().isBlank()))
+                            return withCredit(page.words(),page.track());
+                        if (problem!=null) throw new CompletionException(problem);
+                        return withCredit(match,page.track());
+                    });
+            });
+        } else {
+            search=lookup(catalog, yandex, plain, alternate, query, duration, token, sourceUrl, soundCloud, browser, discovery, flight);
+        }
+        search.whenComplete((lyrics,error)->{
                 if (error != null) result.completeExceptionally(error);
                 else result.complete(lyrics);
             });
         return result;
     }
 
+    private static LyricsResult withCredit(LyricsResult words, LyricsSearch.Query track) {
+        if (!words.hasText() || !words.vocals().isEmpty()) return words;
+        var vocal=new LyricsResult.Vocal(LyricVersions.label(track),words);
+        return new LyricsResult(words.timed(),words.plain(),words.source(),words.durationMs(),List.of(vocal));
+    }
+
     private static CompletableFuture<LyricsResult> lookup(URI catalog, URI yandex, URI plain, URI alternate, LyricsSearch.Query query,
-            long duration, String token, String sourceUrl, boolean soundCloud, LyricsHttp.Flight flight) {
+            long duration, String token, String sourceUrl, boolean soundCloud, boolean browser, LyricsDiscovery discovery, LyricsHttp.Flight flight) {
         var result = new CompletableFuture<LyricsResult>();
-        var versions = LyricVersions.parse(query,soundCloud);
+        var versions = LyricVersions.parse(query,soundCloud || browser);
         var best=new AtomicReference<>(LyricsResult.EMPTY);var remaining=new AtomicInteger(2);var failed=new AtomicBoolean();
         // Start the backup immediately on a miss or after a slow primary response.
         // A single gate prevents duplicate lookups if the timeout races the final response.
@@ -178,7 +226,16 @@ public final class VisionLyricsLookup {
             // Keep trustworthy words if the secondary catalog is down. Its timed entry
             // can improve a plain-only match, but cannot displace a timed first choice.
             startBackup.complete(null);
-            backup.thenCompose(extra -> {
+            // After a miss, start verification before a slow plain-text provider can use
+            // up the remaining deadline. Only the authenticated Yandex client gets a token.
+            var recovery=discovery==null || best.get().hasText()
+                ? CompletableFuture.completedFuture(LyricsResult.EMPTY)
+                : discovery.recover(catalog,query,duration,sourceUrl,soundCloud || browser,versions,flight)
+                    .exceptionally(ignored -> LyricsResult.EMPTY);
+            recovery.thenAccept(extra -> {
+                if (!flight.cancelled() && !extra.timed().isBlank()) result.complete(extra);
+            });
+            var fallback=backup.thenCompose(extra -> {
                     if (!extra.timed().isBlank()) return CompletableFuture.completedFuture(extra);
                     if (best.get().hasText()) return CompletableFuture.completedFuture(best.get());
                     if (extra.hasText()) return CompletableFuture.completedFuture(extra);
@@ -187,10 +244,18 @@ public final class VisionLyricsLookup {
                     if (flight.cancelled()) return CompletableFuture.failedFuture(new CancellationException());
                     return versions.parts().isEmpty() ? plainWords(plain,query,flight)
                         : originals(catalog,yandex,plain,alternate,versions,duration,token,flight,soundCloud);
-                }).whenComplete((words, problem) -> {
-                if (problem != null) result.completeExceptionally(problem);
-                else if (!words.hasText() && !words.needsChoice() && failed.get()) result.completeExceptionally(new IOException("Lyrics providers unavailable"));
-                else result.complete(words);
+                }).exceptionally(problem -> {failed.set(true);return LyricsResult.EMPTY;});
+            fallback.thenAccept(words -> {
+                if (flight.cancelled() || result.isDone()) return;
+                if (!words.timed().isBlank() || (words.hasText() && !words.vocals().isEmpty())) {
+                    result.complete(words);
+                    return;
+                }
+                recovery.thenAccept(extra -> {
+                    if (extra.hasText() || extra.needsChoice()) result.complete(extra);
+                    else if (!words.hasText() && !words.needsChoice() && failed.get()) result.completeExceptionally(new IOException("Lyrics providers unavailable"));
+                    else result.complete(words);
+                });
             });
         };
         // An exact recording ID or Cyrillic metadata merits a short preference window
@@ -199,11 +264,13 @@ public final class VisionLyricsLookup {
             (query.artist()+query.title()).codePoints().anyMatch(c->Character.UnicodeScript.of(c)==Character.UnicodeScript.CYRILLIC));
         var priority=new CompletableFuture<Void>();
         if(!prefer)priority.complete(null);
-        var requests = catalogRequests(catalog,query,duration,soundCloud);
+        var requests = catalogRequests(catalog,query,duration,soundCloud,browser);
         // Reserve the rest of this lookup's network budget for the original(s).
         if (!versions.parts().isEmpty() && requests.size() > 2)
             requests = List.of(requests.getFirst(), new CatalogRequest(catalog.resolve("/api/search?q=" + LyricsHttp.encode(query.title())), query, true, soundCloud));
-        var other=catalog(requests,duration,flight,0,LyricsResult.EMPTY,null);
+        boolean preview=discovery!=null && (soundCloud || browser) && versions.parts().isEmpty()
+            && query.unsplitTitle().isBlank() && !query.artist().isBlank();
+        var other=catalog(requests,duration,flight,0,LyricsResult.EMPTY,null,preview);
         YandexLyricsClient.fetch(yandex,query,duration,token,flight,sourceUrl).whenComplete((value,error)->{
             accept.accept(value,error);
             priority.complete(null);
@@ -284,7 +351,17 @@ public final class VisionLyricsLookup {
             if (flight.deniedCatalog(reply.code())) return CompletableFuture.completedFuture(LyricsResult.EMPTY);
             var found = reply.code()==200 ? LyricsSearch.editedRecording(reply.text(),part,versions,duration,soundCloud && !structured)
                 : LyricsResult.EMPTY;
-            if (found.hasText() || found.needsChoice() || structured || part.artist().isBlank()) return CompletableFuture.completedFuture(found);
+            if (found.hasText() || found.needsChoice() || part.artist().isBlank()) return CompletableFuture.completedFuture(found);
+            if (structured) {
+                if (part.unsplitTitle().isBlank() || flight.cancelled() || flight.catalogBlocked()
+                        || versions.kind()==LyricVersions.Kind.MASHUP) return CompletableFuture.completedFuture(found);
+                // Reversed credits and misspelled stage names may hide the recording
+                // in combined search. Still require both fields in the response.
+                URI reverse=catalog.resolve("/api/search?q="+LyricsHttp.encode(part.artist()));
+                return LyricsHttp.get(reverse,"",flight,2*1024*1024).thenApply(other ->
+                    !flight.deniedCatalog(other.code()) && other.code()==200
+                        ? LyricsSearch.editedRecording(other.text(),part,versions,duration,false) : LyricsResult.EMPTY);
+            }
             return originalCatalog(catalog,part,versions,duration,flight,true,soundCloud);
         });
     }
@@ -294,20 +371,26 @@ public final class VisionLyricsLookup {
     }
     private record Attempt(LyricsResult lyrics, Throwable failure, boolean stop) {}
 
-    private static List<CatalogRequest> catalogRequests(URI service, LyricsSearch.Query query, long duration, boolean soundCloud) {
+    private static List<CatalogRequest> catalogRequests(URI service, LyricsSearch.Query query, long duration, boolean soundCloud, boolean browser) {
         var requests = new LinkedHashSet<CatalogRequest>();
         String artist = LyricsHttp.encode(query.artist());
         String title = LyricsHttp.encode(query.title());
         String fields = "track_name=" + title + "&artist_name=";
         if (!artist.isBlank()) {
             String length = duration > 0 ? "&duration=" + duration / 1000.0 : "";
-            requests.add(new CatalogRequest(service.resolve("/api/get?" + fields + artist + length), query));
+            // The /get endpoint can spend several seconds resolving a non-existent
+            // uploader credit. On web sessions search indexed records first.
+            if (!soundCloud && !browser)
+                requests.add(new CatalogRequest(service.resolve("/api/get?" + fields + artist + length), query));
             requests.add(new CatalogRequest(service.resolve("/api/search?" + fields + artist), query));
+            if (soundCloud || browser)
+                requests.add(new CatalogRequest(service.resolve("/api/search?q=" + title), query, true, soundCloud));
             String primary = LyricsSearch.primaryArtistName(query.artist());
             if (!primary.isBlank() && !primary.equals(query.artist())) {
                 requests.add(new CatalogRequest(service.resolve("/api/search?" + fields + LyricsHttp.encode(primary)), query));
             }
-            requests.add(new CatalogRequest(service.resolve("/api/search?q=" + LyricsHttp.encode(query.artist() + " " + query.title())), query));
+            if (soundCloud || browser) requests.add(new CatalogRequest(service.resolve("/api/get?" + fields + artist + length), query));
+            else requests.add(new CatalogRequest(service.resolve("/api/search?q=" + LyricsHttp.encode(query.artist() + " " + query.title())), query));
         }
         requests.add(new CatalogRequest(service.resolve("/api/search?q=" + title), query, true, soundCloud));
         String combined = (query.artist() + " " + query.title()).strip();
@@ -328,7 +411,7 @@ public final class VisionLyricsLookup {
     }
 
     private static CompletableFuture<LyricsResult> catalog(List<CatalogRequest> requests, long duration,
-            LyricsHttp.Flight flight, int index, LyricsResult best, Throwable failure) {
+            LyricsHttp.Flight flight, int index, LyricsResult best, Throwable failure, boolean preview) {
         if (flight.cancelled()) return CompletableFuture.failedFuture(new CancellationException());
         if (index >= requests.size() || flight.remainingNanos() < TimeUnit.SECONDS.toNanos(9)) return finish(best, failure);
 
@@ -343,7 +426,7 @@ public final class VisionLyricsLookup {
                 return new Attempt(LyricsResult.EMPTY, new IOException("Lyrics HTTP " + reply.code()), denied);
             }
             try {
-                return new Attempt(LyricsSearch.selectRecording(reply.text(), request.validation(), duration, request.fullTitle(), request.soundCloud()), null, false);
+                return new Attempt(LyricsSearch.selectRecording(reply.text(), request.validation(), duration, request.fullTitle(), request.soundCloud(),preview), null, false);
             } catch (RuntimeException malformedReply) {
                 return new Attempt(LyricsResult.EMPTY, malformedReply, false);
             }
@@ -354,7 +437,7 @@ public final class VisionLyricsLookup {
             LyricsResult next = best.hasText() ? best : attempt.lyrics();
             Throwable nextFailure = attempt.failure() == null ? failure : attempt.failure();
             if (attempt.stop()) return finish(next, nextFailure);
-            return catalog(requests, duration, flight, index + 1, next, nextFailure);
+            return catalog(requests, duration, flight, index + 1, next, nextFailure, preview);
         });
     }
 

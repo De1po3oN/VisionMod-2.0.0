@@ -17,7 +17,7 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
         + "|fast(?:er)?(?:[ -]+version|"+FX+")";
     private static final String SLOW = "slow(?:ed)?(?:[ -]*down)?|замедл[её]н[а-яё]*|слоу(?:д)?";
     private static final String MIX = "mash[ -]*up|м[еэ]ш[ -]*ап";
-    private static final String EDIT = "remix|rmx|ремикс|edit|эдит|bootleg|rework|flip|radio edit|нарезка|transition";
+    private static final String EDIT = "remix|rmx|ремикс|edit|эдит|bootleg|rework|flip|radio edit|нарезка|transition|(?:dota(?: 2)?|дота ?2|phonk|фонк|drill|дрилл|hardstyle|хардстайл) (?:edition|версия|version)";
     private static final String TAG = "tik[ -]*tok|тик[ -]*ток|тт[ -]*версия|8d|tiktok[ -]*edit|"+BASS+"|"+REVERB;
     private static final String ALL = FAST + "|" + SLOW + "|" + MIX + "|" + EDIT + "|" + TAG;
     // A numeric multiplier must be a separate version label. Never eat the x between two songs.
@@ -55,7 +55,11 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
     static LyricVersions parse(Query input) { return parse(input,false); }
 
     static LyricVersions parse(Query input, boolean repost) {
-        String name = input.title();
+        String name = repost ? RepostTitle.clean(input.title()) : input.title();
+        if (repost) {
+            var original=RepostTitle.original(name);
+            if (original!=null) return new LyricVersions(Kind.EDIT,List.of(original),0,true);
+        }
         // Browsers sometimes turn "Song - Sped Up" into an inferred artist and title.
         boolean inferredSuffix = !input.unsplitTitle().isBlank() && TRAILING.matcher(" "+name).matches();
         boolean inferredPrefix = !input.unsplitTitle().isBlank() && PREFIX.matcher(input.unsplitTitle()).find();
@@ -71,6 +75,12 @@ record LyricVersions(Kind kind, List<Query> parts, double speed, boolean splitCr
             name = name.substring(prefix.end()).strip();
         }
         name = BRACKET.matcher(name).replaceAll(match -> {
+            if (repost && match.group(1).matches("(?iu)\\s*(?:бас{1,2}|bass)(?:\\s*[,|+]\\s*.+)?")) {
+                tags.append(" bass boosted");
+                if (FASTER.matcher(match.group(1)).find()) tags.append(" sped up");
+                if (SLOWER.matcher(match.group(1)).find()) tags.append(" slowed");
+                return " ";
+            }
             if (match.group(1).strip().equalsIgnoreCase("fast")) {
                 tags.append(" sped up");
                 return " ";

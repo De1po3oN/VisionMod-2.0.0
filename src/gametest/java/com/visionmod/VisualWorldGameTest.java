@@ -19,6 +19,12 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamemode creative @p");
             world.getServer().runCommand("time set day");
             world.getServer().runCommand("weather clear");
+            if ("1".equals(System.getenv("VISIONMOD_LYRICS_ONLY"))) {
+                world.getClientWorld().waitForChunksRender();
+                context.waitTicks(5);
+                VisionLyricsPresenceGameTest.run(context,world);
+                return;
+            }
             if ("1".equals(System.getenv("VISIONMOD_MENU_ONLY"))) {
                 VisionMenuScaleGameTest.run(context);
                 VisionFilterGameTest.run(context,world);

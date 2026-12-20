@@ -67,6 +67,8 @@ public class LyricsSourceTest {
         Thread.sleep(1100);VisionLyricsSource.poll();
         VisionLyricsSource.receiveMediaTrack("Spotify","Artist","Song",1500,true);
         check(VisionLyricsSource.current().equals("Positioned"),"local LRC uses native song position while music plays");
+        VisionLyricsSource.setMediaLyrics("Artist","Song",new LyricsResult("", "Other words", "Наизусть"));
+        check(VisionLyricsSource.current().equals("Positioned"),"online words without timing cannot hide local LRC");
         VisionLyricsSource.clearMediaTrack();
         Files.delete(dir.resolve("visionmod/lyrics.lrc"));
         Thread.sleep(1100);VisionLyricsSource.poll();

@@ -88,7 +88,7 @@ public final class LyricsSearch {
             .replaceAll("(?i)VEVO$", "").strip();
     }
 
-    private static String cleanTitle(String title) {
+    static String cleanTitle(String title) {
         String clean = FEATURED_TITLE.matcher(clean(title.replace('_',' '))).replaceAll("");
         if (AUDIO_FILE.matcher(title).find() || TITLE_SEPARATOR.matcher(clean).find())
             clean = NUMBERED_TRACK.matcher(clean).replaceFirst("");
@@ -109,7 +109,7 @@ public final class LyricsSearch {
             .replaceAll("(?U)\\s+", " ").strip();
     }
 
-    private static String normalizedWords(String text) {
+    static String normalizedWords(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFKD).replaceAll("\\p{M}", "")
             .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
     }
@@ -126,7 +126,7 @@ public final class LyricsSearch {
         return result.toString();
     }
 
-    private static boolean equivalent(String a, String b) {
+    static boolean equivalent(String a, String b) {
         if (normalize(a).equals(normalize(b))) return true;
         String left = normalize(latin(a));
         return left.length() >= 3 && left.equals(normalize(latin(b)));
@@ -331,7 +331,24 @@ public final class LyricsSearch {
     }
 
     static LyricsResult selectRecording(String json, Query query, long length, boolean fullTitleSearch, boolean soundCloud) {
+        return selectRecording(json,query,length,fullTitleSearch,soundCloud,false);
+    }
+
+    static LyricsResult selectRecording(String json,Query query,long length,boolean fullTitleSearch,
+                                         boolean soundCloud,boolean preview) {
         JsonElement root = JsonParser.parseString(json);
+        var result=recording(root,query,length,fullTitleSearch,soundCloud);
+        if (!preview || !fullTitleSearch || result.hasText() || result.needsChoice()) return result;
+        // A browser may expose only the uploader. Keep plausible matches for
+        // the picker without applying any clock until the recording is verified.
+        var rows=matchingRows(root,new Query("",query.title()),length);
+        rows.removeIf(c -> c.artist().isBlank());
+        rows.sort(java.util.Comparator.comparingDouble(Candidate::difference));
+        var options=artistOptions(rows);
+        return options.isEmpty() ? result : new LyricsResult("","","Выбери исполнителя в «Поиске»",length,options);
+    }
+
+    private static LyricsResult recording(JsonElement root,Query query,long length,boolean fullTitleSearch,boolean soundCloud) {
         LyricsResult exact = selectResult(root, query, length, "LRCLIB");
         if (exact.hasText() || !fullTitleSearch) return exact;
         Query inferred = embeddedCredit(root, query.title());

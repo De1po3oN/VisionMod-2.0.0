@@ -22,6 +22,7 @@ public final class VisionLyricsSource {
     private static int plainIndex;
     private static List<LyricsResult.Vocal> vocals = List.of();
     private static int vocalIndex;
+    private static boolean automaticPlain;
     private record Anchor(long player,long cue) {}
     /** Consecutive marks describe individual sections of a tempo-changing edit. */
     private static final class Alignment {
@@ -70,7 +71,7 @@ public final class VisionLyricsSource {
     public static void setAdvanceMs(int value) { advanceMs = Math.clamp(value, -5000, 5000); }
     private static String lyricProvider="";
     private static String mediaUrl="";
-    private static boolean soundCloud;
+    private static boolean soundCloud, browser;
     private record TrackIdentity(String provider, String artist, String title, String location) {}
     private static TrackIdentity lastTrack;
     private static LrcTimeline importedTimeline = LrcTimeline.EMPTY;
@@ -109,6 +110,7 @@ public final class VisionLyricsSource {
     public static long durationMs(){return mediaDurationMs;}
     public static String sourceUrl(){return mediaUrl;}
     static String trackLocation() { return lastTrack == null ? "" : lastTrack.location(); }
+    static boolean browserTrack() { return browser; }
     static boolean soundCloudTrack() { return soundCloud; }
     public static boolean positionKnown(){return mediaPositionKnown;}
     public static void receiveMediaTrack(String provider, String artist, String title, long positionMs, boolean paused) {
@@ -123,7 +125,10 @@ public final class VisionLyricsSource {
         boolean changed = !identity.equals(lastTrack) || mediaTitle.isEmpty();
         if (lastTrack != null && !identity.equals(lastTrack)) clearImport();
         lastTrack = identity;
-        soundCloud = track.isSoundCloud();
+        boolean nextCloud=track.isSoundCloud(), nextBrowser=track.isBrowser();
+        changed |= soundCloud!=nextCloud || browser!=nextBrowser;
+        soundCloud = nextCloud;
+        browser = nextBrowser;
         mediaArtist=track.artist();mediaTitle=track.title();mediaProvider=track.provider();mediaUrl=track.sourceUrl();
         long sample=Math.min(observedNanos,System.nanoTime());
         boolean continuous=!changed && !mediaPaused && !track.paused() && mediaPositionKnown && track.positionKnown();
@@ -156,7 +161,8 @@ public final class VisionLyricsSource {
     public static void setMediaLyrics(String artist,String title,LyricsResult lyrics){
         if(artist.equals(mediaArtist)&&title.equals(mediaTitle)){
             vocals = lyrics.vocals();
-            if (vocals.isEmpty() && !lyrics.timed().isBlank()) {
+            automaticPlain = vocals.isEmpty() && lyrics.timed().isBlank() && lyrics.hasText();
+            if (vocals.isEmpty() && lyrics.hasText()) {
                 vocals = List.of(new LyricsResult.Vocal(trackLabel(), lyrics));
             }
             vocalIndex = 0;
@@ -198,6 +204,7 @@ public final class VisionLyricsSource {
         if (line < 0 || line >= words.size() || (align && (!mediaPositionKnown || rows.isEmpty()))) return false;
         clearImport();
         advanceMs = 0;
+        automaticPlain = false;
         vocalIndex = index;
         plainLines = words;
         plainIndex = line;
@@ -217,7 +224,7 @@ public final class VisionLyricsSource {
     public static void clearMediaTrack() {
         advanceMs = 0;
         mediaArtist = mediaTitle = mediaProvider = mediaUrl = "";
-        soundCloud = false;
+        soundCloud = browser = false;
         vocals = List.of();vocalIndex = 0;alignment = null;
         mediaLines = LrcTimeline.EMPTY;plainLines=List.of();lyricProvider="";mediaReceivedNanos = 0;
         if (!hasImport()) { plainIndex = 0; useAutomaticClock(); }
@@ -263,7 +270,8 @@ public final class VisionLyricsSource {
     }
     private static LrcTimeline selectedTimeline() {
         if (hasImport()) return importedTimeline;
-        return mediaConnected() && (!mediaLines.isEmpty() || !vocals.isEmpty()) ? mediaLines : timeline;
+        // A plain online fallback may be browsed without replacing a user's local timed LRC.
+        return mediaConnected() && !automaticPlain && (!mediaLines.isEmpty() || !vocals.isEmpty()) ? mediaLines : timeline;
     }
     private static List<String> selectedWords() {
         return hasImport() ? importedWords : mediaConnected() ? plainLines : List.of();

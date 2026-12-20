@@ -64,9 +64,14 @@ while ($true) {
                         if ($duration -gt 0) { $position = [Math]::Min($position, $duration) }
                     }
                 } catch { $positionKnown = $false; $position = 0 }
-                $artist = $media.Artist
-                if ([string]::IsNullOrWhiteSpace($artist)) { $artist = $media.AlbumArtist }
-                $payload = @{ provider=$session.SourceAppUserModelId; title=$title; artist=[string]$artist; positionMs=[long]$position; paused=$paused; durationMs=[long][Math]::Max(0,$duration); rate=[double]$rate; positionKnown=$positionKnown; stampMs=[long]$stampMs; ageMs=[long]$ageMs; observedMs=[DateTimeOffset]::Now.ToUnixTimeMilliseconds() }
+                $payload = @{
+                    provider=$session.SourceAppUserModelId; title=$title
+                    artist=[string]$media.Artist; albumArtist=[string]$media.AlbumArtist
+                    album=[string]$media.AlbumTitle; subtitle=[string]$media.Subtitle
+                    positionMs=[long]$position; paused=$paused; durationMs=[long][Math]::Max(0,$duration)
+                    rate=[double]$rate; positionKnown=$positionKnown; stampMs=[long]$stampMs
+                    ageMs=[long]$ageMs; observedMs=[DateTimeOffset]::Now.ToUnixTimeMilliseconds()
+                }
                 break
             } catch { continue }
         }

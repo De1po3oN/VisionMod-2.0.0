@@ -1,13 +1,18 @@
 package com.visionmod;
 
 import java.net.URI;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Decodes MPRIS metadata produced by the system gdbus tool, not a shell command. */
 public record SystemMediaTrack(String provider,String title,String artist,long positionMs,boolean paused,
-                               long durationMs,double playbackRate,boolean positionKnown,String sourceUrl) {
+                               long durationMs,double playbackRate,boolean positionKnown,String sourceUrl,boolean soundCloudHint) {
+    public SystemMediaTrack(String provider,String title,String artist,long positionMs,boolean paused,
+                            long durationMs,double playbackRate,boolean positionKnown,String sourceUrl){
+        this(provider,title,artist,positionMs,paused,durationMs,playbackRate,positionKnown,sourceUrl,false);
+    }
     public SystemMediaTrack(String provider,String title,String artist,long positionMs,boolean paused){
         this(provider,title,artist,positionMs,paused,0,1,true,"");
     }
@@ -20,23 +25,59 @@ public record SystemMediaTrack(String provider,String title,String artist,long p
         durationMs=Math.clamp(durationMs,0,86_400_000L);
         playbackRate=Double.isFinite(playbackRate)&&playbackRate>0?Math.clamp(playbackRate,.25,4):1;
     }
+    private static final Pattern BROWSER = Pattern.compile(
+        "(?i)(?:^|[^a-z0-9])(?:googlechrome|chrome|chromium|firefox|msedge|microsoftedge|edge|brave|vivaldi|opera|operagx|yandexbrowser|browser|librewolf|waterfox|zen-browser|thorium)(?:$|[^a-z0-9])");
+    private static final Pattern SERVICE = Pattern.compile("(?i)(?:(?:www|m)\\.)?soundcloud(?:\\.com)?/?");
+    private static final Pattern TRACK_PATH = Pattern.compile(
+        "(/[-a-zA-Z0-9_]+/[-a-zA-Z0-9_]+)(?:/in/[-a-zA-Z0-9_]+/sets/[-a-zA-Z0-9_]+)?/?");
+    private static final Pattern NON_TRACK = Pattern.compile(
+        "(?i)/(?:discover|you|search|settings|upload|stream|stations|charts|pages|messages|notifications)/.*|/.+/(?:tracks|popular-tracks|albums|sets|reposts|likes|followers|following)");
+
+    private static URI soundCloudUrl(String value) {
+        if(value==null || !value.regionMatches(true,0,"http",0,4))return null;
+        try {
+            URI uri=URI.create(value);
+            String host=uri.getHost();
+            if(uri.getScheme()==null || !uri.getScheme().matches("(?i)https?") || uri.getRawUserInfo()!=null ||
+               host==null || !host.matches("(?i)(?:www\\.|m\\.|on\\.)?soundcloud\\.com")) return null;
+            return uri;
+        }catch(IllegalArgumentException ignored){return null;}
+    }
     /** Stable public track path, without playlist context, playback time or tracking parameters. */
     public String soundCloudPath() { return soundCloudPath(sourceUrl); }
     static String soundCloudPath(String sourceUrl) {
-        if (sourceUrl == null || sourceUrl.isBlank()) return "";
-        try {
-            URI url = URI.create(sourceUrl);
-            String host = url.getHost();
-            if (url.getScheme() == null || host == null || url.getUserInfo() != null ||
-                !host.matches("(?i)(?:www\\.|m\\.)?soundcloud\\.com") ||
-                !url.getScheme().matches("(?i)https?")) return "";
-            String path = url.getRawPath();
-            return path.matches("/[^/]+/[^/]+/?") ? path.replaceFirst("/$", "") : "";
-        } catch (IllegalArgumentException ignored) { return ""; }
+        URI url=soundCloudUrl(sourceUrl);
+        if(url==null || url.getPort()!=-1 || "on.soundcloud.com".equalsIgnoreCase(url.getHost())) return "";
+        String query=url.getQuery();
+        if(query!=null && query.toLowerCase(Locale.ROOT).replace("_","").contains("secrettoken"))return "";
+        Matcher m=TRACK_PATH.matcher(url.getRawPath());
+        return m.matches() && !NON_TRACK.matcher(m.group(1)).matches() ? m.group(1) : "";
     }
     public boolean isSoundCloud(){
-        return provider.toLowerCase(Locale.ROOT).contains("soundcloud") || !soundCloudPath().isEmpty()
+        return soundCloudHint || provider.toLowerCase(Locale.ROOT).contains("soundcloud") || soundCloudUrl(sourceUrl)!=null
             || title.matches("(?iu).*[|·—–-]\\s*(?:Listen online for free on )?SoundCloud$");
+    }
+    /** Browser's session has no page URL and no known service. Never infer the website from an uploader name. */
+    public boolean isBrowser(){
+        return sourceUrl.isBlank() && BROWSER.matcher(provider).find() && !isSoundCloud() && !isYandex()
+            && !title.matches("(?iu).*[|·—–-]\\s*(?:YouTube(?: Music)?|Spotify)$");
+    }
+    // WinRT gives browser application IDs instead of the website. Only use explicit
+    // service metadata locally; do not copy the subtitle/album to artist or title.
+    static boolean soundCloudLabel(String text) {
+        return SERVICE.matcher(text.strip()).matches() || soundCloudUrl(text.strip())!=null;
+    }
+    static String publicTrackUrl(String url,String... metadata) {
+        if(!url.isBlank())return url;
+        for(String field:metadata){
+            String path=soundCloudPath(field.strip());
+            if(!path.isEmpty())return "https://soundcloud.com"+path;
+        }
+        return "";
+    }
+    static String credit(String artist,String albumArtist) {
+        if(!artist.isBlank() && !soundCloudLabel(artist))return artist;
+        return soundCloudLabel(albumArtist)?"":albumArtist;
     }
     public boolean isYandex(){
         String app=provider.toLowerCase(java.util.Locale.ROOT);
@@ -56,18 +97,27 @@ public record SystemMediaTrack(String provider,String title,String artist,long p
     // must not put a regex stack frame on the stack for every character.
     private static final String QUOTED="(?:'((?:\\\\.|[^'\\\\]++)*+)'|\"((?:\\\\.|[^\"\\\\]++)*+)\")";
     public static SystemMediaTrack fromMpris(String source,String data) {
-        String url=property(data,"xesam:url",false);
-        String title=property(data,"xesam:title",false);
+        String album=property(data,"xesam:album");
+        String url=publicTrackUrl(property(data,"xesam:url"),album);
+        String title=property(data,"xesam:title");
         if(title.isBlank())title=localFileTitle(url);
-        String artist=property(data,"xesam:artist",true);
-        if(artist.isBlank())artist=property(data,"xesam:albumArtist",true);
-        String status=property(data,"PlaybackStatus",false);
+        if(title.isBlank()){
+            // A public permalink can be the only track identifier. The slug is
+            // merely a search seed, never a guess about the singer from the uploader.
+            String path=soundCloudPath(url);
+            String slug=path.substring(path.lastIndexOf('/')+1);
+            if(!slug.matches("(?i)(?:track-)?[0-9_-]*"))title=slug.replace('-', ' ').replace('_', ' ');
+        }
+        String primary=credits(data,"xesam:artist"),albumArtist=credits(data,"xesam:albumArtist");
+        String artist=credit(primary,albumArtist);
+        boolean sc=url.isBlank() && (soundCloudLabel(album) || soundCloudLabel(primary) || soundCloudLabel(albumArtist));
+        String status=property(data,"PlaybackStatus");
         if(status.equals("Stopped"))title="";
         Matcher pos=Pattern.compile("['\"]Position['\"]\\s*:\\s*<(?:int64\\s+|uint64\\s+)?(\\d+)>").matcher(data);
         long millis=0;boolean known=pos.find();
         if(known)try{millis=Long.parseLong(pos.group(1))/1000;}catch(NumberFormatException ignored){known=false;}
         long duration=(long)(number(data,"mpris:length",0)/1000);
-        return new SystemMediaTrack(source,title,artist,millis,!status.equals("Playing"),duration,number(data,"Rate",1),known,url);
+        return new SystemMediaTrack(source,title,artist,millis,!status.equals("Playing"),duration,number(data,"Rate",1),known,url,sc);
     }
     static long positionFromMprisProperty(String data){
         Matcher position=Pattern.compile("^\\s*\\(<(?:int64\\s+|uint64\\s+)?(\\d+)>,\\)\\s*$").matcher(data);
@@ -75,7 +125,7 @@ public record SystemMediaTrack(String provider,String title,String artist,long p
         return -1;
     }
     SystemMediaTrack atPosition(long millis){
-        return new SystemMediaTrack(provider,title,artist,millis,paused,durationMs,playbackRate,true,sourceUrl);
+        return new SystemMediaTrack(provider,title,artist,millis,paused,durationMs,playbackRate,true,sourceUrl,soundCloudHint);
     }
     private static String localFileTitle(String url){
         try{
@@ -93,9 +143,25 @@ public record SystemMediaTrack(String provider,String title,String artist,long p
         if(m.find())try{return Double.parseDouble(m.group(1));}catch(NumberFormatException ignored){}
         return fallback;
     }
-    private static String property(String data,String key,boolean array) {
-        Matcher m=Pattern.compile("['\"]"+Pattern.quote(key)+"['\"]\\s*:\\s*<"+(array?"\\[\\s*":"")+QUOTED).matcher(data);
+    private static String property(String data,String key) {
+        Matcher m=Pattern.compile("['\"]"+Pattern.quote(key)+"['\"]\\s*:\\s*<\\s*"+QUOTED).matcher(data);
         return m.find()?unescape(m.group(1)!=null?m.group(1):m.group(2)):"";
+    }
+    private static final Pattern CREDIT=Pattern.compile("\\s*"+QUOTED+"\\s*([,\\]])");
+    private static String credits(String data,String key) {
+        Matcher list=Pattern.compile("['\"]"+Pattern.quote(key)+"['\"]\\s*:\\s*<\\s*(?:@as\\s*)?\\[").matcher(data);
+        // Some players publish a string where the MPRIS spec calls for a string array.
+        if(!list.find())return property(data,key);
+        var names=new LinkedHashSet<String>();
+        Matcher m=CREDIT.matcher(data);
+        int start=list.end();
+        while(m.region(start,data.length()).lookingAt() && names.size()<12) {
+            String name=unescape(m.group(1)!=null?m.group(1):m.group(2)).strip();
+            if(!name.isEmpty())names.add(name);
+            if(m.group(3).equals("]"))break;
+            start=m.end();
+        }
+        return String.join(", ",names);
     }
     private static String unescape(String input) {
         StringBuilder text=new StringBuilder();
