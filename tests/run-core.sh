@@ -13,7 +13,7 @@ else
 fi
 printf '527175ca6d81050b53bdd4c457a6d6e017626b0e  %s\n' "$gson" | sha1sum -c -
 "$javac_bin" -encoding UTF-8 --release 21 -cp "$gson" -d "$work/classes" \
-  src/main/java/com/visionmod/{LrcTimeline,LyricsResult,LyricsSearch,LyricVersions,RepostTitle,MediaClock,SystemMediaTrack,SystemMediaReader,BoundedLyricsBody,MenuScale,DashboardLayout,ModuleLayout,PanelLayout,EffectMath,HudPacking,HotbarTween,FastScrollGesture,PetMotion,WorldLyricMotion,LyricEntrance,SpearLungeTrigger}.java tests/CoreRegressionTest.java tests/MediaClockTest.java tests/SoundCloudMediaTest.java tests/ModuleLayoutTest.java tests/PetMotionRegressionTest.java tests/WorldLyricMotionTest.java tests/LyricEntranceTest.java tests/SpearLungeTriggerTest.java
+  src/main/java/com/visionmod/{LrcTimeline,LyricsResult,LyricsSearch,LyricVersions,RepostTitle,MediaClock,SystemMediaTrack,SystemMediaReader,BoundedLyricsBody,MenuScale,DashboardLayout,ModuleLayout,PanelLayout,EffectMath,HudPacking,HotbarTween,FastScrollGesture,PetMotion,WorldLyricMotion,LyricEntrance,SpearLungeTrigger,TapeInterval}.java tests/CoreRegressionTest.java tests/MediaClockTest.java tests/SoundCloudMediaTest.java tests/ModuleLayoutTest.java tests/PetMotionRegressionTest.java tests/WorldLyricMotionTest.java tests/LyricEntranceTest.java tests/SpearLungeTriggerTest.java tests/TapeIntervalTest.java
 "$java_bin" -ea -cp "$work/classes:$gson" CoreRegressionTest "$@"
 "$java_bin" -ea -cp "$work/classes" com.visionmod.ModuleLayoutTest
 "$java_bin" -ea -cp "$work/classes" com.visionmod.MediaClockTest
@@ -22,6 +22,7 @@ printf '527175ca6d81050b53bdd4c457a6d6e017626b0e  %s\n' "$gson" | sha1sum -c -
 "$java_bin" -ea -cp "$work/classes" WorldLyricMotionTest
 "$java_bin" -ea -cp "$work/classes" LyricEntranceTest
 "$java_bin" -ea -cp "$work/classes" SpearLungeTriggerTest
+"$java_bin" -ea -cp "$work/classes" com.visionmod.TapeIntervalTest
 
 "$javac_bin" -encoding UTF-8 --release 21 -cp "$gson:$work/classes" -d "$work/classes" \
   tests/stubs/net/minecraft/client/Minecraft.java tests/stubs/net/fabricmc/loader/api/FabricLoader.java \

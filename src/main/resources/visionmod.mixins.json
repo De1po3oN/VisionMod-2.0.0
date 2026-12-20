@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "QuickUseMixin",
+    "TapeMouseMixin",
     "ResourcePacksMixin",
     "NoInteractMixin",
     "HitboxRendererMixin",

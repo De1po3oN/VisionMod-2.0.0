@@ -152,6 +152,9 @@ public final class VisionProfiles {
         data.addProperty("noMovement", VisionAdvanced.noMovement);
         data.addProperty("pearlClutch", VisionAdvanced.pearlClutch);
         data.addProperty("crystalOptimizer", VisionAdvanced.crystalOptimizer);
+        data.addProperty("tapeRight", TapeMouse.right());
+        data.addProperty("tapeAmount", TapeMouse.amount());
+        data.addProperty("tapeUnit", TapeMouse.unit());
         data.addProperty("cameraBlur",VisionAdvanced.cameraBlur);
         data.addProperty("blurStrength",VisionAdvanced.blurStrength);
         data.addProperty("crosshairOutline",VisionAdvanced.crosshairOutline);
@@ -315,6 +318,9 @@ public final class VisionProfiles {
         boolean noMovement = optionalFlag(data,"noMovement",VisionAdvanced.noMovement);
         boolean pearlClutch = optionalFlag(data,"pearlClutch",VisionAdvanced.pearlClutch);
         boolean crystalOptimizer = optionalFlag(data,"crystalOptimizer",VisionAdvanced.crystalOptimizer);
+        var tape = new TapeInterval(optionalFlag(data,"tapeRight",TapeMouse.right()),
+            optionalRange(data,"tapeAmount",TapeMouse.amount(),1,TapeInterval.MAX_AMOUNT),
+            optionalRange(data,"tapeUnit",TapeMouse.unit(),0,2));
         boolean cameraBlur=optionalFlag(data,"cameraBlur",VisionAdvanced.cameraBlur);
         int blurStrength=optionalRange(data,"blurStrength",VisionAdvanced.blurStrength,0,2);
         boolean crosshairOutline=optionalFlag(data,"crosshairOutline",VisionAdvanced.crosshairOutline);
@@ -417,6 +423,7 @@ public final class VisionProfiles {
         VisionAdvanced.noMovement = noMovement;
         VisionAdvanced.pearlClutch = pearlClutch;
         VisionAdvanced.crystalOptimizer = crystalOptimizer;
+        TapeMouse.restore(tape);
         VisionAdvanced.cameraBlur=cameraBlur;
         VisionAdvanced.blurStrength=blurStrength;
         VisionAdvanced.crosshairOutline=crosshairOutline;

@@ -41,6 +41,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
     private static final int WHITE=VisionGuiTheme.WHITE, MUTED=VisionGuiTheme.MUTED;
     static final String HITBOXES="Хитбоксы", NO_INTERACT="No Interact";
     static final String CAMERA_BLUR="Размытие камеры";
+    static final String TAPE_MOUSE="Tape Mouse";
     static final String ROCKET_TIMER="Таймер фейерверка";
     private static final List<Module> CATALOG = catalog();
 
@@ -149,6 +150,9 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
             ()->VisionHotkeys.togglePerformance(2),null));
         m.add(new Module(VISUAL,"No Movement","Почти неподвижные модели игроков и лёгкий кивок при уроне",VisionHotkeys.NO_MOVEMENT,
             ()->VisionAdvanced.noMovement,()->{VisionAdvanced.noMovement=!VisionAdvanced.noMovement;VisionAdvanced.save();},null));
+        m.add(new Module(TOOLS,TAPE_MOUSE,"Автокликер · ЛКМ или ПКМ с выбранным интервалом",VisionHotkeys.TAPE_MOUSE,
+            TapeMouse::enabled,TapeMouse::toggle,
+            ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionTapeMouseScreen())));
         m.add(new Module(TOOLS,"Pearl Clutch Helper","Удерживай ПКМ и выбери заряд сразу после броска перла",VisionHotkeys.PEARL_CLUTCH,
             ()->VisionAdvanced.pearlClutch,()->{VisionAdvanced.pearlClutch=!VisionAdvanced.pearlClutch;VisionAdvanced.save();},null));
         m.add(new Module(COMBAT,"Crystal Optimizer","Ускоренное размещение кристаллов при удержании ПКМ",VisionHotkeys.CRYSTAL_OPTIMIZER,
@@ -343,6 +347,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
         cachedModules=CATALOG.stream().filter(m->query.isEmpty()?m.category==category:
             (m.title+" "+m.info).toLowerCase(Locale.ROOT).contains(query)||
                 (m.title.equals(NO_INTERACT)&&"nointeract no intract но интеракт".contains(query))||
+                (m.title.equals(TAPE_MOUSE)&&"tap mouse tapemouse autoclicker auto clicker автоклик авто клик тейп маус".contains(query))||
                 (m.title.equals(VisionExtendedFeatures.FRIEND_ZONE)&&"social radar френд зона".contains(query))).toList();
         cachedCategory=category;cachedQuery=query;return cachedModules;
     }
@@ -512,7 +517,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
             case "Скрыть ники и бирки" -> 16;
             case "Custom Sound","World Lyrics","Arrow Hit Sound" -> 13;
             case "Armor HUD","Small Shield" -> 14;
-            case "Real FPS Boost","CPS Counter" -> 15;
+            case "Real FPS Boost","CPS Counter",TAPE_MOUSE -> 15;
             case "Zoom", CAMERA_BLUR -> 18;
             case "Crosshair Editor", HITBOXES -> 8;
             case NO_INTERACT -> 9;

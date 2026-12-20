@@ -75,6 +75,7 @@ final class VisionModulePanel {
         return switch(module.title()) {
             case VisionDashboardScreen.HITBOXES -> "Группы и цвет";
             case VisionDashboardScreen.NO_INTERACT -> "Какие блоки пропускать";
+            case VisionDashboardScreen.TAPE_MOUSE -> "Кнопка и интервал";
             case "World Lyrics" -> "Текст и синхронизация";
             case "Точки · Waypoints" -> "Управление точками";
             case "Crosshair Editor" -> "Редактор прицела";
@@ -95,6 +96,7 @@ final class VisionModulePanel {
         return switch(module.title()) {
             case VisionDashboardScreen.HITBOXES -> VisionFilter.HITBOXES.summary();
             case VisionDashboardScreen.NO_INTERACT -> VisionFilter.NO_INTERACT.summary();
+            case VisionDashboardScreen.TAPE_MOUSE -> TapeMouse.settings().label();
             case "World Lyrics" -> VisionMediaSession.state();
             case "Точки · Waypoints" -> "В этом измерении · "+VisionWaypoints.all().size();
             case "Local Pet" -> VisionExtendedFeatures.petColorLabel();

@@ -19,6 +19,13 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamemode creative @p");
             world.getServer().runCommand("time set day");
             world.getServer().runCommand("weather clear");
+            if ("1".equals(System.getenv("VISIONMOD_TAPE_ONLY"))) {
+                world.getClientWorld().waitForChunksRender();
+                context.waitTicks(5);
+                VisionTapeMouseGameTest.run(context,world);
+                VisionBindingGameTest.run(context);
+                return;
+            }
             if ("1".equals(System.getenv("VISIONMOD_LYRICS_ONLY"))) {
                 world.getClientWorld().waitForChunksRender();
                 context.waitTicks(5);
@@ -83,6 +90,7 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             VisionLyricsPresenceGameTest.run(context,world);
             context.runOnClient(mc->mc.options.hideGui=false);
             VisionControlsGameTest.run(context);
+            VisionTapeMouseGameTest.run(context,world);
             VisionInventoryGameTest.run(context,world);
             VisionMenuMemoryGameTest.run(context);
             VisionGuiDesignGameTest.run(context);
