@@ -39,7 +39,17 @@ public final class VisionHudLayout {
         KILL("Kill Effect"),
         TAB("TAB Heads"),
         SOCIAL(VisionExtendedFeatures.FRIEND_ZONE),
-        ROCKET("Таймер фейерверка");
+        ROCKET("Таймер фейерверка"),
+        SHIELD(CombatModule.SHIELD.title),
+        EFFECTS(CombatModule.EFFECTS.title),
+        MACE(CombatModule.MACE.title),
+        KEYS(CombatModule.KEYS.title),
+        FPS(CombatModule.FPS.title),
+        TOTEMS(CombatModule.TOTEMS.title),
+        TOTEM_WARNING(CombatModule.TOTEM_WARNING.title),
+        ARMOR_WARNING(CombatModule.ARMOR_WARNING.title),
+        COMBO(CombatModule.COMBO.title),
+        RECAP(CombatModule.RECAP.title);
 
         public final String label;
         private boolean moved;
@@ -194,6 +204,16 @@ public final class VisionHudLayout {
             case TAB -> VisionTabHeads.enabled;
             case SOCIAL -> VisionExtendedFeatures.enabled(5);
             case ROCKET -> VisionAdvanced.rocketTimer;
+            case SHIELD -> CombatModule.SHIELD.active();
+            case EFFECTS -> CombatModule.EFFECTS.active();
+            case MACE -> CombatModule.MACE.active();
+            case KEYS -> CombatModule.KEYS.active();
+            case FPS -> CombatModule.FPS.active();
+            case TOTEMS -> CombatModule.TOTEMS.active();
+            case TOTEM_WARNING -> CombatModule.TOTEM_WARNING.active();
+            case ARMOR_WARNING -> CombatModule.ARMOR_WARNING.active();
+            case COMBO -> CombatModule.COMBO.active();
+            case RECAP -> CombatModule.RECAP.active();
         };
     }
 

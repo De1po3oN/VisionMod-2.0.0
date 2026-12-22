@@ -21,7 +21,10 @@ import java.util.UUID;
 
 /** Local pins only. Saved separately from shareable Vision profiles. */
 final class VisionWaypoints {
-    record Pin(String name,int x,int y,int z,int rgb,boolean visible){
+    record Pin(String name,int x,int y,int z,int rgb,boolean visible,boolean death){
+        Pin(String name,int x,int y,int z,int rgb,boolean visible){
+            this(name,x,y,z,rgb,visible,false);
+        }
         Pin {
             name=name.strip().replaceAll("[\\p{Cntrl}§]","");
             if(name.isBlank()||name.length()>32||Math.abs((long)x)>30_000_000||Math.abs((long)z)>30_000_000||
@@ -29,7 +32,7 @@ final class VisionWaypoints {
             rgb|=0xFF000000;
         }
         Vec3 center(){return new Vec3(x+.5,y+.5,z+.5);}
-        Pin flip(){return new Pin(name,x,y,z,rgb,!visible);}
+        Pin flip(){return new Pin(name,x,y,z,rgb,!visible,death);}
     }
     private static final Gson JSON=new Gson();
     private static List<Pin> pins=List.of();
@@ -88,14 +91,14 @@ final class VisionWaypoints {
     }
     private static void render(GuiGraphics g){
         Minecraft mc=Minecraft.getInstance();
-        if(!VisionModClient.enabled||!VisionAdvanced.waypoints||mc.player==null||level!=mc.level||
+        if(!VisionModClient.enabled||(!VisionAdvanced.waypoints&&!CombatModule.DEATH.active())||mc.player==null||level!=mc.level||
             !VisionHudLayout.hudVisible(mc)||pins.isEmpty())return;
         var camera=mc.gameRenderer.getMainCamera();
         Vec3 forward=Vec3.directionFromRotation(camera.xRot(),camera.yRot());
         var used=new ArrayList<HudPacking.Rect>();
         int w=g.guiWidth(),h=g.guiHeight();
         for(Pin pin:pins){
-            if(!pin.visible)continue;
+            if(!pin.visible||(!VisionAdvanced.waypoints&&!(pin.death&&CombatModule.DEATH.active())))continue;
             Vec3 point=pin.center();
             if(point.subtract(camera.position()).dot(forward)<.1)continue;
             Vec3 clip=mc.gameRenderer.projectPointToScreen(point);

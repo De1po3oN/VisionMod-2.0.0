@@ -45,7 +45,8 @@ final class VisionWaypointScreen extends VisionPanelScreen {
     private void save(boolean delete){
         try{
             var pin=delete?null:new VisionWaypoints.Pin(draft[0],Integer.parseInt(draft[1].strip()),Integer.parseInt(draft[2].strip()),
-                Integer.parseInt(draft[3].strip()),rgb,editing<0||VisionWaypoints.all().get(editing).visible());
+                Integer.parseInt(draft[3].strip()),rgb,editing<0||VisionWaypoints.all().get(editing).visible(),
+                editing>=0&&VisionWaypoints.all().get(editing).death());
             if(!VisionWaypoints.change(scope,editing,pin)){error="Не удалось сохранить";return;}
             if(editing<0){
                 page=last();

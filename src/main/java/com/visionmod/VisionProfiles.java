@@ -155,6 +155,8 @@ public final class VisionProfiles {
         data.addProperty("tapeRight", TapeMouse.right());
         data.addProperty("tapeAmount", TapeMouse.amount());
         data.addProperty("tapeUnit", TapeMouse.unit());
+        for(var m:CombatModule.values())data.addProperty(m.key(),m.enabled());
+        for(var s:CombatModule.Setting.values())data.addProperty(s.key,s.value);
         data.addProperty("cameraBlur",VisionAdvanced.cameraBlur);
         data.addProperty("blurStrength",VisionAdvanced.blurStrength);
         data.addProperty("crosshairOutline",VisionAdvanced.crosshairOutline);
@@ -321,6 +323,10 @@ public final class VisionProfiles {
         var tape = new TapeInterval(optionalFlag(data,"tapeRight",TapeMouse.right()),
             optionalRange(data,"tapeAmount",TapeMouse.amount(),1,TapeInterval.MAX_AMOUNT),
             optionalRange(data,"tapeUnit",TapeMouse.unit(),0,2));
+        var combat=java.util.EnumSet.noneOf(CombatModule.class);
+        for(var m:CombatModule.values())if(optionalFlag(data,m.key(),m.enabled()))combat.add(m);
+        var settings=new java.util.EnumMap<CombatModule.Setting,Integer>(CombatModule.Setting.class);
+        for(var s:CombatModule.Setting.values())settings.put(s,optionalChoice(data,s.key,s.value,s.options));
         boolean cameraBlur=optionalFlag(data,"cameraBlur",VisionAdvanced.cameraBlur);
         int blurStrength=optionalRange(data,"blurStrength",VisionAdvanced.blurStrength,0,2);
         boolean crosshairOutline=optionalFlag(data,"crosshairOutline",VisionAdvanced.crosshairOutline);
@@ -424,6 +430,9 @@ public final class VisionProfiles {
         VisionAdvanced.pearlClutch = pearlClutch;
         VisionAdvanced.crystalOptimizer = crystalOptimizer;
         TapeMouse.restore(tape);
+        for(var m:CombatModule.values())m.set(combat.contains(m));
+        settings.forEach((s,n)->s.value=n);
+        VisionCombatHud.clear();
         VisionAdvanced.cameraBlur=cameraBlur;
         VisionAdvanced.blurStrength=blurStrength;
         VisionAdvanced.crosshairOutline=crosshairOutline;

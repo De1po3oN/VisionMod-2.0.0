@@ -44,7 +44,9 @@ public final class VisionHotkeys {
     static int tools(int i) { return 81+i; }
     static final int HIDE_NAMES=84, CAMERA_BLUR=85, TAB_HEADS=86, ROCKET_TIMER=87, WAYPOINTS=88,
         VAULT=89, NO_MOVEMENT=90, PEARL_CLUTCH=91, CRYSTAL_OPTIMIZER=92, HITBOXES=93, NO_INTERACT=94, TAPE_MOUSE=95;
-    private static final int PREVIOUS_93_COUNT=93, PREVIOUS_95_COUNT=95, COUNT=96;
+    private static final int PREVIOUS_93_COUNT=93, PREVIOUS_95_COUNT=95, PREVIOUS_96_COUNT=96;
+    private static final int COUNT=PREVIOUS_96_COUNT+CombatModule.values().length;
+    static int combat(int index){return PREVIOUS_96_COUNT+index;}
 
     private static final int[] bindings = new int[COUNT];
     private static final boolean[] lastDown = new boolean[COUNT];
@@ -91,7 +93,7 @@ public final class VisionHotkeys {
         return -1;
     }
     static boolean supportedCount(int n) {
-        return n==LEGACY_COUNT || n==PREVIOUS_COUNT || n==PREVIOUS_53_COUNT || n==PREVIOUS_56_COUNT || n==PREVIOUS_93_COUNT || n==PREVIOUS_95_COUNT || n==COUNT;
+        return n==LEGACY_COUNT || n==PREVIOUS_COUNT || n==PREVIOUS_53_COUNT || n==PREVIOUS_56_COUNT || n==PREVIOUS_93_COUNT || n==PREVIOUS_95_COUNT || n==PREVIOUS_96_COUNT || n==COUNT;
     }
 
     public static void replaceAll(int[] preset) {

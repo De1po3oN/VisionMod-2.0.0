@@ -159,6 +159,17 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
             ()->VisionAdvanced.crystalOptimizer,()->{VisionAdvanced.crystalOptimizer=!VisionAdvanced.crystalOptimizer;VisionAdvanced.save();},null));
         filter(m,VISUAL,HITBOXES,"Hitboxes · цвет рамки, игроки и животные",VisionHotkeys.HITBOXES,VisionFilter.HITBOXES);
         filter(m,TOOLS,NO_INTERACT,"Пропуск ПКМ по сундукам, верстакам и другим блокам",VisionHotkeys.NO_INTERACT,VisionFilter.NO_INTERACT);
+        for(var module:CombatModule.values()){
+            int category=switch(module){
+                case NAMETAGS -> VISUAL;
+                case ANIMATIONS -> MOTION;
+                case DEATH -> WORLD;
+                case SHIELD,EFFECTS,KEYS,FPS,ARMOR_WARNING -> HUD;
+                default -> COMBAT;
+            };
+            m.add(new Module(category,module.title,module.info,VisionHotkeys.combat(module.ordinal()),
+                module::enabled,module::toggle,null));
+        }
         return List.copyOf(m);
     }
 

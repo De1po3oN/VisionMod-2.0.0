@@ -38,8 +38,8 @@ final class VisionBindingGameTest {
                 var seen = new HashSet<Integer>();
                 for (var module : modules) check(module.binding()>=0 && module.binding()<VisionHotkeys.count() && seen.add(module.binding()),
                     "Invalid or duplicate slot for "+module.title());
-                check(seen.size()==69,"Module count "+seen.size());
-                for (int n : new int[]{33,51,53,56,93,95}) {
+                check(seen.size()==84,"Module count "+seen.size());
+                for (int n : new int[]{33,51,53,56,93,95,96}) {
                     var old = Arrays.copyOf(saved,n);
                     VisionHotkeys.replaceAll(old);
                     check(Arrays.equals(Arrays.copyOf(old,VisionHotkeys.count()),VisionHotkeys.snapshot()),"Legacy slots "+n);
@@ -118,7 +118,7 @@ final class VisionBindingGameTest {
                 "Binding X changed the key instead of cancelling"));
             click(c,loc.x()+loc.width()-24,loc.y()+22,0);c.waitTicks(2);
             c.runOnClient(mc->check(mc.screen instanceof VisionDashboardScreen,"Editor X did not go back"));
-            System.out.println("[VisionMod][BINDS] PASS: 69 modules, old and current profiles, keyboard, gameplay, conflict, cancel, confirm, mouse, clear, nested settings, reserved keys and four close buttons");
+            System.out.println("[VisionMod][BINDS] PASS: 84 modules, old and current profiles, keyboard, gameplay, conflict, cancel, confirm, mouse, clear, nested settings, reserved keys and four close buttons");
         } finally {
             c.setScreen(()->null);
             c.runOnClient(mc->{VisionHotkeys.replaceAll(saved);VisionAdvanced.cameraBlur=enabled;VisionAdvanced.save();mc.options.guiScale().set(scale);});

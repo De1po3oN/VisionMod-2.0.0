@@ -60,6 +60,7 @@ public final class VisionExtras {
     };
     private static final ItemStack FOOD_ICON=new ItemStack(net.minecraft.world.item.Items.COOKED_BEEF);
     private static final Deque<Long> CLICKS = new ArrayDeque<>();
+    private static final Deque<Long> ATTACKS = new ArrayDeque<>(), USES = new ArrayDeque<>();
     private VisionExtras() { }
 
     private static boolean[] defaultPixels(int grid) {
@@ -239,21 +240,27 @@ public final class VisionExtras {
         }
     }
 
-    public static void clicked() {
-        if (!VisionModClient.enabled || !cps) return;
-        synchronized (CLICKS) {
-            long now = System.currentTimeMillis();
-            CLICKS.addLast(now);
-            while (CLICKS.size() > 100) CLICKS.removeFirst();
+    public static void clicked(boolean attack,boolean use) {
+        if (!VisionModClient.enabled) return;
+        long now = System.nanoTime();
+        if (cps) record(CLICKS,now);
+        if (CombatModule.KEYS.active()) {
+            if (attack) record(ATTACKS,now);
+            if (use) record(USES,now);
         }
     }
 
-    private static int clickRate() {
-        synchronized (CLICKS) {
-            long cutoff = System.currentTimeMillis() - 1000;
-            while (!CLICKS.isEmpty() && CLICKS.peekFirst() < cutoff) CLICKS.removeFirst();
-            return CLICKS.size();
-        }
+    private static void record(Deque<Long> times,long now) {
+        times.addLast(now);
+        if (times.size() > 100) times.removeFirst();
+    }
+
+    private static int clickRate() { return count(CLICKS); }
+    static int clickRate(boolean attack) { return count(attack ? ATTACKS : USES); }
+    private static int count(Deque<Long> times) {
+        long cutoff = System.nanoTime() - 1_000_000_000L;
+        while (!times.isEmpty() && times.peekFirst() < cutoff) times.removeFirst();
+        return times.size();
     }
 
     public static void toggle(int index) {

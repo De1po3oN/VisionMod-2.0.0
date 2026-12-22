@@ -1,123 +1,57 @@
-
 package com.visionmod.mixin;
 
-import com.visionmod.VisionModClient;
 import com.mojang.blaze3d.vertex.PoseStack;
-
-import net.minecraft.ChatFormatting;
+import com.visionmod.CombatModule;
+import com.visionmod.VisionAppearance;
+import com.visionmod.VisionModClient;
+import com.visionmod.VisionPlayerTag;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Avatar;
-
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Map;
-import java.util.WeakHashMap;
-import java.util.HashMap;
-
 @Mixin(AvatarRenderer.class)
 public abstract class PlayerHeartsMixin {
-
     @Unique
-    private static final Map<AvatarRenderState, float[]>
-        visionmod$health = new WeakHashMap<>();
-
-    // Most players have unchanged health across many frames. Reuse immutable
-    // formatted labels instead of rebuilding Component trees every render.
-    @Unique private static final Map<Long, Component> visionmod$labels = new HashMap<>();
+    private static final Map<AvatarRenderState, Component> visionmod$labels = new WeakHashMap<>();
 
     @Inject(
         method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V",
-        at = @At("TAIL"),
-        require = 0
+        at = @At("TAIL"), require = 1
     )
-    private void visionmod$captureHealth(
-            Avatar player,
-            AvatarRenderState state,
-            float partialTick,
-            CallbackInfo ci
-    ) {
-        // On busy spawn locations this runs once for every player render.
-        // Avoid allocating even the two-float array when the feature is off.
-        if (!VisionModClient.isHeartsEnabled() || player.isInvisible()) {
-            visionmod$health.remove(state);
+    private void visionmod$captureHealth(Avatar player, AvatarRenderState state, float partialTick, CallbackInfo ci) {
+        boolean detailed = CombatModule.NAMETAGS.active();
+        // Follow vanilla team and visibility rules. Never recreate a hidden name.
+        if ((!detailed && !VisionModClient.isHeartsEnabled()) || VisionAppearance.entityNamesHidden()
+                || state.nameTag == null || state.isInvisible || player.isInvisible()) {
+            visionmod$labels.remove(state);
             return;
         }
-        float[] values = visionmod$health.get(state);
-        if (values == null) {
-            values = new float[2];
-            visionmod$health.put(state, values);
-        }
-        values[0] = player.getHealth();
-        values[1] = player.getMaxHealth();
+        visionmod$labels.put(state, VisionPlayerTag.label(player, detailed));
     }
 
     @Inject(
         method = "submitNameTag(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
-        at = @At("TAIL"),
-        require = 0
+        at = @At("TAIL"), require = 1
     )
-    private void visionmod$drawHearts(
-            AvatarRenderState state,
-            PoseStack matrices,
-            SubmitNodeCollector queue,
-            CameraRenderState camera,
-            CallbackInfo ci
-    ) {
-        if (!VisionModClient.isHeartsEnabled()) {
-            return;
-        }
-
-        if (state.nameTagAttachment == null
-                || state.isInvisible) {
-            return;
-        }
-
-        float[] data = visionmod$health.get(state);
-
-        if (data == null) {
-            return;
-        }
-
-        float hp = Math.max(0.0F, data[0]);
-        float maxHp = Math.max(1.0F, data[1]);
-
-        int hpTenth = Math.max(0, Math.round(hp * 10.0F));
-        int maxTenth = Math.max(1, Math.round(maxHp * 10.0F));
-        long key = ((long) hpTenth << 32) | (maxTenth & 0xFFFFFFFFL);
-        Component label = visionmod$labels.get(key);
-        if (label == null) {
-            int slots = Math.min(20, (int) Math.ceil(maxHp / 2.0F));
-            int filled = Math.min(slots, (int) Math.ceil(hp / 2.0F));
-            Component value = Component.literal("♥".repeat(filled))
-                .withStyle(ChatFormatting.RED)
-                .append(Component.literal("♡".repeat(slots - filled)).withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("  " + hpTenth / 10.0F + "/"
-                    + maxTenth / 10.0F + " HP").withStyle(ChatFormatting.WHITE));
-            // Cap memory use even if a server sends frequently changing values.
-            if (visionmod$labels.size() >= 96) visionmod$labels.clear();
-            visionmod$labels.put(key, value);
-            label = value;
-        }
-
-        queue.submitNameTag(
-            matrices,
-            state.nameTagAttachment.add(
-                0.0, 0.30, 0.0
-            ),
-            0,
-            label,
-            !state.isDiscrete,
-            state.lightCoords,
-            state.distanceToCameraSq,
-            camera
-        );
+    private void visionmod$drawHearts(AvatarRenderState state, PoseStack matrices, SubmitNodeCollector queue,
+                                      CameraRenderState camera, CallbackInfo ci) {
+        if (state.nameTagAttachment == null || state.nameTag == null || state.isInvisible
+                || VisionAppearance.entityNamesHidden() || !VisionModClient.enabled) return;
+        Component label = visionmod$labels.get(state);
+        if (label == null) return;
+        // AvatarRenderer moves the name one line above a scoreboard, then restores its pose.
+        double height = state.scoreText == null ? 0.30 : 0.30 + 9 * 1.15 * 0.025;
+        queue.submitNameTag(matrices, state.nameTagAttachment.add(0, height, 0), state.showExtraEars ? -10 : 0,
+            label, !state.isDiscrete, state.lightCoords, state.distanceToCameraSq, camera);
     }
 }

@@ -32,6 +32,14 @@ final class VisionModulePanel {
 
     private static List<Choice> choices(Module m) {
         return switch(m.title()) {
+            case "Armor Warning" -> List.of(new Choice("Порог прочности",new String[]{"10%","15%","25%"},
+                CombatModule.Setting.ARMOR::index,CombatModule.Setting.ARMOR::select));
+            case "Combo Counter" -> List.of(new Choice("Пауза между ударами",new String[]{"2 с","3 с","5 с"},
+                CombatModule.Setting.COMBO::index,CombatModule.Setting.COMBO::select));
+            case "Floating Damage" -> List.of(new Choice("Размер цифр",new String[]{"100%","125%","150%"},
+                CombatModule.Setting.NUMBERS::index,CombatModule.Setting.NUMBERS::select));
+            case "Damage Direction" -> List.of(new Choice("Время показа",new String[]{"1 с","2 с","3 с"},
+                CombatModule.Setting.DIRECTION::index,CombatModule.Setting.DIRECTION::select));
             case VisionDashboardScreen.CAMERA_BLUR -> List.of(new Choice("Сила размытия",new String[]{"Лёгкое","Среднее","Сильное"},
                 ()->VisionAdvanced.blurStrength, i->{VisionAdvanced.blurStrength=i;VisionAdvanced.save();}));
             case VisionDashboardScreen.ROCKET_TIMER -> {

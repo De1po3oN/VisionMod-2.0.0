@@ -47,6 +47,7 @@ public final class VisionModClient implements ClientModInitializer {
         VisionVault.init();
         VisionRocketTimer.init();
         VisionWaypoints.init();
+        VisionCombatHud.init();
         if ("1".equals(System.getenv("VISIONMOD_SELFTEST"))) VisionSelfTest.run();
         TargetOutline.init();
         VisionVisualCapture.init();
@@ -56,6 +57,7 @@ public final class VisionModClient implements ClientModInitializer {
         VisionMenuSession.bind(openMenu);
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->{
             VisionCameraBlur.reset();
+            VisionCombatHud.clear();
             TapeMouse.stop();
         });
         ClientTickEvents.START_CLIENT_TICK.register(TapeMouse::tick);

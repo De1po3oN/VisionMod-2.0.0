@@ -4,6 +4,7 @@ import com.visionmod.VisionExtras;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.input.MouseButtonEvent;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,7 +17,10 @@ public abstract class MouseExtrasMixin {
     @Inject(method = "onButton", at = @At("HEAD"), require = 0)
     private void visionmod$countClick(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
-        if (action == GLFW.GLFW_PRESS && mc.screen == null && mc.player != null) VisionExtras.clicked();
+        if (action == GLFW.GLFW_PRESS && mc.screen == null && mc.player != null && mc.isSameThread()) {
+            var click = new MouseButtonEvent(0, 0, info);
+            VisionExtras.clicked(mc.options.keyAttack.matchesMouse(click), mc.options.keyUse.matchesMouse(click));
+        }
     }
 
 }

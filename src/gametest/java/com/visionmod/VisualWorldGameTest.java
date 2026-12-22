@@ -19,6 +19,19 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamemode creative @p");
             world.getServer().runCommand("time set day");
             world.getServer().runCommand("weather clear");
+            String combat=System.getenv("VISIONMOD_COMBAT_ONLY");
+            if(combat!=null){
+                world.getClientWorld().waitForChunksRender();
+                context.waitTicks(5);
+                boolean all=combat.equals("1");
+                if(all||combat.equals("stats"))VisionStatsGameTest.run(context,world);
+                if(all||combat.equals("totems"))VisionWarningsGameTest.run(context,world);
+                if(all||combat.equals("names"))VisionNamesAnimGameTest.run(context,world);
+                if(all||combat.equals("bindings"))VisionBindingGameTest.run(context);
+                if(all||combat.equals("options"))VisionCombatOptionsGameTest.run(context);
+                if(all||combat.equals("combat"))VisionCombatHudGameTest.run(context,world);
+                return;
+            }
             if ("1".equals(System.getenv("VISIONMOD_TAPE_ONLY"))) {
                 world.getClientWorld().waitForChunksRender();
                 context.waitTicks(5);

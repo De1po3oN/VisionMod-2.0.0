@@ -80,7 +80,7 @@ public final class TapeMouse {
         // Yield to the player's own input without restarting long (e.g. minute) intervals.
         if (physical || !ready(mc) || mc.player.isUsingItem() || mc.player.isHandsBusy()
                 || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown()) return physical;
-        VisionExtras.clicked();
+        VisionExtras.clicked(!right(),right());
         return true;
     }
 }
