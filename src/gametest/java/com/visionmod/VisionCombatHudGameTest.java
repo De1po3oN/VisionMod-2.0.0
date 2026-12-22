@@ -50,6 +50,9 @@ final class VisionCombatHudGameTest {
         c.waitTicks(13);
         server.runCommand(HIT);
         c.waitFor(mc -> VisionCombatHud.combo() == 2 && VisionCombatHud.numberCount() >= 1, 25);
+        c.runOnClient(mc -> mc.gui.getChat().clearMessages(false));
+        c.waitTicks(4);
+        VisualWorldGameTest.capture(c, "130-combo");
         server.runCommand("gamemode survival @p");
         c.waitTicks(13);
         server.runCommand("damage @p 2" + FROM_TARGET);
@@ -59,6 +62,7 @@ final class VisionCombatHudGameTest {
         c.waitFor(mc -> VisionCombatHud.combo() == 1 && VisionCombatHud.numberCount() > 0, 20);
         c.waitTicks(4);
         c.runOnClient(mc -> {
+            mc.gui.getChat().clearMessages(false);
             check(target(mc).getHealth() == 8, "Unexpected server-reported target HP");
             check(VisionCombatHud.directionCount() == 1, "Incoming hit indicator vanished after counterattack");
         });
@@ -83,6 +87,9 @@ final class VisionCombatHudGameTest {
             check(VisionWaypoints.all().equals(saved), "Death waypoint did not survive reload");
         });
         VisualWorldGameTest.capture(c, "125-recap");
+        c.getInput().resizeWindow(1280,720);
+        c.waitTicks(3);
+        VisualWorldGameTest.capture(c, "132-recap-wide");
         System.out.println("[VisionMod][COMBAT] PASS: three attributed hits, combo reset, direction, recap and persisted death coordinates");
     }
 }

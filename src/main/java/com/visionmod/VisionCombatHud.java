@@ -25,7 +25,7 @@ import static com.visionmod.CombatModule.*;
 
 /** Observes the client's damage events. Nothing here changes movement, attacks or inventory. */
 public final class VisionCombatHud {
-    private static final int RED=0xFFFF7F87, WHITE=0xFFF9F7FF, SKY=0xFF81E6DD;
+    private static final int RED=0xFFFF7F87;
     private static final DateTimeFormatter STAMP=DateTimeFormatter.ofPattern("dd.MM HH:mm:ss");
     private record Pending(LivingEntity victim,float health,int tick,int series){}
     private record NumberAt(Vec3 position,String label,int start,boolean lethal,int side){}
@@ -144,7 +144,7 @@ public final class VisionCombatHud {
             if(numbers.size()>=24)numbers.removeFirst();
             Vec3 location=victim.position().add(0,victim.getBbHeight()+.28,0);
             side=-side;
-            numbers.add(new NumberAt(location,"−"+value(delta),now,!victim.isAlive(),side));
+            numbers.add(new NumberAt(location,"-"+value(delta),now,!victim.isAlive(),side));
         }
     }
 
@@ -230,9 +230,9 @@ public final class VisionCombatHud {
             if(level.clip(new ClipContext(camera.position(),at,ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE,player)).getType()!=HitResult.Type.MISS)continue;
             float x=(float)((clip.x+1)*g.guiWidth()*.5),y=(float)((1-clip.y)*g.guiHeight()*.5);
-            int alpha=Math.clamp((int)((1-age)*650),0,255);
+            int alpha=Math.clamp((int)((1-age)*355),0,202);
             if(alpha<5)continue;
-            float scale=Setting.NUMBERS.value*.01f*(1+.25f*Math.max(0,1-6*age));
+            float scale=Setting.NUMBERS.value*.0075f;
             int w=VisionFonts.width(mc.font,n.label);
             // Stagger successive hits on opposite sides, clear of the crosshair.
             float margin=scale*(w/2f+5);
@@ -240,8 +240,8 @@ public final class VisionCombatHud {
             g.pose().pushMatrix();
             g.pose().translate(x,y);
             g.pose().scale(scale,scale);
-            VisionHudTheme.round(g,-w/2-4,-6,w+8,13,4,VisionGeometry.withAlpha(0xFF17111F,alpha*2/3));
-            VisionFonts.centered(g,mc.font,n.label,0,-4,VisionGeometry.withAlpha(n.lethal?0xFFFFCC71:0xFFFF979B,alpha));
+            VisionHudTheme.floating(g,mc.font,n.label,-w/2,-4,
+                VisionGeometry.withAlpha(n.lethal?0xFFEAC39D:0xFFF5B8B8,alpha));
             g.pose().popMatrix();
         }
     }
@@ -250,7 +250,7 @@ public final class VisionCombatHud {
         double yaw=Math.toRadians(mc.gameRenderer.getMainCamera().yRot());
         for(var b:bearings){
             float age=(now-b.start+partial)/(20*Setting.DIRECTION.value);
-            int alpha=Math.clamp((int)((1-age)*460),0,255);
+            int alpha=Math.clamp((int)((1-age)*420),0,211);
             g.pose().pushMatrix();
             g.pose().translate(g.guiWidth()*.5f,g.guiHeight()*.5f);
             g.pose().rotate((float)(b.angle-yaw));
@@ -258,33 +258,37 @@ public final class VisionCombatHud {
             for(int i=-9;i<=9;i++){
                 int y=Math.abs(i)/2;
                 g.fill(i,y-1,i+1,y+4,VisionGeometry.withAlpha(0xFF230D1A,alpha*2/3));
-                g.fill(i,y,i+1,y+3,VisionGeometry.withAlpha(0xFFFF535D,alpha));
-                g.fill(i,y,i+1,y+1,VisionGeometry.withAlpha(0xFFFFB199,alpha));
+                g.fill(i,y,i+1,y+3,VisionGeometry.withAlpha(0xFFDE6872,alpha));
+                g.fill(i,y,i+1,y+1,VisionGeometry.withAlpha(0xFFF2AB9A,alpha));
             }
             g.pose().popMatrix();
         }
     }
 
     private static void drawCombo(GuiGraphics g,Minecraft mc,float partial){
-        int color=combo>=10?RED:combo>=5?0xFFFFC56D:combo>=3?0xFFCEADFF:SKY;
         float age=now-lastHit+partial;
-        int offset=combo>=3&&age<6?Math.round((float)Math.sin(age*3)*(1-age/6)*2):0;
-        try(var box=VisionHudLayout.draw(g,VisionHudLayout.Widget.COMBO,g.guiWidth()/2+44,g.guiHeight()/2-12,81,24)){
-            VisionHudTheme.panel(g,0,0,box.width(),box.height(),color);
-            VisionFonts.draw(g,mc.font,"Комбо",8,6,WHITE);
-            VisionFonts.fit(g,mc.font,"×"+combo,49+offset,6,28,color);
-            VisionHudTheme.meter(g,7,17,67,2,combo==0?0:1-age/(20*Setting.COMBO.value),color);
+        float fraction=combo==0?1:EffectMath.unit(1-age/(20*Setting.COMBO.value));
+        int tint=combo>=10?0xFFE8A2A2:combo>=5?0xFFE8C398:combo>=3?0xFFCFBAEF:0xFFB4D9D4;
+        int alpha=Math.round(219*Math.min(1,fraction*6));
+        String count="×"+combo;
+        int w=37+Math.max(14,VisionFonts.width(mc.font,count));
+        try(var box=VisionHudLayout.draw(g,VisionHudLayout.Widget.COMBO,g.guiWidth()/2+47,g.guiHeight()/2-7,w,14)){
+            int accent=VisionGeometry.withAlpha(tint,alpha);
+            int lift=VisionAppearance.animations && combo>=3 && age<4 ? 1 : 0;
+            VisionHudTheme.floating(g,mc.font,"Комбо",0,1,VisionGeometry.withAlpha(0xFFDAE0EB,alpha));
+            VisionHudTheme.floating(g,mc.font,count,w-VisionFonts.width(mc.font,count),1-lift,accent);
+            g.fill(0,12,w,13,VisionGeometry.withAlpha(0xFF101621,alpha/2));
+            g.fill(0,12,Math.round(w*fraction),13,VisionGeometry.withAlpha(tint,alpha*2/3));
         }
     }
 
     private static void drawRecap(GuiGraphics g,Minecraft mc,boolean onDeathScreen){
-        int width=214,height=50;
-        int x=(g.guiWidth()-width)/2,y=g.guiHeight()-height-5;
+        int width=206,height=35;
+        int x=(g.guiWidth()-width)/2;
         if(onDeathScreen){
-            // Leave both vanilla buttons operable on very small screens.
-            if(y<g.guiHeight()/4+120)return;
+            // Vanilla draws its death title at y=60. Keep the two lines out of chat and the hotbar.
             g.pose().pushMatrix();
-            g.pose().translate(x,y);
+            g.pose().translate(x,12);
             drawCard(g,mc,width,height);
             g.pose().popMatrix();
         }else try(var box=VisionHudLayout.draw(g,VisionHudLayout.Widget.RECAP,x,18,width,height)){
@@ -294,10 +298,11 @@ public final class VisionCombatHud {
 
     private static void drawCard(GuiGraphics g,Minecraft mc,int w,int h){
         var data=recap==null?new Summary("Разбор смерти","Осталось   — HP","Твой урон   —"):recap;
-        VisionHudTheme.panel(g,0,0,w,h,RED);
-        VisionFonts.heading(g,mc.font,"Последний бой",9,6,w-18,RED);
-        VisionFonts.fit(g,mc.font,data.cause,9,19,w-18,WHITE);
-        VisionFonts.fit(g,mc.font,data.health,9,34,101,0xFFCFC5EE);
-        VisionFonts.fit(g,mc.font,data.dealt,114,34,w-121,SKY);
+        VisionHudTheme.round(g,0,0,w,h,6,VisionGeometry.withAlpha(0xFF11141D,VisionAppearance.opacity*9/10));
+        VisionFonts.draw(g,mc.font,"Последний бой",9,6,VisionHudTheme.SUBTLE);
+        VisionFonts.fit(g,mc.font,data.cause,90,6,w-99,VisionHudTheme.TEXT);
+        g.fill(9,17,w-9,18,0x1CC3CBE1);
+        VisionFonts.fit(g,mc.font,data.health,9,21,99,VisionHudTheme.TEXT);
+        VisionFonts.fit(g,mc.font,data.dealt,113,21,w-120,0xE6B9C9D9);
     }
 }

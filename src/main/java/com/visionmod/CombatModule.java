@@ -17,7 +17,7 @@ public enum CombatModule {
     NAMETAGS("Advanced NameTags","HP, броня, расстояние и срабатывания тотемов над ником"),
     ANIMATIONS("Better Animations","Плавные движения рук с оружием, едой и луком"),
     TOTEM_WARNING("Totem Warning","После срабатывания показывает запас и подсвечивает тотем"),
-    ARMOR_WARNING("Armor Warning","Предупреждение о низкой прочности брони"),
+    ARMOR_WARNING("Armor Warning","Изношенная вещь подрагивает и показывает прочность"),
     DIRECTION("Damage Direction","Указатель вокруг прицела со стороны удара");
 
     final String title,info;

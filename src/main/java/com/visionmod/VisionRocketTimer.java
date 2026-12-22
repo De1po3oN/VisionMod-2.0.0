@@ -105,7 +105,7 @@ public final class VisionRocketTimer {
             int color=!preview && tenths<=3 ? 0xFFFFAD69 : VisionMenuTheme.CYAN;
             VisionHudTheme.panel(g,x,y,width,23,color);
             g.renderItem(ICON,x+4,y+3);
-            VisionFonts.draw(g,mc.font,label,x+width-7-VisionFonts.width(mc.font,label),y+5,VisionMenuTheme.WHITE);
+            VisionFonts.draw(g,mc.font,label,x+width-7-VisionFonts.width(mc.font,label),y+5,VisionHudTheme.TEXT);
             VisionHudTheme.meter(g,x+23,y+16,width-30,3,preview?0:ticks/time.total,color);
         }
     }

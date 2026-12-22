@@ -22,6 +22,9 @@ public final class VisionPipelines {
     }
     static final RenderPipeline PANEL=quad("panel","panel",DefaultVertexFormat.POSITION_TEX_COLOR)
         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).build();
+    static final RenderPipeline KEY_GLASS=quad("key_glass","panel",DefaultVertexFormat.POSITION_TEX_COLOR)
+        .withFragmentShader(Identifier.fromNamespaceAndPath("visionmod","core/key_glass"))
+        .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).build();
     public static final RenderPipeline UI_TEXT=quad("ui_text","smooth_text",DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP)
         .withSampler("Sampler0").withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).build();
     public static final RenderPipeline WORLD_TEXT=quad("world_text","smooth_text",DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP)

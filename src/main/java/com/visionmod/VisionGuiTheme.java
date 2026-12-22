@@ -48,7 +48,7 @@ public final class VisionGuiTheme {
         if(selected)round(g,x+2,y+4,2,h-8,1,accent());
     }
     private static final Identifier DUSK=Identifier.fromNamespaceAndPath("visionmod","textures/gui/dusk.png");
-    private static final Identifier MARK=Identifier.fromNamespaceAndPath("visionmod","textures/gui/mark.png");
+    static final Identifier MARK=Identifier.fromNamespaceAndPath("visionmod","textures/gui/mark.png");
     private static final Identifier GLYPHS=Identifier.fromNamespaceAndPath("visionmod","textures/gui/glyphs.png");
     static void prepare(net.minecraft.client.Minecraft mc,int step){
         switch(step){

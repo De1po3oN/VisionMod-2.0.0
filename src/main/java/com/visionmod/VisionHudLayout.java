@@ -193,9 +193,8 @@ public final class VisionHudLayout {
         return switch(id){
             case CPS -> VisionExtras.cps;
             case FOOD -> VisionExtras.hungerHud;
-            case ARMOR -> VisionExtras.armorHud;
+            case ARMOR, ARMOR_COLOR, ARMOR_WARNING -> VisionArmorHud.widget() == id;
             case SHULKER -> VisionExtras.shulkerHud;
-            case ARMOR_COLOR -> VisionFeaturePack.enabled(1);
             case TARGET -> VisionFeaturePack.enabled(2) || VisionFeaturePack.enabled(3);
             case TNT -> VisionFeaturePack.enabled(4);
             case ARROW -> VisionFeaturePack.enabled(5);
@@ -211,7 +210,6 @@ public final class VisionHudLayout {
             case FPS -> CombatModule.FPS.active();
             case TOTEMS -> CombatModule.TOTEMS.active();
             case TOTEM_WARNING -> CombatModule.TOTEM_WARNING.active();
-            case ARMOR_WARNING -> CombatModule.ARMOR_WARNING.active();
             case COMBO -> CombatModule.COMBO.active();
             case RECAP -> CombatModule.RECAP.active();
         };

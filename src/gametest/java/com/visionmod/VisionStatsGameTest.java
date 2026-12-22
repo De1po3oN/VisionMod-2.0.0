@@ -64,6 +64,7 @@ final class VisionStatsGameTest {
             try {
                 c.waitTicks(4);
                 c.runOnClient(mc -> {
+                    mc.gui.getChat().clearMessages(false);
                     int remaining = VisionStatsHud.shieldTicks(mc);
                     check(remaining > 0 && remaining < 73, "Shield timer stopped after switching slots");
                     check(VisionExtras.clickRate(true)==2 && VisionExtras.clickRate(false)==1, "Left/right CPS");
@@ -73,6 +74,14 @@ final class VisionStatsGameTest {
             } finally {
                 c.getInput().releaseKey(GLFW.GLFW_KEY_W);
             }
+            c.runOnClient(mc -> CombatModule.EFFECTS.set(false));
+            c.waitTicks(2);
+            VisualWorldGameTest.capture(c, "131-effects-off");
+            c.runOnClient(mc -> {
+                check(mc.player.hasEffect(MobEffects.STRENGTH) && mc.player.hasEffect(MobEffects.SPEED),
+                    "Switching timer off must preserve potion effects");
+                CombatModule.EFFECTS.set(true);
+            });
             System.out.println("[VisionMod][STATS] PASS: timers, shield swap, smash thresholds, input, HUD capture");
         } finally {
             server.runCommand("effect clear @p minecraft:strength");

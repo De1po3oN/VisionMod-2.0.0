@@ -91,7 +91,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
         m.add(new Module(VISUAL,CAMERA_BLUR,"Motion Blur при поворотах камеры",VisionHotkeys.CAMERA_BLUR,
             ()->VisionAdvanced.cameraBlur,()->{VisionAdvanced.cameraBlur=!VisionAdvanced.cameraBlur;VisionAdvanced.save();},null));
         extras(m,HUD,"CPS Counter","Текущая скорость кликов",0);
-        extras(m,HUD,"Armor HUD","Состояние надетой брони",1);
+        extras(m,HUD,"Armor HUD","Иконки надетой брони и остаток прочности",1);
         extras(m,HUD,"Food + Sat","Голод и насыщение на одном виджете",2);
         extras(m,HUD,"Crosshair Editor","Форма, размер и цвет прицела",3);
         extras(m,HUD,"Shulker Summary","Содержимое шалкеров в одном списке",9);
@@ -220,7 +220,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
         m.add(new Module(category,VisionFeaturePack.NAMES[id],
             switch(id) {
                 case 0 -> "Кинематографичные полосы экрана";
-                case 1 -> "Цветной индикатор прочности брони";
+                case 1 -> "Цветные шкалы прочности, отдельно или в Armor HUD";
                 case 2 -> "Здоровье выбранной цели";
                 case 3 -> "Расстояние до выбранной цели";
                 case 4 -> "Обратный отсчёт ближайшего TNT";

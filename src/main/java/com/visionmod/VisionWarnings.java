@@ -5,7 +5,6 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -16,17 +15,12 @@ import net.minecraft.world.item.Items;
 /** Read-only combat indicators. A held item changing is never counted as a pop. */
 public final class VisionWarnings {
     private static final int ALERT_TICKS = 100, FOCUS_TICKS = 160;
-    private static final int GOLD = 0xFFFFCF78, RED = 0xFFFF777F, WHITE = 0xFFF8F6FF;
-    private static final EquipmentSlot[] ARMOR = {
-        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
-    };
+    private static final int GOLD = 0xF5D6B47F, RED = VisionHudTheme.ROSE, WHITE = VisionHudTheme.TEXT;
     private static final ItemStack ICON = Items.TOTEM_OF_UNDYING.getDefaultInstance();
     private static final LinkedHashMap<UUID, Integer> counts = new LinkedHashMap<>(16, .75f, true);
     private static ClientLevel level;
     private static LivingEntity recent;
     private static int focusTicks, warningTicks, remaining, reserve = -1;
-    private static final ItemStack[] damaged = new ItemStack[ARMOR.length];
-    private static int damagedCount;
 
     private VisionWarnings() {}
 
@@ -45,8 +39,6 @@ public final class VisionWarnings {
         resetCounter();
         resetWarning();
         level = null;
-        damagedCount = 0;
-        java.util.Arrays.fill(damaged, null);
     }
 
     private static void syncLevel(Minecraft mc) {
@@ -110,13 +102,6 @@ public final class VisionWarnings {
             if (--warningTicks == 0) resetWarning();
             else scanInventory(mc.player); // container sync can arrive after the event
         }
-
-        damagedCount = 0;
-        if (!CombatModule.ARMOR_WARNING.active() || mc.player.isSpectator() || !mc.player.isAlive()) return;
-        for (EquipmentSlot slot : ARMOR) {
-            ItemStack stack = mc.player.getItemBySlot(slot);
-            if (lowDurability(stack, CombatModule.armorThreshold())) damaged[damagedCount++] = stack;
-        }
     }
 
     static boolean lowDurability(ItemStack stack, int threshold) {
@@ -137,7 +122,6 @@ public final class VisionWarnings {
         if (mc.player == null || mc.level == null || level != mc.level || !VisionHudLayout.hudVisible(mc)) return;
         if (CombatModule.TOTEMS.active()) drawCounter(mc, g);
         if (CombatModule.TOTEM_WARNING.active() && (warningTicks > 0 || VisionHudLayout.chatOpen(mc))) drawWarning(mc, g);
-        if (CombatModule.ARMOR_WARNING.active() && (damagedCount > 0 || VisionHudLayout.chatOpen(mc))) drawArmor(mc, g);
     }
 
     private static void drawCounter(Minecraft mc, GuiGraphics g) {
@@ -153,7 +137,7 @@ public final class VisionWarnings {
             right(g, mc, Integer.toString(pops(mc.player)), w - 7, 6, WHITE);
             String n = target == null ? "—" : Integer.toString(counts.getOrDefault(target.getUUID(), 0));
             String label = target == null ? "Цель" : target.getName().getString();
-            VisionHudTheme.text(g, mc.font, label, 27, 18, w - 40 - VisionFonts.width(mc.font, n), 0xFFD4D9EE);
+            VisionHudTheme.text(g, mc.font, label, 27, 18, w - 40 - VisionFonts.width(mc.font, n), 0xEAC2CBDC);
             right(g, mc, n, w - 7, 18, WHITE);
         }
     }
@@ -180,25 +164,7 @@ public final class VisionWarnings {
         }
     }
 
-    private static void drawArmor(Minecraft mc, GuiGraphics g) {
-        int w = Math.max(115, 10 + damagedCount * 49);
-        try (var box = VisionHudLayout.draw(g, VisionHudLayout.Widget.ARMOR_WARNING,
-                8, 36, w, 38)) {
-            VisionHudTheme.panel(g, 0, 0, w, box.height(), RED);
-            VisionFonts.draw(g, mc.font, damagedCount == 0 ? "Armor Warning" : "Броня на грани", 8, 5, RED);
-            if (damagedCount == 0) VisionFonts.draw(g, mc.font, "Порог " + CombatModule.armorThreshold() + "%", 8, 20, WHITE);
-            for (int i = 0; i < damagedCount; i++) {
-                ItemStack stack = damaged[i];
-                int x = 6 + i * 49;
-                int left = stack.getMaxDamage() - stack.getDamageValue();
-                int pct = (int)(100L * left / Math.max(1, stack.getMaxDamage()));
-                g.renderItem(stack, x, 17);
-                VisionFonts.draw(g, mc.font, pct == 0 && left > 0 ? "<1%" : pct + "%", x + 19, 21, pct <= 5 ? RED : GOLD);
-            }
-        }
-    }
-
     static int reserveSlot() { return reserve; }
     static int remaining() { return remaining; }
-    static int damagedCount() { return damagedCount; }
+    static int damagedCount() { return VisionArmorHud.damagedCount(Minecraft.getInstance().player); }
 }

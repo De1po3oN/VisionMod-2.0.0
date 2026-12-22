@@ -19,7 +19,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.phys.EntityHitResult;
-import static com.visionmod.VisionMenuTheme.*;
+import static com.visionmod.VisionHudTheme.*;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 
 /** Read-only combat instruments. Use the same layout scopes as the chat HUD editor. */
 final class VisionStatsHud {
@@ -30,6 +32,18 @@ final class VisionStatsHud {
         Comparator.comparing(MobEffectInstance::getDescriptionId);
 
     private VisionStatsHud() {}
+
+    static void init() {
+        // Only hide the vanilla strip on frames where Vision is actually showing the timers.
+        HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, original -> (g,t) -> {
+            if (!showTimers(Minecraft.getInstance()) || effects.isEmpty()) original.render(g,t);
+        });
+    }
+
+    private static boolean showTimers(Minecraft mc) {
+        return CombatModule.EFFECTS.active() && mc.level != null && mc.player != null
+            && mc.player.isAlive() && !mc.player.isSpectator() && VisionHudLayout.hudVisible(mc);
+    }
 
     static void clear() {
         effects.clear();
@@ -53,7 +67,6 @@ final class VisionStatsHud {
             shield = SHIELD_ICON;
             return;
         }
-        if (!CombatModule.SHIELD.active()) { shield = SHIELD_ICON; return; }
         // Keep a copy with the server's cooldown group even if the player switches slots.
         var stack = mc.player.getOffhandItem().is(Items.SHIELD)
             ? mc.player.getOffhandItem() : mc.player.getMainHandItem();
@@ -69,7 +82,7 @@ final class VisionStatsHud {
         if (mc.level == null || mc.player == null || mc.player.isSpectator() || !VisionHudLayout.hudVisible(mc)) return;
         if (CombatModule.FPS.active()) drawPerformance(g, mc);
         if (CombatModule.KEYS.active()) drawKeys(g, mc);
-        if (CombatModule.EFFECTS.active()) drawEffects(g, mc);
+        if (showTimers(mc)) drawEffects(g, mc);
         if (CombatModule.SHIELD.active()) drawShield(g, mc, partialTick);
         if (CombatModule.MACE.active()) drawMace(g, mc);
     }
@@ -78,31 +91,27 @@ final class VisionStatsHud {
         var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
         int ping = info == null ? -1 : info.getLatency();
         String latency = mc.isLocalServer() ? "Локально" : ping < 0 ? "— мс" : ping + " мс";
-        int accent = !mc.isLocalServer() && ping > 150 ? RED : GREEN;
+        int accent = !mc.isLocalServer() && ping > 150 ? ROSE : MINT;
         try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.FPS, 8, 8, 126, 19)) {
-            VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), CYAN);
-            VisionHudTheme.text(g, mc.font, mc.getFps() + " FPS", 7, 5, 43, WHITE);
+            VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), 0xFFADB9D9);
+            VisionHudTheme.text(g, mc.font, mc.getFps() + " FPS", 7, 5, 43, TEXT);
             for (int i = 0; i < 3; i++) g.fill(54 + i*3, 10 - 2*i, 56 + i*3, 13, accent);
-            VisionHudTheme.text(g, mc.font, latency, 66, 5, 55, MUTED);
+            VisionHudTheme.text(g, mc.font, latency, 66, 5, 55, SUBTLE);
         }
     }
 
     private static void drawKeys(GuiGraphics g, Minecraft mc) {
         var keys = mc.options;
-        try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.KEYS, 8, g.guiHeight()-129, 80, 68)) {
-            VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), CYAN);
-            VisionFonts.centered(g, mc.font, Integer.toString(VisionExtras.clickRate(true)), 16, 5, WHITE);
-            VisionFonts.centered(g, mc.font, "CPS", 40, 5, MUTED);
-            VisionFonts.centered(g, mc.font, Integer.toString(VisionExtras.clickRate(false)), 64, 5, WHITE);
-            key(g, mc, keys.keyAttack, "ЛКМ", 5, 5);
-            key(g, mc, keys.keyUp, "W", 29, 5);
-            key(g, mc, keys.keyUse, "ПКМ", 53, 5);
-            key(g, mc, keys.keyLeft, "A", 5, 23);
-            key(g, mc, keys.keyDown, "S", 29, 23);
-            key(g, mc, keys.keyRight, "D", 53, 23);
-            boolean jumping = pressed(mc, keys.keyJump);
-            VisionHudTheme.round(g, 5, 53, 70, 10, 3, jumping ? CYAN : SURFACE);
-            VisionHudTheme.round(g, 26, 57, 28, 2, 1, jumping ? BACK : WHITE);
+        try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.KEYS, 10, g.guiHeight()-131, 76, 67)) {
+            key(g, mc, keys.keyUp, "W", 26, 0, 24, -1);
+            key(g, mc, keys.keyLeft, "A", 0, 19, 24, -1);
+            key(g, mc, keys.keyDown, "S", 26, 19, 24, -1);
+            key(g, mc, keys.keyRight, "D", 52, 19, 24, -1);
+            key(g, mc, keys.keyAttack, "ЛКМ", 0, 38, 37, VisionExtras.clickRate(true));
+            key(g, mc, keys.keyUse, "ПКМ", 39, 38, 37, VisionExtras.clickRate(false));
+            boolean jump = pressed(mc, keys.keyJump);
+            glassKey(g, 0, 57, b.width(), 10, jump);
+            round(g, 24, 61, 28, 2, 1, jump ? 0xE2F0F5FF : 0xACCBD5E4);
         }
     }
 
@@ -110,7 +119,7 @@ final class VisionStatsHud {
         return mc.isWindowActive() && mc.screen == null && key.isDown();
     }
 
-    private static void key(GuiGraphics g, Minecraft mc, KeyMapping key, String label, int x, int y) {
+    private static void key(GuiGraphics g, Minecraft mc, KeyMapping key, String label, int x, int y, int w, int cps) {
         if (!key.isDefault()) {
             label = switch (key.saveString()) {
                 case "key.mouse.left" -> "ЛКМ";
@@ -119,11 +128,25 @@ final class VisionStatsHud {
                 default -> key.isUnbound() ? "—" : key.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
             };
         }
-        y += 12;
-        boolean active = pressed(mc, key);
-        VisionHudTheme.round(g, x, y, 22, 16, 3, active ? CYAN : SURFACE);
-        int start = Math.max(0, 11 - VisionFonts.width(mc.font, label)/2);
-        VisionHudTheme.text(g, mc.font, label, x+start, y+4, 22-start, active ? BACK : WHITE);
+        boolean down = pressed(mc, key);
+        glassKey(g, x, y, w, 17, down);
+        int color = down ? 0xFFF2F5FF : 0xE9E0E7F1;
+        if (cps < 0) {
+            int offset = Math.max(2, (w - VisionFonts.width(mc.font, label))/2);
+            VisionFonts.fit(g, mc.font, label, x+offset, y+5, w-offset-1, color);
+        } else {
+            // Reserve room for the rate even if the player remaps the button.
+            String rate = Integer.toString(cps);
+            int right = x+w-3-VisionFonts.width(mc.font, rate);
+            int room = right-x-5;
+            float size = Math.clamp(room/(float)Math.max(1, VisionFonts.width(mc.font,label)), .72f, 1f);
+            g.pose().pushMatrix();
+            g.pose().translate(x+3,y+5+(1-size)*4);
+            g.pose().scale(size,size);
+            VisionFonts.fit(g, mc.font, label, 0, 0, (int)Math.ceil(room/size), color);
+            g.pose().popMatrix();
+            VisionFonts.draw(g, mc.font, rate, right, y+5, cps == 0 ? 0xCDBEC8D9 : 0xF5D4E1F7);
+        }
     }
 
     static int shieldTicks(Minecraft mc) {
@@ -143,12 +166,12 @@ final class VisionStatsHud {
         int ticks = shieldTicks(mc);
         String status = ticks > 0 ? seconds(ticks, mc.level.tickRateManager().tickrate())
             : remaining > 0 ? "Зарядка" : !held ? "—" : mc.player.isBlocking() ? "Блок" : "Готов";
-        int color = remaining > 0 ? RED : held ? GREEN : CYAN;
+        int color = remaining > 0 ? ROSE : held ? MINT : 0xFFADB9D9;
         try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.SHIELD,
             g.guiWidth()-100, g.guiHeight()-90, 92, 24)) {
             VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), color);
             g.renderItem(shield, 4, 4);
-            VisionFonts.draw(g, mc.font, "Щит", 24, 5, WHITE);
+            VisionFonts.draw(g, mc.font, "Щит", 24, 5, TEXT);
             VisionHudTheme.text(g, mc.font, status, 46, 5, 42, color);
             VisionHudTheme.meter(g, 24, 16, 61, 3, 1-remaining, color);
         }
@@ -173,31 +196,40 @@ final class VisionStatsHud {
         if (effects.isEmpty() && !VisionHudLayout.chatOpen(mc)) return;
         int count = Math.max(1, effects.size());
         float rate = mc.level.tickRateManager().tickrate();
-        int cell = 34;
+        int cell = 47;
         for (var effect : effects) {
-            if (effect.getDuration() >= 3599*rate)
-                cell = Math.max(cell, VisionFonts.width(mc.font, duration(effect, rate)) + 6);
+            int level = effect.getAmplifier() > 0 ? VisionFonts.width(mc.font, Integer.toString(effect.getAmplifier()+1)) : 0;
+            int timer = effect.getDuration() >= 3599*rate ? VisionFonts.width(mc.font,duration(effect,rate)) : 24;
+            cell = Math.max(cell, 20 + (int)Math.ceil(level*.75 + timer*.88));
         }
-        int columns = Math.min(count, Math.clamp((g.guiWidth()-24)/cell, 1, 8));
-        int width = columns * cell + 6;
-        int height = Math.ceilDiv(count, columns)*30 + 6;
+        int columns = Math.min(count, Math.clamp((g.guiWidth()-24)/cell, 1, 7));
+        int width = columns * cell, height = Math.ceilDiv(count, columns)*16;
         try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.EFFECTS,
-            (g.guiWidth()-width)/2, g.guiHeight()-height-67, width, height)) {
-            VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), PURPLE);
+            (g.guiWidth()-width)/2, g.guiHeight()-height-65, width, height)) {
             for (int i=0; i<count; i++) {
-                int x = 3 + cell/2 + i%columns*cell, y = 4 + i/columns*30;
+                int x = 2 + i%columns*cell, y = 2 + i/columns*16;
                 var effect = effects.isEmpty() ? null : effects.get(i);
                 var type = effect == null ? MobEffects.SPEED : effect.getEffect();
-                g.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(type), x-9, y, 18, 18);
-                if (effect != null && effect.getAmplifier() > 0) {
-                    String level = Integer.toString(effect.getAmplifier()+1);
-                    int badgeWidth = VisionFonts.width(mc.font, level) + 4;
-                    VisionHudTheme.round(g, x+16-badgeWidth, y, badgeWidth, 10, 2, BACK);
-                    VisionFonts.draw(g, mc.font, level, x+18-badgeWidth, y+1, PURPLE);
-                }
                 boolean ending = effect != null && !effect.isInfiniteDuration() && effect.getDuration() <= 5*rate;
-                VisionFonts.centered(g, mc.font, effect == null ? "—" : duration(effect, rate),
-                    x, y+19, ending ? RED : WHITE);
+                var sprite = Gui.getMobEffectSprite(type);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y+1, 12, 12, 0x790B1020);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 12, 12, 0xDCE2E6EE);
+                x += 13;
+                if (effect != null && effect.getAmplifier() > 0) {
+                    String amp = Integer.toString(effect.getAmplifier()+1);
+                    g.pose().pushMatrix();
+                    g.pose().translate(x,y);
+                    g.pose().scale(.75f,.75f);
+                    floating(g, mc.font, amp, 0, 0, 0xE6C7D1E8);
+                    g.pose().popMatrix();
+                    x += (int)Math.ceil(VisionFonts.width(mc.font, amp)*.75)+1;
+                }
+                g.pose().pushMatrix();
+                g.pose().translate(x+1,y+3);
+                g.pose().scale(.88f,.88f);
+                floating(g, mc.font, effect == null ? "—" : duration(effect, rate), 0, 0,
+                    ending ? 0xF4E0B095 : 0xE2D6DCE5);
+                g.pose().popMatrix();
             }
         }
     }
@@ -216,16 +248,16 @@ final class VisionStatsHud {
         var player = mc.player;
         if (!player.getMainHandItem().is(Items.MACE) && !VisionHudLayout.chatOpen(mc)) return;
         boolean ready = MaceItem.canSmashAttack(player);
-        int color = ready ? GREEN : CYAN;
+        int color = ready ? MINT : 0xFFADB9D9;
         String range = mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity
             ? "До цели " + decimal(player.getEyePosition().distanceTo(hit.getLocation())) + " м"
             : "Радиус " + decimal(player.entityInteractionRange()) + " м";
         try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.MACE,
             g.guiWidth()-134, g.guiHeight()-129, 126, 33)) {
             VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), color);
-            VisionHudTheme.text(g, mc.font, "Падение " + decimal(player.fallDistance) + " м", 7, 5, 73, WHITE);
+            VisionHudTheme.text(g, mc.font, "Падение " + decimal(player.fallDistance) + " м", 7, 5, 73, TEXT);
             VisionHudTheme.text(g, mc.font, "+" + decimal(smashBonus(player)) + " HP", 81, 5, 41, color);
-            VisionHudTheme.text(g, mc.font, range, 7, 17, 74, MUTED);
+            VisionHudTheme.text(g, mc.font, range, 7, 17, 74, SUBTLE);
             VisionHudTheme.text(g, mc.font, ready ? "Удар" : "> 1,5 м", 81, 17, 41, color);
             VisionHudTheme.meter(g, 7, 27, 112, 2, (float)player.fallDistance / MaceItem.SMASH_ATTACK_FALL_THRESHOLD, color);
         }

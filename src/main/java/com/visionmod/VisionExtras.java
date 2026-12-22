@@ -9,7 +9,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 
@@ -55,9 +54,6 @@ public final class VisionExtras {
 
     private static final Path FILE = FabricLoader.getInstance().getConfigDir()
         .resolve("visionmod/extras.properties");
-    private static final EquipmentSlot[] ARMOR_SLOTS = {
-        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
-    };
     private static final ItemStack FOOD_ICON=new ItemStack(net.minecraft.world.item.Items.COOKED_BEEF);
     private static final Deque<Long> CLICKS = new ArrayDeque<>();
     private static final Deque<Long> ATTACKS = new ArrayDeque<>(), USES = new ArrayDeque<>();
@@ -179,9 +175,9 @@ public final class VisionExtras {
             if(cps){
                 try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.CPS,12,y,90,31)){
                     VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.CYAN);
-                    VisionFonts.draw(graphics,mc.font,"CPS",b.x()+10,b.y()+11,VisionMenuTheme.MUTED);
+                    VisionFonts.draw(graphics,mc.font,"CPS",b.x()+10,b.y()+11,VisionHudTheme.SUBTLE);
                     String value=Integer.toString(clickRate());
-                    VisionFonts.draw(graphics,mc.font,value,b.x()+b.width()-VisionFonts.width(mc.font,value)-10,b.y()+11,VisionMenuTheme.WHITE);
+                    VisionFonts.draw(graphics,mc.font,value,b.x()+b.width()-VisionFonts.width(mc.font,value)-10,b.y()+11,VisionHudTheme.TEXT);
                     y+=38;
                 }
             }
@@ -190,24 +186,12 @@ public final class VisionExtras {
                 try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.FOOD,12,y,146,39)){
                     VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),0xFFF1CA90);
                     graphics.renderItem(FOOD_ICON,b.x()+8,b.y()+10);
-                    VisionFonts.draw(graphics,mc.font,"Еда "+food.getFoodLevel()+" / 20",b.x()+31,b.y()+8,0xFFF4D6A4);
-                    VisionFonts.draw(graphics,mc.font,"Насыщение "+Math.round(food.getSaturationLevel()*10)/10f,b.x()+31,b.y()+22,VisionMenuTheme.MUTED);
+                    VisionFonts.draw(graphics,mc.font,"Еда "+food.getFoodLevel()+" / 20",b.x()+31,b.y()+8,0xE7D7BF9E);
+                    VisionFonts.draw(graphics,mc.font,"Насыщение "+Math.round(food.getSaturationLevel()*10)/10f,b.x()+31,b.y()+22,VisionHudTheme.SUBTLE);
                     y+=46;
                 }
             }
-            if(armorHud){
-                try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.ARMOR,12,y,112,37)){
-                    VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),0xFF8FE2CA);
-                    for(int i=0;i<ARMOR_SLOTS.length;i++){
-                        ItemStack item=mc.player.getItemBySlot(ARMOR_SLOTS[i]);int xx=b.x()+10+i*24;
-                        if(item.isEmpty()){VisionHudTheme.round(graphics,xx,b.y()+9,17,17,3,0xFF30364A);continue;}
-                        graphics.renderItem(item,xx,b.y()+7);
-                        float wear=item.isDamageableItem()?1-item.getDamageValue()/(float)Math.max(1,item.getMaxDamage()):1;
-                        VisionHudTheme.meter(graphics,xx,b.y()+27,16,3,wear,EffectMath.blend(0xFFFF829B,0xFF8FE2CA,wear));
-                    }
-                    y+=44;
-                }
-            }
+            y+=VisionArmorHud.render(mc,graphics,y,tracker.getGameTimeDeltaPartialTick(false));
             if(shulkerHud){
                 ItemStack held=mc.player.getMainHandItem();
                 if(held.getItem() instanceof BlockItem block&&block.getBlock() instanceof ShulkerBoxBlock){
@@ -215,11 +199,11 @@ public final class VisionExtras {
                     if(stored!=null)for(ItemStack item:stored.nonEmptyItems()){stacks++;total+=item.getCount();}
                     try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.SHULKER,12,y,170,55)){
                         VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.PURPLE);
-                        VisionFonts.draw(graphics,mc.font,"Шалькер · "+stacks+" / 27",b.x()+10,b.y()+8,0xFFD9C7FF);
+                        VisionFonts.draw(graphics,mc.font,"Шалькер · "+stacks+" / 27",b.x()+10,b.y()+8,0xE8C9B9E0);
                         if(stored!=null){int n=0;for(ItemStack item:stored.nonEmptyItems()){
                             if(n==7)break;graphics.renderItem(item,b.x()+10+n*21,b.y()+25);n++;
                         }}
-                        if(stacks==0)VisionFonts.draw(graphics,mc.font,"Пусто",b.x()+10,b.y()+28,VisionMenuTheme.MUTED);
+                        if(stacks==0)VisionFonts.draw(graphics,mc.font,"Пусто",b.x()+10,b.y()+28,VisionHudTheme.SUBTLE);
                     }
                 }
             }
