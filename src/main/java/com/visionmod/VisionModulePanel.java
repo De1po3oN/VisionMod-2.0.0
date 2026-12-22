@@ -52,7 +52,7 @@ final class VisionModulePanel {
             case "FullBright" -> List.of(new Choice("Яркость",new String[]{"3","6","12"},
                 ()->switch(VisionAppearance.brightness){case 3->0;case 6->1;case 12->2;default->-1;},
                 i->{VisionAppearance.brightness=3<<i;VisionAppearance.save();}));
-            case "Zoom" -> List.of(new Choice("Приближение",new String[]{"2×","2,86×","5×"},
+            case "Zoom" -> List.of(new Choice("Начальное приближение",new String[]{"2×","2,86×","5×"},
                 ()->VisionExtras.zoomFactor==ZOOM[0]?0:VisionExtras.zoomFactor==ZOOM[1]?1:2,
                 i->{VisionExtras.zoomFactor=ZOOM[i];VisionExtras.save();}));
             case "Free Look" -> List.of(new Choice("Сглаживание",new String[]{"Выкл","Вкл"},

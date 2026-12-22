@@ -116,7 +116,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
         m.add(new Module(WORLD,"Точки · Waypoints","Метки мира с координатами, цветом и расстоянием",VisionHotkeys.WAYPOINTS,
             ()->VisionAdvanced.waypoints,()->{VisionAdvanced.waypoints=!VisionAdvanced.waypoints;VisionAdvanced.save();},
             ()->net.minecraft.client.Minecraft.getInstance().setScreen(new VisionWaypointScreen())));
-        extras(m,MOTION,"Zoom","Плавное приближение по клавише",4);
+        extras(m,MOTION,"Zoom","Удерживай клавишу и крути колесо мыши для приближения",4);
         motion(m,MOTION,0); motion(m,MOTION,1); motion(m,MOTION,2);
         motion(m,MOTION,3); motion(m,MOTION,4);
         extras(m,TOOLS,"Fast Scroller","Shift + колесо или Shift + ЛКМ по слотам",5);

@@ -59,6 +59,7 @@ public final class VisionModClient implements ClientModInitializer {
         VisionMenuSession.bind(openMenu);
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler,mc)->{
             VisionCameraBlur.reset();
+            VisionZoom.reset();
             VisionCombatHud.clear();
             TapeMouse.stop();
         });
@@ -66,7 +67,6 @@ public final class VisionModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client->{
             VisionHotkeys.tick(client);
             VisionPerformance.tick(client);
-            VisionExtras.zoomHeld = VisionHotkeys.holding(VisionHotkeys.extra(4), client) && client.player != null;
             FreeLook.tick(enabled&&VisionHotkeys.holding(VisionHotkeys.visual(6), client));
             while(toggleAll.consumeClick()){
                 enabled=!enabled;

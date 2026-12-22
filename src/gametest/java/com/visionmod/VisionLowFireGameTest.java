@@ -24,10 +24,13 @@ final class VisionLowFireGameTest {
         return ImageIO.read(Path.of("vision-world-captures",name+".png").toFile());
     }
 
-    private static void measure(BufferedImage clear, BufferedImage fire, boolean low) {
+    private static void measure(BufferedImage clear, boolean low, BufferedImage... frames) {
         int w=clear.getWidth(),h=clear.getHeight(),pixels=0,above=0,peak=0;
         for(int y=0;y<h;y++) for(int x=0;x<w;x++){
-            int gain=((fire.getRGB(x,y)>>16)&255)-((clear.getRGB(x,y)>>16)&255);
+            int reference = (clear.getRGB(x,y) >> 16) & 255;
+            int gain = 0;
+            for (var fire : frames)
+                gain = Math.max(gain, ((fire.getRGB(x,y) >> 16) & 255) - reference);
             if(gain<8)continue;
             pixels++;
             if(y<h*.95)above++;
@@ -38,6 +41,15 @@ final class VisionLowFireGameTest {
             check(pixels>w,"Low Fire disappeared");
             check(above<w/5 && peak<85,"Fire too tall or too bright");
         }else check(above>w*h/16 && peak>100,"Vanilla fire missing");
+    }
+
+    // A single trough of the animated vanilla sprite can be shorter than
+    // the height threshold. Measure the region covered over several frames.
+    private static void vanilla(ClientGameTestContext c, BufferedImage clear, String name) throws Exception {
+        BufferedImage[] frames = new BufferedImage[6];
+        for (int i = 0; i < frames.length; ++i)
+            frames[i] = frame(c, i == 0 ? name : name + "-" + i, true);
+        measure(clear, false, frames);
     }
 
     static void run(ClientGameTestContext c, TestSingleplayerContext world) throws Exception {
@@ -57,18 +69,19 @@ final class VisionLowFireGameTest {
             world.getClientWorld().waitForChunksRender();
             c.waitTicks(15);
             var clear=frame(c,"103-fire-clear",false);
-            var vanilla=frame(c,"104-fire-vanilla",true);
+            vanilla(c,clear,"104-fire-vanilla");
             c.runOnClient(mc->VisionDashboardScreen.triggerModule(VisionHotkeys.extra(14)));
             var low=frame(c,"105-fire-low",true);
-            measure(clear,vanilla,false);
-            measure(clear,low,true);
+            measure(clear,true,low);
             c.getInput().holdKey(GLFW.GLFW_KEY_C);
             try {
-                c.waitTicks(4);
-                c.runOnClient(mc->check(VisionExtras.zoomHeld,"Zoom not active"));
+                // Compare the same camera projection. During the zoom transition the
+                // ground texture moves even with no fire, producing false positives.
+                c.waitFor(mc -> VisionExtras.zoomHeld && VisionZoom.factor(mc) == VisionExtras.zoomFactor, 60);
                 var zoom=frame(c,"106-fire-zoom-clear",false);
-                measure(zoom,frame(c,"107-fire-zoom-low",true),true);
+                measure(zoom,true,frame(c,"107-fire-zoom-low",true));
             } finally { c.getInput().releaseKey(GLFW.GLFW_KEY_C); }
+            c.waitFor(mc -> VisionZoom.factor(mc) == 1f, 60);
             c.runOnClient(mc->{
                 mc.gui.getChat().clearMessages(false);
                 mc.options.hideGui=false;
@@ -96,7 +109,7 @@ final class VisionLowFireGameTest {
                 c.runOnClient(mc->clearLavaReference=true);
                 var lava=frame(c,"111-fire-lava-clear",false);
                 c.runOnClient(mc->clearLavaReference=false);
-                measure(lava,frame(c,"112-fire-lava-low",true),true);
+                measure(lava,true,frame(c,"112-fire-lava-low",true));
             } finally {
                 c.runOnClient(mc->clearLavaReference=false);
                 server.runCommand("fill -1 -60 -1 1 -58 1 minecraft:air");
@@ -110,7 +123,7 @@ final class VisionLowFireGameTest {
             world.getClientWorld().waitForChunksRender();
             c.waitTicks(10);
             var off=frame(c,"108-fire-off-clear",false);
-            measure(off,frame(c,"109-fire-off",true),false);
+            vanilla(c,off,"109-fire-off");
             System.out.println("[VisionMod][LOW_FIRE] PASS: toggle, faint bottom edge, zoom, lava and global OFF");
         }finally{
             c.runOnClient(mc->{

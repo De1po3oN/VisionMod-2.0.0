@@ -1,6 +1,7 @@
 package com.visionmod.mixin;
 
 import com.visionmod.VisionExtras;
+import com.visionmod.VisionZoom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -23,4 +24,12 @@ public abstract class MouseExtrasMixin {
         }
     }
 
+    // Vanilla already routed screen/overlay events here. Intercept gameplay
+    // before wheel fractions can accumulate into a later hotbar switch.
+    @Inject(method = "onScroll(JDD)V", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/ScrollWheelHandler;onMouseScroll(DD)Lorg/joml/Vector2i;"),
+        cancellable = true)
+    private void visionmod$wheelZoom(long window, double horizontal, double vertical, CallbackInfo ci) {
+        if (VisionZoom.scroll(Minecraft.getInstance(), vertical)) ci.cancel();
+    }
 }
