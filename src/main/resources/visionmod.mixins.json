@@ -43,6 +43,7 @@
     "SpearDamageMixin",
     "ArrowHitSoundMixin",
     "CompactHandMixin",
+    "FireFovAccess",
     "LowFireMixin",
     "TotemAnimationMixin",
     "ShulkerGridMixin"

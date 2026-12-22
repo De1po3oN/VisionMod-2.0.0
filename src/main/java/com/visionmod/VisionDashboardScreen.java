@@ -109,7 +109,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
         tools(m,COMBAT,2);
         extended(m,COMBAT,1); extended(m,COMBAT,6);
         extras(m,WORLD,"Block Outline","Акцент на выбранном блоке",6);
-        extras(m,WORLD,"Low Fire","Огонь, который не закрывает обзор",14);
+        extras(m,WORLD,"Low Fire","Едва заметный огонь у нижнего края экрана",14);
         world(m,WORLD,1); world(m,WORLD,2); world(m,WORLD,3);
         extended(m,WORLD,0); extended(m,WORLD,2);
         extended(m,WORLD,3); extended(m,WORLD,4);

@@ -39,6 +39,8 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
                 VisionBindingGameTest.run(context);
                 return;
             }
+            if (!"1".equals(System.getenv("VISIONMOD_PACK_ONLY"))) VisionLowFireGameTest.run(context,world);
+            if ("1".equals(System.getenv("VISIONMOD_FIRE_ONLY"))) return;
             VisionPacksGameTest.run(context,world);
             if("1".equals(System.getenv("VISIONMOD_PACK_ONLY")))return;
             VisionFilterGameTest.run(context,world);
