@@ -24,6 +24,7 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
                 world.getClientWorld().waitForChunksRender();
                 context.waitTicks(5);
                 boolean all=combat.equals("1");
+                if(combat.equals("shulker"))VisionShulkerGameTest.run(context,world);
                 if(all||combat.equals("stats"))VisionStatsGameTest.run(context,world);
                 if(all||combat.equals("totems"))VisionWarningsGameTest.run(context,world);
                 if(all||combat.equals("names"))VisionNamesAnimGameTest.run(context,world);

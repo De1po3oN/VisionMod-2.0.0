@@ -20,6 +20,14 @@ final class VisionCombatOptionsGameTest {
             c.waitTicks(2);
             check(armorThreshold()==(selected==0?10:25),"Armor slider did not change");
             VisualWorldGameTest.capture(c,"126-armor-settings");
+            var tags=VisionBindingGameTest.open(c,"Advanced NameTags");
+            check(tags.rows()==3,"Missing armor size choice");
+            for(int i=0;i<5;i++){
+                click(c,tags.optionX(i,5)+tags.optionWidth(5)/2,tags.optionY(2)+tags.optionHeight()/2,0);
+                c.waitTicks(2);
+                check(Setting.TAG_ARMOR.value==50+i*25,"Armor size option did not change at "+i);
+            }
+            VisualWorldGameTest.capture(c,"151-armor-size");
             c.setScreen(()->null);
             c.runOnClient(mc->{
                 int id=VisionHotkeys.combat(DIRECTION.ordinal());
@@ -31,6 +39,7 @@ final class VisionCombatOptionsGameTest {
                     VisionProfiles.save("combat-test");
                     for(var m:CombatModule.values())m.set(false);
                     Setting.ARMOR.value=15;
+                    Setting.TAG_ARMOR.value=100;
                     VisionHotkeys.assign(id,0);
                     VisionProfiles.load("combat-test");
                     check(VisionHotkeys.code(id)==org.lwjgl.glfw.GLFW.GLFW_KEY_Y,"Missing combat hotkey");
@@ -41,12 +50,14 @@ final class VisionCombatOptionsGameTest {
                     VisionDashboardScreen.triggerModule(id);
                     check(!DIRECTION.enabled() && ARMOR_WARNING.enabled(),"Wrong module toggled");
                     for(var m:CombatModule.values())m.set(false);
+                    Setting.TAG_ARMOR.value=100;
                     VisionAdvanced.load();
-                    check(!DIRECTION.enabled() && ARMOR_WARNING.enabled() && armorThreshold()!=15,
+                    check(!DIRECTION.enabled() && ARMOR_WARNING.enabled() && armorThreshold()!=15
+                            && Setting.TAG_ARMOR.value==150,
                         "Combat flags not persisted");
                 } catch(Exception e){throw new AssertionError(e);}
             });
-            System.out.println("[VisionMod][COMBAT_OPTIONS] PASS: threshold UI, hotkeys, state and profile round-trip");
+            System.out.println("[VisionMod][COMBAT_OPTIONS] PASS: armor scale and threshold UI, hotkeys, state and profile round-trip");
         } finally {
             c.setScreen(()->null);
             c.runOnClient(mc->{

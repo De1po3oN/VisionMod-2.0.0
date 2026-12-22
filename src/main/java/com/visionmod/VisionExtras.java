@@ -36,7 +36,6 @@ public final class VisionExtras {
     /** 1 = subtle, 2 = balanced, 3 = vivid. Small bounded spawn budget. */
     public static int ambientDensity = 2;
     public static boolean shulkerHud = false;
-    public static boolean shulkerTooltip = false;
     public static boolean arrowHitSound = false;
     public static boolean smallSword = false;
     public static boolean smallShield = false;
@@ -157,7 +156,6 @@ public final class VisionExtras {
 
     public static void init() {
         load();
-        VisionShulkerTooltip.init();
         // Replace only the vanilla crosshair; default behavior is retained when disabled.
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, tracker) -> {
             Minecraft mc = Minecraft.getInstance();
@@ -284,7 +282,6 @@ public final class VisionExtras {
             case 12 -> smallShield = !smallShield;
             case 13 -> smallTotem = !smallTotem;
             case 14 -> lowFire = !lowFire;
-            case 15 -> shulkerTooltip = !shulkerTooltip;
             default -> { return; }
         }
         save();
@@ -308,7 +305,6 @@ public final class VisionExtras {
             case 12 -> smallShield;
             case 13 -> smallTotem;
             case 14 -> lowFire;
-            case 15 -> shulkerTooltip;
             default -> false;
         };
     }
@@ -356,7 +352,6 @@ public final class VisionExtras {
             hearts = value(p, "hearts", hearts); shulkerHud = value(p, "shulkerHud", shulkerHud);
             ambientStyle = Math.max(0, Math.min(1, Integer.parseInt(p.getProperty("ambientStyle", "0"))));
             ambientDensity = Math.max(1, Math.min(3, Integer.parseInt(p.getProperty("ambientDensity", "2"))));
-            shulkerTooltip = value(p, "shulkerTooltip", shulkerTooltip);
             arrowHitSound = value(p, "arrowHitSound", arrowHitSound);
             smallSword = value(p, "smallSword", smallSword);
             smallShield = value(p, "smallShield", smallShield);
@@ -397,7 +392,6 @@ public final class VisionExtras {
         p.setProperty("ambientDensity", Integer.toString(ambientDensity));
         p.setProperty("freeLookSmooth", Boolean.toString(FreeLook.smooth));
         p.setProperty("freeLookEnabled", Boolean.toString(FreeLook.enabled));
-        p.setProperty("shulkerTooltip", Boolean.toString(shulkerTooltip));
         p.setProperty("arrowHitSound", Boolean.toString(arrowHitSound));
         p.setProperty("smallSword", Boolean.toString(smallSword));
         p.setProperty("smallShield", Boolean.toString(smallShield));

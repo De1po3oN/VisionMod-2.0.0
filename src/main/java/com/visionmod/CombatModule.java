@@ -33,7 +33,8 @@ public enum CombatModule {
         ARMOR("armorThreshold",15,10,15,25),
         COMBO("comboSeconds",3,2,3,5),
         NUMBERS("damageScale",125,100,125,150),
-        DIRECTION("directionSeconds",2,1,2,3);
+        DIRECTION("directionSeconds",2,1,2,3),
+        TAG_ARMOR("tagArmorScale",100,50,75,100,125,150);
 
         final String key;
         final int[] options;

@@ -120,7 +120,6 @@ public final class VisionProfiles {
         data.addProperty("ambientSnow", VisionExtras.snow);
         data.addProperty("ambientHearts", VisionExtras.hearts);
         data.addProperty("shulkerHud", VisionExtras.shulkerHud);
-        data.addProperty("shulkerTooltip", VisionExtras.shulkerTooltip);
         data.addProperty("performanceAdaptive", VisionPerformance.adaptive);
         data.addProperty("performanceBusyThreshold", VisionPerformance.busyPlayerThreshold);
         data.addProperty("performanceLimitAmbientBusy", VisionPerformance.reduceAmbientOnBusySpawn);
@@ -273,7 +272,6 @@ public final class VisionProfiles {
         boolean exSnow = optionalFlag(data, "ambientSnow", VisionExtras.snow);
         boolean exHearts = optionalFlag(data, "ambientHearts", VisionExtras.hearts);
         boolean exShulker = optionalFlag(data, "shulkerHud", VisionExtras.shulkerHud);
-        boolean exShulkerTooltip = optionalFlag(data, "shulkerTooltip", VisionExtras.shulkerTooltip);
         boolean perfAdaptive = optionalFlag(data, "performanceAdaptive", VisionPerformance.adaptive);
         int busyThreshold = optionalChoice(data, "performanceBusyThreshold", VisionPerformance.busyPlayerThreshold, 8,12,16,24,32);
         boolean perfAmbient = optionalFlag(data, "performanceLimitAmbientBusy", VisionPerformance.reduceAmbientOnBusySpawn);
@@ -286,6 +284,7 @@ public final class VisionProfiles {
             profileHotkeys = new int[VisionHotkeys.count()];
             java.util.HashSet<Integer> seenKeys = new java.util.HashSet<>();
             for (int i = 0; i < keys.size(); i++) {
+                if (i == VisionHotkeys.RETIRED_TOOLTIP) continue;
                 if (!keys.get(i).isJsonPrimitive() || !keys.get(i).getAsJsonPrimitive().isNumber())
                     throw new IllegalArgumentException("Invalid hotkey");
                 int key = keys.get(i).getAsInt();
@@ -401,7 +400,6 @@ public final class VisionProfiles {
         VisionExtras.snow = exSnow;
         VisionExtras.hearts = exHearts;
         VisionExtras.shulkerHud = exShulker;
-        VisionExtras.shulkerTooltip = exShulkerTooltip;
         VisionPerformance.adaptive = perfAdaptive;
         VisionPerformance.busyPlayerThreshold = busyThreshold;
         VisionPerformance.reduceAmbientOnBusySpawn = perfAmbient;

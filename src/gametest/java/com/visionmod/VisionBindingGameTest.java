@@ -1,5 +1,7 @@
 package com.visionmod;
 
+import com.google.gson.JsonParser;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -38,12 +40,18 @@ final class VisionBindingGameTest {
                 var seen = new HashSet<Integer>();
                 for (var module : modules) check(module.binding()>=0 && module.binding()<VisionHotkeys.count() && seen.add(module.binding()),
                     "Invalid or duplicate slot for "+module.title());
-                check(seen.size()==84,"Module count "+seen.size());
+                check(seen.size()==83,"Module count "+seen.size());
+                check(!seen.contains(22) && seen.contains(16) && seen.contains(55) && VisionHotkeys.ore(0)==23,
+                    "Retired tooltip slot or remaining shulker and ore slots changed");
                 for (int n : new int[]{33,51,53,56,93,95,96}) {
                     var old = Arrays.copyOf(saved,n);
+                    old[22] = GLFW.GLFW_KEY_C; // The retired slot must not conflict with Zoom.
                     VisionHotkeys.replaceAll(old);
+                    old[22] = 0;
                     check(Arrays.equals(Arrays.copyOf(old,VisionHotkeys.count()),VisionHotkeys.snapshot()),"Legacy slots "+n);
                 }
+                VisionHotkeys.assign(22, GLFW.GLFW_KEY_C);
+                check(VisionHotkeys.code(22)==0, "Retired tooltip is still assignable");
                 VisionHotkeys.replaceAll(saved);
             });
             c.getInput().resizeWindow(640,480);c.waitTicks(2);
@@ -58,10 +66,19 @@ final class VisionBindingGameTest {
                 check(VisionAdvanced.cameraBlur==enabled,"Assignment triggered the action");
                 try {
                     VisionProfiles.save("binding-test");
+                    var path = VisionProfiles.directory().resolve("binding-test.json");
+                    var profile = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+                    check(!profile.has("shulkerTooltip") && profile.has("shulkerGrid") && profile.has("shulkerHud"),
+                        "Incorrect shulker options in exported profile");
+                    profile.addProperty("shulkerTooltip", true);
+                    var keys = profile.getAsJsonArray("hotkeys");
+                    keys.set(22, keys.get(BLUR));
+                    Files.writeString(path, profile.toString());
                     VisionHotkeys.assign(BLUR,0);
                     VisionProfiles.load("binding-test");
                     VisionProfiles.delete("binding-test");
-                    check(VisionHotkeys.code(BLUR)==GLFW.GLFW_KEY_K,"Missing profile binding");
+                    check(VisionHotkeys.owner(GLFW.GLFW_KEY_K)==BLUR && VisionHotkeys.code(22)==0,
+                        "Retired tooltip interfered with a profile binding");
                 } catch(Exception e) {throw new AssertionError(e);}
             });
             VisualWorldGameTest.capture(c,"61-settings-bound");
@@ -118,7 +135,7 @@ final class VisionBindingGameTest {
                 "Binding X changed the key instead of cancelling"));
             click(c,loc.x()+loc.width()-24,loc.y()+22,0);c.waitTicks(2);
             c.runOnClient(mc->check(mc.screen instanceof VisionDashboardScreen,"Editor X did not go back"));
-            System.out.println("[VisionMod][BINDS] PASS: 84 modules, old and current profiles, keyboard, gameplay, conflict, cancel, confirm, mouse, clear, nested settings, reserved keys and four close buttons");
+            System.out.println("[VisionMod][BINDS] PASS: 83 modules, retired slot, old and current profiles, keyboard, gameplay, conflict, cancel, confirm, mouse, clear, nested settings, reserved keys and four close buttons");
         } finally {
             c.setScreen(()->null);
             c.runOnClient(mc->{VisionHotkeys.replaceAll(saved);VisionAdvanced.cameraBlur=enabled;VisionAdvanced.save();mc.options.guiScale().set(scale);});

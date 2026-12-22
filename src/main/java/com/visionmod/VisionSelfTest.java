@@ -38,12 +38,12 @@ public final class VisionSelfTest {
         String[] extras = {
             "CPS", "Armor HUD", "Food HUD", "Crosshair", "Zoom", "Fast Scroll",
             "Outline", "Snowflakes", "Air Hearts", "Shulker HUD", "Arrow Hit",
-            "Small Sword", "Small Shield", "Small Totem", "Low Fire", "Shulker Tooltip"
+            "Small Sword", "Small Shield", "Small Totem", "Low Fire"
         };
         String[] extrasKeys = {
             "cps", "armorHud", "hungerHud", "crosshair", "zoom", "fastScroll",
             "targetOutline", "snow", "hearts", "shulkerHud", "arrowHitSound",
-            "smallSword", "smallShield", "smallTotem", "lowFire", "shulkerTooltip"
+            "smallSword", "smallShield", "smallTotem", "lowFire"
         };
         passed += verifyKeys("LEGACY EXTRAS", extras, extrasKeys,
             VisionExtras::enabled, VisionExtras::toggle,
@@ -62,8 +62,8 @@ public final class VisionSelfTest {
             ignored -> VisionAppearance.hideEntityNames, ignored -> VisionAppearance.toggleEntityNames(),
             FabricLoader.getInstance().getConfigDir().resolve("visionmod/appearance.properties"));
 
-        if (passed != 55) throw new IllegalStateException(
-            "[VisionMod][SELFTEST] Expected 55 toggle+save checks, got "+passed);
+        if (passed != 54) throw new IllegalStateException(
+            "[VisionMod][SELFTEST] Expected 54 toggle+save checks, got "+passed);
         if (!"FIRST".equals(VisionWorldLyrics.previewLine("FIRST | SECOND",0)) ||
             !"SECOND".equals(VisionWorldLyrics.previewLine("FIRST | SECOND",70)) ||
             !VisionWorldLyrics.previewLine("",0).isBlank())
@@ -80,7 +80,7 @@ public final class VisionSelfTest {
         if (!"Second".equals(VisionLyricsSource.testLine(
                 "[00:00.00]First","[00:01.50]Second")) ||
             !VisionHudLayout.Widget.CPS.label.equals("CPS") ||
-            VisionHudLayout.Widget.values().length!=13 ||
+            VisionHudLayout.Widget.values().length!=23 ||
             !new VisionHudLayout.Bounds(10,20,50,13).contains(12,24) ||
             new VisionHudLayout.Bounds(10,20,50,13).contains(61,24))
             throw new IllegalStateException("[VisionMod][SELFTEST] LRC / HUD widget regression");
@@ -91,7 +91,7 @@ public final class VisionSelfTest {
             throw new IllegalStateException("System media timestamp sync failed");
         VisionLyricsSource.clearMediaTrack();
         System.out.println("[VisionMod][SELFTEST] PASS: System media metadata and timed lyric sync.");
-        System.out.println("[VisionMod][SELFTEST] PASS: Timed LRC parsing and 12 HUD layout widget IDs.");
+        System.out.println("[VisionMod][SELFTEST] PASS: Timed LRC parsing and 23 HUD layout widget IDs.");
         System.out.println("[VisionMod][SELFTEST] PASS: World Lyrics text rotation and packaged Pet texture.");
         VisionAmbientParticles.selfTestPool();
         verifyAmbientSprite(VisionAmbientParticles.heartResource());

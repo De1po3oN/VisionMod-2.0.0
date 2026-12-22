@@ -33,6 +33,7 @@ import net.minecraft.util.FormattedCharSequence;
 import com.mojang.datafixers.util.Pair;
 import io.netty.buffer.Unpooled;
 import org.joml.Matrix4f;
+import static com.visionmod.CombatModule.Setting.TAG_ARMOR;
 import static com.visionmod.GuiTestInput.check;
 
 /** Exercise the transformed game renderers, including the final item model matrices. */
@@ -44,6 +45,7 @@ final class VisionNamesAnimGameTest {
         boolean hidden = VisionAppearance.hideEntityNames, motion = VisionAppearance.animations;
         boolean tags = CombatModule.NAMETAGS.enabled(), anim = CombatModule.ANIMATIONS.enabled();
         boolean totems = CombatModule.TOTEMS.enabled();
+        int armorScale = TAG_ARMOR.value;
         boolean hiddenGui = c.computeOnClient(mc -> mc.options.hideGui);
         CameraType camera = c.computeOnClient(mc -> mc.options.getCameraType());
         int[] screen = c.computeOnClient(mc -> new int[]{mc.getWindow().getScreenWidth(),mc.getWindow().getScreenHeight(),mc.options.guiScale().get()});
@@ -69,6 +71,7 @@ final class VisionNamesAnimGameTest {
                 mc.level.addEntity(avatar);
                 try {
                     CombatModule.NAMETAGS.set(true);
+                    TAG_ARMOR.value = 100;
                     VisionModClient.playerHearts = true;
                     List<String> labels = labels(mc, avatar);
                     check(labels.size() == 2 && labels.get(1).contains("17/20") && labels.get(1).contains("Броня 19")
@@ -90,7 +93,18 @@ final class VisionNamesAnimGameTest {
                     equip(mc,avatar,EquipmentSlot.CHEST,worn(Items.NETHERITE_CHESTPLATE,417));
                     equip(mc,avatar,EquipmentSlot.LEGS,worn(Items.IRON_LEGGINGS,193));
                     equip(mc,avatar,EquipmentSlot.FEET,worn(Items.DIAMOND_BOOTS,302));
-                    checkGear(mc,avatar,state,"27","417","193","302");
+                    var normal = checkGear(mc,avatar,state,"27","417","193","302");
+                    for (int percent : TAG_ARMOR.options) {
+                        TAG_ARMOR.value = percent;
+                        var resized = checkGear(mc,avatar,state,"27","417","193","302");
+                        float scale = percent / 100f;
+                        check(Math.abs(resized.iconSize / normal.iconSize - scale) < .001f
+                            && Math.abs(resized.counterSize / normal.counterSize - scale) < .001f
+                            && Math.abs(resized.span / normal.span - scale) < .001f
+                            && Math.abs(resized.center - normal.center) < .001f,
+                            "Wrong name tag gear scale or alignment at " + percent + "%: " + resized);
+                    }
+                    TAG_ARMOR.value = 100;
                     VisionModClient.playerHearts = false;
                     check(labels(mc, avatar).equals(labels), "NameTags requires Player Hearts");
                     VisionAppearance.hideEntityNames = true;
@@ -133,7 +147,14 @@ final class VisionNamesAnimGameTest {
             });
             c.waitTicks(4);
             VisualWorldGameTest.capture(c,"144-near");
+            c.runOnClient(mc -> TAG_ARMOR.value = 50);
+            c.waitTicks(2);
+            VisualWorldGameTest.capture(c,"149-armor-50");
+            c.runOnClient(mc -> TAG_ARMOR.value = 150);
+            c.waitTicks(2);
+            VisualWorldGameTest.capture(c,"150-armor-150");
             c.runOnClient(mc -> {
+                TAG_ARMOR.value = 100;
                 var other=(RemotePlayer)mc.level.getEntity(ID);
                 equip(mc,other,EquipmentSlot.CHEST,ItemStack.EMPTY);
                 equip(mc,other,EquipmentSlot.HEAD,worn(Items.GOLDEN_HELMET,46));
@@ -151,7 +172,7 @@ final class VisionNamesAnimGameTest {
                 });
                 VisionHudPreviewGameTest.duel(c,world);
             }
-            System.out.println("[VisionMod][NAMES_ANIM] PASS: tags, durability, unbreakable armor, removal, visibility, swing, equip, eat, drink, bow");
+            System.out.println("[VisionMod][NAMES_ANIM] PASS: tags, five armor scales, durability, unbreakable armor, removal, visibility, swing, equip, eat, drink, bow");
         } finally {
             c.runOnClient(mc -> {
                 mc.level.removeEntity(ID, Entity.RemovalReason.DISCARDED);
@@ -163,6 +184,7 @@ final class VisionNamesAnimGameTest {
                 VisionWarnings.clear();
                 CombatModule.TOTEMS.set(totems);
                 CombatModule.NAMETAGS.set(tags);
+                TAG_ARMOR.value = armorScale;
                 CombatModule.ANIMATIONS.set(anim);
                 VisionAppearance.hideEntityNames = hidden;
                 VisionAppearance.animations = motion;
@@ -189,7 +211,9 @@ final class VisionNamesAnimGameTest {
         } finally { buf.release(); }
     }
 
-    private static void checkGear(Minecraft mc, RemotePlayer avatar, AvatarRenderState state, String... expected)
+    private record GearLayout(float iconSize, float counterSize, float span, float center) {}
+
+    private static GearLayout checkGear(Minecraft mc, RemotePlayer avatar, AvatarRenderState state, String... expected)
             throws ReflectiveOperationException {
         var renderer = mc.getEntityRenderDispatcher().getRenderer(avatar);
         renderer.getClass().getMethod("extractRenderState",Avatar.class,AvatarRenderState.class,float.class)
@@ -199,13 +223,18 @@ final class VisionNamesAnimGameTest {
         submit.setAccessible(true);
         var matrix = new PoseStack();
         var icons = new ArrayList<Matrix4f>();
+        var text = new ArrayList<Matrix4f>();
         var values = new ArrayList<String>();
-        submit.invoke(renderer,state,matrix,collector(new ArrayList<>(),icons,values),new CameraRenderState());
+        submit.invoke(renderer,state,matrix,collector(new ArrayList<>(),icons,values,text),new CameraRenderState());
         // An empty string stands for an icon without a durability counter.
         var counters = List.of(expected).stream().filter(n -> !n.isEmpty()).toList();
         check(values.equals(counters) && icons.size() == expected.length,
             "Armor icons " + icons.size() + " with durability " + values + ", expected " + List.of(expected));
         check(matrix.last().pose().equals(new Matrix4f()),"Unbalanced name tag transforms");
+        if (text.isEmpty()) return null;
+        float left = text.getFirst().m30(), right = text.getLast().m30();
+        return new GearLayout(icons.getFirst().getScale(new org.joml.Vector3f()).x,
+            text.getFirst().getScale(new org.joml.Vector3f()).x, right-left, (right+left)/2);
     }
 
     private static List<String> labels(Minecraft mc, RemotePlayer avatar) throws ReflectiveOperationException {
@@ -251,15 +280,17 @@ final class VisionNamesAnimGameTest {
     }
 
     private static SubmitNodeCollector collector(List<String> labels, List<Matrix4f> matrices) {
-        return collector(labels,matrices,new ArrayList<>());
+        return collector(labels,matrices,new ArrayList<>(),new ArrayList<>());
     }
 
-    private static SubmitNodeCollector collector(List<String> labels, List<Matrix4f> matrices, List<String> values) {
+    private static SubmitNodeCollector collector(List<String> labels, List<Matrix4f> matrices,
+                                                  List<String> values, List<Matrix4f> text) {
         return (SubmitNodeCollector) Proxy.newProxyInstance(SubmitNodeCollector.class.getClassLoader(),
             new Class<?>[]{SubmitNodeCollector.class}, (proxy, method, args) -> {
                 if (method.getName().equals("order")) return proxy;
                 if (method.getName().equals("submitNameTag")) labels.add(((Component)args[3]).getString());
                 if (method.getName().equals("submitText")) {
+                    text.add(new Matrix4f(((PoseStack)args[0]).last().pose()));
                     var value = new StringBuilder();
                     ((FormattedCharSequence)args[3]).accept((idx,style,cp) -> {value.appendCodePoint(cp);return true;});
                     values.add(value.toString());

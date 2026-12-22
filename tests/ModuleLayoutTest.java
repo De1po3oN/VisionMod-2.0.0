@@ -37,8 +37,8 @@ public final class ModuleLayoutTest {
                     assert p.rowHeight()>=30 && p.row(rows-1)+p.rowHeight()<=p.top()+p.height()-18;
                     for(int row=2;row<rows;row++) {
                         assert p.optionY(row)>=p.row(row) && p.optionY(row)+p.optionHeight()<=p.row(row)+p.rowHeight();
-                        for(int n=2;n<=3;n++) {
-                            assert p.optionX(0,n)>p.x() && p.optionWidth(n)>=60;
+                        for(int n=2;n<=(rows==3?5:3);n++) {
+                            assert p.optionX(0,n)>p.x() && p.optionWidth(n)>=(n<=3?60:48);
                             assert p.optionX(0,n)+p.optionWidth(n)<p.optionX(1,n);
                             assert p.optionX(n-1,n)+p.optionWidth(n)<p.x()+p.w();
                         }

@@ -58,18 +58,23 @@ public final class VisionNameEquipment {
         pose.translate(anchor.x, anchor.y + .5, anchor.z);
         pose.mulPose(camera.orientation);
         pose.scale(.025f, -.025f, .025f);
-        pose.translate((1-count)*11f, offset, 0);
+        // Anchor the entire row just above the stats. Keep the name offset and
+        // two-pixel gap independent of the size of the icons and their counters.
+        pose.translate(0, offset - 2, 0);
+        float size = CombatModule.Setting.TAG_ARMOR.value / 100f;
+        pose.scale(size, size, size);
+        pose.translate((1-count)*11f, 0, 0);
         for (int i=0; i<count; i++) {
             var piece = pieces[i];
             pose.pushPose();
-            pose.translate(i*22, -20, 0);
+            pose.translate(i*22, -18, 0);
             pose.scale(17, -17, 17);
             piece.model.submit(pose, queue, VisionGeometry.FULL_BRIGHT, VisionGeometry.NO_OVERLAY, 0);
             pose.popPose();
             if (piece.text != null) {
                 float scale = Math.min(.9f, 20f/Math.max(1,piece.width));
                 pose.pushPose();
-                pose.translate(i*22, -10, 0);
+                pose.translate(i*22, -8, 0);
                 pose.scale(scale,scale,scale);
                 queue.submitText(pose, -piece.width*.5f, 0, piece.text, true, Font.DisplayMode.NORMAL,
                     VisionGeometry.FULL_BRIGHT, piece.color, 0, 0);

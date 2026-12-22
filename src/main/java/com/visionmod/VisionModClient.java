@@ -31,6 +31,7 @@ public final class VisionModClient implements ClientModInitializer {
         VisionHotkeys.init();
         OreHighlight.init();
         VisionExtras.init();
+        VisionShulkerGrid.init();
         VisionFastScroller.init();
         VisionTabHeads.init();
         VisionAmbientParticles.init();

@@ -34,6 +34,8 @@ final class VisionModulePanel {
         return switch(m.title()) {
             case "Armor Warning" -> List.of(new Choice("Порог прочности",new String[]{"10%","15%","25%"},
                 CombatModule.Setting.ARMOR::index,CombatModule.Setting.ARMOR::select));
+            case "Advanced NameTags" -> List.of(new Choice("Размер брони",new String[]{"50%","75%","100%","125%","150%"},
+                CombatModule.Setting.TAG_ARMOR::index,CombatModule.Setting.TAG_ARMOR::select));
             case "Combo Counter" -> List.of(new Choice("Пауза между ударами",new String[]{"2 с","3 с","5 с"},
                 CombatModule.Setting.COMBO::index,CombatModule.Setting.COMBO::select));
             case "Floating Damage" -> List.of(new Choice("Размер цифр",new String[]{"100%","125%","150%"},

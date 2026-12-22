@@ -94,12 +94,11 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
         extras(m,HUD,"Armor HUD","Иконки надетой брони и остаток прочности",1);
         extras(m,HUD,"Food + Sat","Голод и насыщение на одном виджете",2);
         extras(m,HUD,"Crosshair Editor","Форма, размер и цвет прицела",3);
-        extras(m,HUD,"Shulker Summary","Содержимое шалкеров в одном списке",9);
+        extras(m,HUD,"Shulker Summary","Иконки предметов из шалкера в руке",9);
         extras(m,HUD,"Snowflakes","Лёгкие снежинки вокруг игрока",7);
         extras(m,HUD,"Air Hearts","Плавные воздушные сердечки",8);
         m.add(new Module(HUD,"Tab Heads","Головы игроков в списке Tab",VisionHotkeys.TAB_HEADS,
             ()->VisionTabHeads.enabled,VisionTabHeads::toggle,null));
-        extras(m,HUD,"Shulker Tooltip","Предпросмотр содержимого шалкера",15);
         feature(m,HUD,0); feature(m,HUD,1); feature(m,HUD,2);
         feature(m,HUD,4); feature(m,HUD,5);
         m.add(new Module(HUD,ROCKET_TIMER,"Остаток тяги на элитрах или время полёта твоей ракеты",VisionHotkeys.ROCKET_TIMER,
@@ -132,7 +131,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
         extras(m,TOOLS,"Small Totem","Компактный тотем в руке",13);
         m.add(new Module(TOOLS,"Totem Animation","Компактная анимация активации тотема",VisionHotkeys.totemAnimationToggle(),()->VisionAdvanced.smallTotemAnimation,
             ()->{VisionAdvanced.smallTotemAnimation=!VisionAdvanced.smallTotemAnimation;VisionAdvanced.save();},null));
-        m.add(new Module(TOOLS,"Shulker Grid","Предпросмотр 9 × 3 в инвентаре",VisionHotkeys.shulkerGridToggle(),()->VisionAdvanced.shulkerGrid,
+        m.add(new Module(TOOLS,"Shulker Grid","Сетка 9 × 3 при наведении на шалкер в инвентаре",VisionHotkeys.shulkerGridToggle(),()->VisionAdvanced.shulkerGrid,
             ()->{VisionAdvanced.shulkerGrid=!VisionAdvanced.shulkerGrid;VisionAdvanced.save();},null));
         m.add(new Module(PERFORMANCE,"Real FPS Boost",
             "Удобный баланс качества и скорости",VisionHotkeys.boostToggle(),
@@ -532,7 +531,7 @@ public final class VisionDashboardScreen extends VisionMenuScreen {
             case "Zoom", CAMERA_BLUR -> 18;
             case "Crosshair Editor", HITBOXES -> 8;
             case NO_INTERACT -> 9;
-            case "Shulker Grid","Shulker Summary","Shulker Tooltip" -> 9;
+            case "Shulker Grid","Shulker Summary" -> 9;
             case "World Color","Hit Color" -> 20;
             default -> 6+m.category;
         };

@@ -26,7 +26,7 @@ public final class VisionScreen extends Screen {
         "CPS Counter", "Armor HUD", "Food + Sat", "Custom Crosshair",
         "Zoom", "Fast Scroller", "Block Outline", "Snowflakes",
         "Air Hearts", "Shulker Summary", "Arrow Hit Sound",
-        "Small Sword", "Small Shield", "Small Totem", "Low Fire", "Shulker Tooltip"
+        "Small Sword", "Small Shield", "Small Totem", "Low Fire"
     };
     private static final String[] TITLES = {"VISUAL MODULES", "ORE SELECTION", "EXTRA MODULES", "PERFORMANCE", "CONFIG MANAGER", "INTEGRATIONS"};
     private static final String[] DETAILS = {

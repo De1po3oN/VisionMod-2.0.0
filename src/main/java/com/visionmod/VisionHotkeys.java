@@ -20,11 +20,13 @@ import java.util.Properties;
  *
  * IDs: visuals 7, extras 16, ores 10, particle filters 4, FPS presets 3,
  * performance values 5, performance switches 3, extra adjustments 3, booster 2, advanced 3,
- * remaining dashboard actions 40 = 96.
+ * remaining dashboard actions 40 and combat modules. Retired slots stay reserved.
  */
 public final class VisionHotkeys {
     public static final int VISUAL_COUNT = 7;
     public static final int EXTRAS_COUNT = 16;
+    // Keep slot 22 vacant so profiles retain all subsequent bindings.
+    static final int RETIRED_TOOLTIP = VISUAL_COUNT + 15;
     public static final int ORE_COUNT = 10;
     public static final int PARTICLE_COUNT = 4;
     public static final int PRESET_COUNT = 3;
@@ -100,6 +102,7 @@ public final class VisionHotkeys {
         if (preset == null || !supportedCount(preset.length))
             throw new IllegalArgumentException("Invalid hotkey count");
         int[] complete = Arrays.copyOf(preset, COUNT);
+        complete[RETIRED_TOOLTIP] = 0;
         HashSet<Integer> used = new HashSet<>();
         for (int value : complete) {
             if (!valid(value) || value != 0 && !used.add(value))
@@ -112,7 +115,7 @@ public final class VisionHotkeys {
 
     /** -1 = left mouse button; -2 = right; -3 = middle. Zero = unbound. */
     public static void assign(int id, int binding) {
-        if (id < 0 || id >= COUNT || !valid(binding)) return;
+        if (id < 0 || id >= COUNT || id == RETIRED_TOOLTIP || !valid(binding)) return;
         if (binding != 0) {
             // One key should never silently toggle multiple Vision Mod actions.
             for (int i = 0; i < COUNT; i++) {
@@ -130,6 +133,7 @@ public final class VisionHotkeys {
         try (InputStream input = Files.newInputStream(FILE)) {
             properties.load(input);
             for (int i = 0; i < COUNT; i++) {
+                if (i == RETIRED_TOOLTIP) continue;
                 String raw = properties.getProperty("binding." + i);
                 if (raw == null) continue;
                 try {
@@ -327,6 +331,7 @@ public final class VisionHotkeys {
             Files.createDirectories(FILE.getParent());
             Properties properties = new Properties();
             for (int i = 0; i < COUNT; i++) {
+                if (i == RETIRED_TOOLTIP) continue;
                 properties.setProperty("binding." + i, Integer.toString(bindings[i]));
             }
             try (OutputStream output = Files.newOutputStream(FILE)) {
