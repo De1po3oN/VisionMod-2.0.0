@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.visionmod.CombatModule;
 import com.visionmod.VisionAppearance;
 import com.visionmod.VisionModClient;
+import com.visionmod.VisionNameEquipment;
+import net.minecraft.world.entity.player.Player;
 import com.visionmod.VisionPlayerTag;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -24,6 +26,9 @@ public abstract class PlayerHeartsMixin {
     @Unique
     private static final Map<AvatarRenderState, Component> visionmod$labels = new WeakHashMap<>();
 
+    @Unique
+    private static final Map<AvatarRenderState, VisionNameEquipment> visionmod$equipment = new WeakHashMap<>();
+
     @Inject(
         method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V",
         at = @At("TAIL"), require = 1
@@ -34,9 +39,13 @@ public abstract class PlayerHeartsMixin {
         if ((!detailed && !VisionModClient.isHeartsEnabled()) || VisionAppearance.entityNamesHidden()
                 || state.nameTag == null || state.isInvisible || player.isInvisible()) {
             visionmod$labels.remove(state);
+            visionmod$equipment.remove(state);
             return;
         }
         visionmod$labels.put(state, VisionPlayerTag.label(player, detailed));
+        if (detailed && player instanceof Player other && !other.isSpectator()) {
+            visionmod$equipment.computeIfAbsent(state, s -> new VisionNameEquipment()).read(other);
+        } else visionmod$equipment.remove(state);
     }
 
     @Inject(
@@ -51,7 +60,12 @@ public abstract class PlayerHeartsMixin {
         if (label == null) return;
         // AvatarRenderer moves the name one line above a scoreboard, then restores its pose.
         double height = state.scoreText == null ? 0.30 : 0.30 + 9 * 1.15 * 0.025;
-        queue.submitNameTag(matrices, state.nameTagAttachment.add(0, height, 0), state.showExtraEars ? -10 : 0,
-            label, !state.isDiscrete, state.lightCoords, state.distanceToCameraSq, camera);
+        var anchor = state.nameTagAttachment.add(0, height, 0);
+        int offset = state.showExtraEars ? -10 : 0;
+        queue.submitNameTag(matrices, anchor, offset, label, !state.isDiscrete, state.lightCoords, state.distanceToCameraSq, camera);
+        if (CombatModule.NAMETAGS.active()) {
+            var gear = visionmod$equipment.get(state);
+            if (gear != null) gear.submit(matrices, queue, camera, anchor, offset);
+        }
     }
 }

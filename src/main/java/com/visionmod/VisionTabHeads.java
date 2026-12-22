@@ -37,20 +37,23 @@ public final class VisionTabHeads {
             var infos=mc.getConnection().getOnlinePlayers();
             int max=Math.min(12,infos.size());
             if(max==0)return;
-            try(var pos=VisionHudLayout.draw(g,VisionHudLayout.Widget.TAB,
-                8,26,118,22+max*16)){
-                int x=pos.x(),y=pos.y(),w=pos.width(),h=pos.height();
-                VisionHudTheme.panel(g,x,y,w,h,VisionMenuTheme.PURPLE);
-                VisionFonts.draw(g,mc.font,"ИГРОКИ  "+infos.size(),x+7,y+7,VisionHudTheme.soften(VisionMenuTheme.CYAN));
+            int width=74,measured=0;
+            for(PlayerInfo info:infos){
+                width=Math.max(width,VisionFonts.width(mc.font,info.getProfile().name())+29);
+                if(++measured==max)break;
+            }
+            try(var pos=VisionHudLayout.draw(g,VisionHudLayout.Widget.TAB,12,12,Math.min(width,124),20+max*14)){
+                int w=pos.width();
+                VisionHudTheme.panel(g,0,0,w,pos.height(),VisionMenuTheme.PURPLE);
+                VisionFonts.draw(g,mc.font,"Игроки",7,5,VisionHudTheme.SUBTLE);
+                String total=Integer.toString(infos.size());
+                VisionFonts.draw(g,mc.font,total,w-7-VisionFonts.width(mc.font,total),5,VisionHudTheme.TEXT);
                 int index=0;
                 for(PlayerInfo info:infos){
                     if(index>=max)break;
-                    int py=y+19+index*16;
-                    PlayerFaceRenderer.draw(g,info.getSkin(),x+6,py,13);
-                    String name=info.getProfile().name();
-                    while(!name.isEmpty()&&VisionFonts.width(mc.font,name)>w-27)
-                        name=name.substring(0,name.length()-1);
-                    VisionFonts.draw(g,mc.font,name,x+24,py+3,VisionHudTheme.TEXT);
+                    int py=17+index*14;
+                    PlayerFaceRenderer.draw(g,info.getSkin(),7,py,10);
+                    VisionFonts.fit(g,mc.font,info.getProfile().name(),22,py+1,w-29,VisionHudTheme.TEXT);
                     index++;
                 }
             }

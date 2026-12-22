@@ -99,14 +99,14 @@ public final class VisionRocketTimer {
         float rate=mc.level.tickRateManager().tickrate();
         int tenths=Math.max(1,(int)Math.ceil(ticks*10/Math.max(1,rate)));
         String label=preview?"— с":(time.estimate?"~":"")+tenths/10+","+tenths%10+" с";
-        int width=Math.max(66,VisionFonts.width(mc.font,label)+31);
-        try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.ROCKET,g.guiWidth()/2-width/2,g.guiHeight()/2+24,width,23)){
-            int x=b.x(),y=b.y();
-            int color=!preview && tenths<=3 ? 0xFFFFAD69 : VisionMenuTheme.CYAN;
-            VisionHudTheme.panel(g,x,y,width,23,color);
-            g.renderItem(ICON,x+4,y+3);
-            VisionFonts.draw(g,mc.font,label,x+width-7-VisionFonts.width(mc.font,label),y+5,VisionHudTheme.TEXT);
-            VisionHudTheme.meter(g,x+23,y+16,width-30,3,preview?0:ticks/time.total,color);
+        int width=Math.max(53,VisionFonts.width(mc.font,label)+28);
+        try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.ROCKET,
+                (g.guiWidth()-width)/2,g.guiHeight()/2+24,width,21)){
+            int color=!preview&&tenths<=3 ? 0xFFE7B389 : VisionMenuTheme.CYAN;
+            VisionHudTheme.panel(g,0,0,width,b.height(),color);
+            g.renderItem(ICON,3,2);
+            VisionFonts.centered(g,mc.font,label,(width+15)/2,4,VisionHudTheme.TEXT);
+            VisionHudTheme.meter(g,21,15,width-27,2,preview?0:ticks/time.total,color);
         }
     }
 }

@@ -26,10 +26,10 @@ final class VisionFeatureUpdateGameTest {
         move(c,before.x()+40,before.y()+15);
         c.getInput().scroll(1);c.waitTicks(3);
         var after=c.computeOnClient(mc->VisionHudLayout.get(cps,mc.screen.width,mc.screen.height));
-        check(after.width()==99 && after.height()==34,"Chat wheel should scale CPS by 10%: "+before+" -> "+after);
+        check(after.width()==Math.round(before.width()*1.1f) && after.height()==Math.round(before.height()*1.1f),"Chat wheel should scale CPS by 10%: "+before+" -> "+after);
         VisualWorldGameTest.capture(c,"46-hud-scale");
         click(c,after.x()+30,after.y()+12,1);c.waitTicks(2);
-        c.runOnClient(mc->check(VisionHudLayout.get(cps,mc.screen.width,mc.screen.height).width()==90,"HUD reset"));
+        c.runOnClient(mc->check(VisionHudLayout.get(cps,mc.screen.width,mc.screen.height).width()==before.width(),"HUD reset"));
         c.setScreen(VisionCrosshairEditorScreen::new);c.waitTicks(2);
         var l=c.computeOnClient(mc->((VisionPanelScreen)mc.screen).layout);
         click(c,l.x()+140,l.y()+l.height()-19,0);c.waitTicks(2);

@@ -5,7 +5,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.Direction;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -133,67 +134,26 @@ public final class VisionFeaturePack {
             if(bar>0){g.fill(0,0,w,bar,0xF0000000);g.fill(0,h-bar,w,h,0xF0000000);
                 g.fill(0,bar-1,w,bar,0xFF242536);g.fill(0,h-bar,w,h-bar+1,0xFF242536);}
         }
+        boolean editing=VisionHudLayout.chatOpen(mc);
         LivingEntity selected=viewedTarget();
-        if(selected!=null&&(ENABLED[2]||ENABLED[3])){
-            try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.TARGET,w/2-91,h/2+36,182,60)){
-                int x=b.x(),y=b.y(),ww=b.width();
-                float hp=Math.max(0,selected.getHealth()),max=Math.max(1,selected.getMaxHealth());
-                if(viewedId!=selected.getId()){viewedId=selected.getId();shownHealth=damageHealth=hp;}
-                shownHealth=VisionAppearance.animations?EffectMath.smooth(shownHealth,hp,seconds):hp;
-                damageHealth=VisionAppearance.animations?EffectMath.smooth(damageHealth,hp,seconds*.3f):hp;
-                VisionHudTheme.panel(g,x,y,ww,b.height(),VisionTools2.hitColor());
-                VisionHudTheme.round(g,x+9,y+11,28,29,6,VisionGeometry.withAlpha(VisionTools2.hitColor(),45));
-                String name=selected.getName().getString();String initial=name.isEmpty()?"?":name.substring(0,1).toUpperCase(java.util.Locale.ROOT);
-                g.drawCenteredString(mc.font,initial,x+23,y+21,VisionHudTheme.TEXT);
-                VisionHudTheme.text(g,mc.font,name,x+46,y+10,ww-55,VisionHudTheme.TEXT);
-                if(ENABLED[2]){
-                    int mw=Math.max(12,ww-56);
-                    VisionHudTheme.meter(g,x+46,y+27,mw,5,damageHealth/max,0xFF977AA2);
-                    VisionHudTheme.round(g,x+46,y+27,Math.round(mw*EffectMath.unit(shownHealth/max)),5,2,VisionHudTheme.MINT);
-                    VisionFonts.draw(g,mc.font,Math.round(hp*10)/10f+" / "+Math.round(max)+" HP",x+46,y+40,0xE3ABC8BD);
-                }
-                if(ENABLED[3]){
-                    String range=Math.round(Math.sqrt(selected.distanceToSqr(mc.player))*10)/10.0+" m";
-                    VisionFonts.draw(g,mc.font,range,x+ww-VisionFonts.width(mc.font,range)-10,y+40,0xE6C7BAE0);
-                }
-            }
+        if((ENABLED[2]||ENABLED[3])&&(selected!=null||editing))drawTarget(g,mc,selected,seconds);
+        if(ENABLED[4]){
+            Entity e=nearestTnt<0?null:mc.level.getEntity(nearestTnt);
+            if(e instanceof PrimedTnt tnt&&tnt.isAlive()&&!tnt.isInvisible())drawTnt(g,mc,tnt);
+            else if(editing)drawTnt(g,mc,null);
         }
-        if(ENABLED[4]&&nearestTnt>=0){
-            Entity e=mc.level.getEntity(nearestTnt);
-            if(e instanceof PrimedTnt tnt&&tnt.isAlive()&&!tnt.isInvisible()){
-                float fuse=Math.max(0,tnt.getFuse()-mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
-                int color=fuse<20?VisionHudTheme.ROSE:0xF3E2B988;
-                try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.TNT,w/2-65,20,130,45)){
-                    VisionHudTheme.panel(g,b.x(),b.y(),b.width(),b.height(),color);
-                    VisionHudTheme.ring(g,b.x()+21,b.y()+22,13,fuse/80,color);
-                    g.drawCenteredString(mc.font,String.format(java.util.Locale.ROOT,"%.1f",fuse/20),b.x()+22,b.y()+19,color);
-                    VisionFonts.draw(g,mc.font,"TNT",b.x()+44,b.y()+10,color);
-                    VisionFonts.draw(g,mc.font,Math.round(Math.sqrt(e.distanceToSqr(mc.player))*10)/10.0+" m",b.x()+44,b.y()+26,VisionHudTheme.SUBTLE);
+        if(ENABLED[5]){
+            Entity arrow=nearestArrow<0?null:mc.level.getEntity(nearestArrow);
+            if(arrow!=null&&arrow.isAlive()&&!arrow.isInvisible()){
+                var camera=mc.gameRenderer.getMainCamera();
+                Vec3 toward=arrow.getPosition(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)).add(0,.35,0);
+                double depth=toward.subtract(camera.position()).dot(Vec3.directionFromRotation(camera.xRot(),camera.yRot()));
+                if(camera.isInitialized()&&depth>.3&&depth<32){
+                    Vec3 clip=mc.gameRenderer.projectPointToScreen(toward);
+                    if(Math.abs(clip.x)<=1&&Math.abs(clip.y)<=1)
+                        drawArrow(g,mc,arrow.getName().getString(),(int)((clip.x+1)*w*.5),(int)((1-clip.y)*h*.5));
                 }
-            }
-        }
-        if(ENABLED[5]&&nearestArrow>=0){
-            Entity e=mc.level.getEntity(nearestArrow);
-            if(e!=null&&e.isAlive()&&!e.isInvisible()){
-                var camera=mc.gameRenderer.getMainCamera();Vec3 forward=Vec3.directionFromRotation(camera.xRot(),camera.yRot());
-                Vec3 right=forward.cross(new Vec3(0,1,0));
-                if(camera.isInitialized()&&right.lengthSqr()>1e-5){
-                    right=right.normalize();Vec3 up=right.cross(forward).normalize();
-                    Vec3 toward=e.getPosition(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)).add(0,.45,0).subtract(camera.position());
-                    double depth=toward.dot(forward);
-                    if(depth>.3&&depth<32){
-                        double factor=h/(2*Math.tan(Math.toRadians(mc.options.fov().get()*.5)));
-                        int sx=(int)(w*.5+toward.dot(right)*factor/depth),sy=(int)(h*.5-toward.dot(up)*factor/depth);
-                        String label="➜ "+e.getName().getString();int bw=VisionFonts.width(mc.font,label)+18;
-                        if(sx>bw/2&&sx<w-bw/2&&sy>15&&sy<h-25){
-                            try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.ARROW,sx-bw/2,sy-20,bw,20)){
-                                VisionHudTheme.panel(g,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.CYAN);
-                                VisionHudTheme.text(g,mc.font,label,b.x()+9,b.y()+6,b.width()-18,0xFFD4CEFF);
-                            }
-                        }
-                    }
-                }
-            }
+            }else if(editing)drawArrow(g,mc,"Стрела",w/2+85,h/2+5);
         }
         if(hitPulse>0&&VisionCombatTracker.hitVisible()&&(ENABLED[6]||ENABLED[7])){
             float progress=EffectMath.unit((8-hitPulse+mc.getDeltaTracker().getGameTimeDeltaPartialTick(false))/8f);
@@ -211,6 +171,83 @@ public final class VisionFeaturePack {
                 g.fill(edge,edge,w-edge,edge+4,c);g.fill(edge,h-edge-4,w-edge,h-edge,c);
                 g.fill(edge,edge+4,edge+4,h-edge-4,c);g.fill(w-edge-4,edge+4,w-edge,h-edge-4,c);
             }
+        }
+    }
+
+    private static String tenths(double n){
+        long rounded=Math.round(n*10);
+        return rounded/10+","+rounded%10;
+    }
+
+    private static void drawTarget(GuiGraphics g,Minecraft mc,LivingEntity target,float seconds){
+        boolean health=ENABLED[2];
+        int width=health?140:120,height=health?32:22;
+        int accent=VisionTools2.hitColor();
+        try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.TARGET,
+                (g.guiWidth()-width)/2,g.guiHeight()/2+30,width,height)){
+            VisionHudTheme.panel(g,0,0,width,height,accent);
+            if(target instanceof AbstractClientPlayer player){
+                PlayerFaceRenderer.draw(g,player.getSkin(),6,height/2-8,16);
+            }else{
+                // A small reticle for non-player targets, including the chat preview.
+                int tint=VisionGeometry.withAlpha(VisionHudTheme.soften(accent),215);
+                for(int dx=-1;dx<=1;dx+=2)for(int dy=-1;dy<=1;dy+=2){
+                    int x=13+dx*6,y=height/2+dy*6;
+                    int left=dx<0?x:x-3,top=dy<0?y:y-3;
+                    g.fill(left,y,left+4,y+1,tint);
+                    g.fill(x,top,x+1,top+4,tint);
+                }
+                VisionHudTheme.round(g,12,height/2-1,3,3,1,VisionHudTheme.TEXT);
+            }
+            int labelY=health?5:7;
+            int right=width-7;
+            if(ENABLED[3]){
+                String range=target==null?"— м":tenths(Math.sqrt(target.distanceToSqr(mc.player)))+" м";
+                int rangeX=right-VisionFonts.width(mc.font,range);
+                VisionFonts.draw(g,mc.font,range,rangeX,labelY,0xEDC4BDD9);
+                right=rangeX-6;
+            }
+            VisionHudTheme.text(g,mc.font,target==null?"Цель":target.getName().getString(),28,labelY,right-28,VisionHudTheme.TEXT);
+            if(!health)return;
+            float hp=target==null?0:Math.max(0,target.getHealth());
+            float max=target==null?1:Math.max(1,target.getMaxHealth());
+            if(target!=null){
+                if(viewedId!=target.getId()){viewedId=target.getId();shownHealth=damageHealth=hp;}
+                shownHealth=VisionAppearance.animations?EffectMath.smooth(shownHealth,hp,seconds):hp;
+                damageHealth=VisionAppearance.animations?EffectMath.smooth(damageHealth,hp,seconds*.3f):hp;
+            }
+            String label=target==null?"— HP":tenths(hp)+" / "+Math.round(max)+" HP";
+            int textWidth=Math.min(77,VisionFonts.width(mc.font,label));
+            int meterWidth=width-41-textWidth;
+            VisionHudTheme.meter(g,28,20,meterWidth,3,target==null?0:damageHealth/max,0xFFA38EA9);
+            if(target!=null)VisionHudTheme.round(g,28,20,Math.round(meterWidth*EffectMath.unit(shownHealth/max)),3,1,VisionHudTheme.MINT);
+            VisionHudTheme.text(g,mc.font,label,width-7-textWidth,17,textWidth,VisionHudTheme.MINT);
+        }
+    }
+
+    private static void drawTnt(GuiGraphics g,Minecraft mc,PrimedTnt tnt){
+        float fuse=tnt==null?0:Math.max(0,tnt.getFuse()-mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        int tint=tnt!=null&&fuse<20?VisionHudTheme.ROSE:0xF3E2B988;
+        String timer=tnt==null?"— с":tenths(fuse/20)+" с";
+        String distance=tnt==null?"— м":tenths(Math.sqrt(tnt.distanceToSqr(mc.player)))+" м";
+        int timerWidth=Math.max(26,VisionFonts.width(mc.font,timer));
+        int width=45+timerWidth+Math.max(28,VisionFonts.width(mc.font,distance));
+        try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.TNT,(g.guiWidth()-width)/2,16,width,23)){
+            VisionHudTheme.panel(g,0,0,width,b.height(),tint);
+            VisionFonts.draw(g,mc.font,"TNT",7,5,tint);
+            VisionFonts.draw(g,mc.font,timer,32,5,VisionHudTheme.TEXT);
+            VisionFonts.draw(g,mc.font,distance,width-7-VisionFonts.width(mc.font,distance),5,VisionHudTheme.SUBTLE);
+            VisionHudTheme.meter(g,7,16,width-14,2,fuse/80,tint);
+        }
+    }
+
+    private static void drawArrow(GuiGraphics g,Minecraft mc,String name,int x,int y){
+        String label="➜ "+name;
+        int width=Math.min(128,VisionFonts.width(mc.font,label)+12);
+        if(x<width/2||x>g.guiWidth()-width/2||y<17||y>g.guiHeight()-20)return;
+        try(var b=VisionHudLayout.draw(g,VisionHudLayout.Widget.ARROW,x-width/2,y-17,width,16)){
+            VisionHudTheme.panel(g,0,0,width,b.height(),VisionMenuTheme.CYAN);
+            VisionHudTheme.text(g,mc.font,label,6,4,width-12,0xEBD1CEE7);
         }
     }
 

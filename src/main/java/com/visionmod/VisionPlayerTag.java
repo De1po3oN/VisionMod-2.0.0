@@ -38,10 +38,10 @@ public record VisionPlayerTag(int health, int maximum, int armor, int meters, in
                 .append(Component.literal("♡".repeat(slots - filled)).withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("  " + health / 10f + "/" + maximum / 10f + " HP").withStyle(ChatFormatting.WHITE));
         }
-        var label = Component.literal("♥ " + points(health) + "/" + points(maximum)).withStyle(ChatFormatting.RED)
-            .append(Component.literal("   Броня " + armor).withStyle(ChatFormatting.AQUA))
-            .append(Component.literal("   " + meters + " м").withStyle(ChatFormatting.WHITE));
-        if (pops > 0) label.append(Component.literal("   Тотемы " + pops).withStyle(ChatFormatting.GOLD));
+        var label = Component.literal("♥ " + points(health) + "/" + points(maximum)).withColor(0xFFADB4)
+            .append(Component.literal("  Броня " + armor).withColor(0xA6E5D5))
+            .append(Component.literal("  " + meters + " м").withColor(0xE4ECF6));
+        if (pops > 0) label.append(Component.literal("  Тотемы " + pops).withColor(0xFFDBA9));
         return label;
     }
 

@@ -173,37 +173,51 @@ public final class VisionExtras {
                 !VisionHudLayout.hudVisible(mc)) return;
             int y=12;
             if(cps){
-                try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.CPS,12,y,90,31)){
-                    VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.CYAN);
-                    VisionFonts.draw(graphics,mc.font,"CPS",b.x()+10,b.y()+11,VisionHudTheme.SUBTLE);
+                try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.CPS,12,y,56,20)){
+                    VisionHudTheme.panel(graphics,0,0,b.width(),b.height(),VisionMenuTheme.CYAN);
+                    VisionFonts.draw(graphics,mc.font,"CPS",7,6,VisionHudTheme.SUBTLE);
                     String value=Integer.toString(clickRate());
-                    VisionFonts.draw(graphics,mc.font,value,b.x()+b.width()-VisionFonts.width(mc.font,value)-10,b.y()+11,VisionHudTheme.TEXT);
-                    y+=38;
+                    VisionFonts.draw(graphics,mc.font,value,b.width()-7-VisionFonts.width(mc.font,value),6,VisionHudTheme.TEXT);
+                    y+=b.height()+6;
                 }
             }
             if(hungerHud){
                 var food=mc.player.getFoodData();
-                try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.FOOD,12,y,146,39)){
-                    VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),0xFFF1CA90);
-                    graphics.renderItem(FOOD_ICON,b.x()+8,b.y()+10);
-                    VisionFonts.draw(graphics,mc.font,"Еда "+food.getFoodLevel()+" / 20",b.x()+31,b.y()+8,0xE7D7BF9E);
-                    VisionFonts.draw(graphics,mc.font,"Насыщение "+Math.round(food.getSaturationLevel()*10)/10f,b.x()+31,b.y()+22,VisionHudTheme.SUBTLE);
-                    y+=46;
+                String hunger=food.getFoodLevel()+"/20";
+                String saturation=Float.toString(Math.round(food.getSaturationLevel()*10)/10f).replace('.',',');
+                int width=74+VisionFonts.width(mc.font,"Насыщение")+VisionFonts.width(mc.font,"20,0");
+                try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.FOOD,12,y,width,22)){
+                    VisionHudTheme.panel(graphics,0,0,b.width(),b.height(),0xFFD8B98D);
+                    graphics.renderItem(FOOD_ICON,4,3);
+                    VisionFonts.draw(graphics,mc.font,hunger,23,7,VisionHudTheme.TEXT);
+                    graphics.fill(55,6,56,16,0x33CFD7E8);
+                    int valueX=b.width()-7-VisionFonts.width(mc.font,saturation);
+                    VisionFonts.fit(graphics,mc.font,"Насыщение",62,7,valueX-65,VisionHudTheme.SUBTLE);
+                    VisionFonts.draw(graphics,mc.font,saturation,valueX,7,0xEFDCC3A3);
+                    y+=b.height()+6;
                 }
             }
             y+=VisionArmorHud.render(mc,graphics,y,tracker.getGameTimeDeltaPartialTick(false));
             if(shulkerHud){
                 ItemStack held=mc.player.getMainHandItem();
                 if(held.getItem() instanceof BlockItem block&&block.getBlock() instanceof ShulkerBoxBlock){
-                    ItemContainerContents stored=held.get(DataComponents.CONTAINER);int stacks=0,total=0;
-                    if(stored!=null)for(ItemStack item:stored.nonEmptyItems()){stacks++;total+=item.getCount();}
-                    try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.SHULKER,12,y,170,55)){
-                        VisionHudTheme.panel(graphics,b.x(),b.y(),b.width(),b.height(),VisionMenuTheme.PURPLE);
-                        VisionFonts.draw(graphics,mc.font,"Шалькер · "+stacks+" / 27",b.x()+10,b.y()+8,0xE8C9B9E0);
-                        if(stored!=null){int n=0;for(ItemStack item:stored.nonEmptyItems()){
-                            if(n==7)break;graphics.renderItem(item,b.x()+10+n*21,b.y()+25);n++;
-                        }}
-                        if(stacks==0)VisionFonts.draw(graphics,mc.font,"Пусто",b.x()+10,b.y()+28,VisionHudTheme.SUBTLE);
+                    ItemContainerContents stored=held.get(DataComponents.CONTAINER);
+                    int stacks=0;
+                    if(stored!=null)for(ItemStack item:stored.nonEmptyItems())stacks++;
+                    int width=Math.max(94,12+Math.min(stacks,7)*18);
+                    try(var b=VisionHudLayout.draw(graphics,VisionHudLayout.Widget.SHULKER,12,y,width,stacks==0?20:38)){
+                        VisionHudTheme.panel(graphics,0,0,b.width(),b.height(),VisionMenuTheme.PURPLE);
+                        VisionFonts.draw(graphics,mc.font,"Шалкер",7,6,VisionHudTheme.TEXT);
+                        String count=stacks==0?"Пусто":stacks+" / 27";
+                        VisionFonts.draw(graphics,mc.font,count,width-7-VisionFonts.width(mc.font,count),6,VisionHudTheme.SUBTLE);
+                        if(stored!=null){
+                            int n=0;
+                            for(ItemStack item:stored.nonEmptyItems()){
+                                if(n==7)break;
+                                graphics.renderItem(item,7+n*18,17);
+                                n++;
+                            }
+                        }
                     }
                 }
             }

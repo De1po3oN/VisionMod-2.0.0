@@ -298,7 +298,7 @@ public final class VisionCombatHud {
 
     private static void drawCard(GuiGraphics g,Minecraft mc,int w,int h){
         var data=recap==null?new Summary("Разбор смерти","Осталось   — HP","Твой урон   —"):recap;
-        VisionHudTheme.round(g,0,0,w,h,6,VisionGeometry.withAlpha(0xFF11141D,VisionAppearance.opacity*9/10));
+        VisionHudTheme.panel(g,0,0,w,h,VisionHudTheme.SUBTLE);
         VisionFonts.draw(g,mc.font,"Последний бой",9,6,VisionHudTheme.SUBTLE);
         VisionFonts.fit(g,mc.font,data.cause,90,6,w-99,VisionHudTheme.TEXT);
         g.fill(9,17,w-9,18,0x1CC3CBE1);

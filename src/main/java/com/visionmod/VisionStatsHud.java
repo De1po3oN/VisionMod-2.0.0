@@ -91,12 +91,15 @@ final class VisionStatsHud {
         var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(mc.player.getUUID());
         int ping = info == null ? -1 : info.getLatency();
         String latency = mc.isLocalServer() ? "Локально" : ping < 0 ? "— мс" : ping + " мс";
-        int accent = !mc.isLocalServer() && ping > 150 ? ROSE : MINT;
-        try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.FPS, 8, 8, 126, 19)) {
-            VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), 0xFFADB9D9);
-            VisionHudTheme.text(g, mc.font, mc.getFps() + " FPS", 7, 5, 43, TEXT);
-            for (int i = 0; i < 3; i++) g.fill(54 + i*3, 10 - 2*i, 56 + i*3, 13, accent);
-            VisionHudTheme.text(g, mc.font, latency, 66, 5, 55, SUBTLE);
+        int bars = mc.isLocalServer() ? 3 : ping<0 ? 0 : ping<85 ? 3 : ping<150 ? 2 : 1;
+        int accent = bars==1 ? ROSE : MINT;
+        int width = 64 + Math.max(34, VisionFonts.width(mc.font, latency));
+        try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.FPS, 9, 9, width, 19)) {
+            panel(g, 0, 0, b.width(), b.height(), accent);
+            VisionHudTheme.text(g, mc.font, mc.getFps() + " FPS", 7, 5, 37, TEXT);
+            for (int i = 0; i < 3; i++)
+                g.fill(46 + i*3, 10 - 2*i, 48 + i*3, 13, i < bars ? accent : 0x566C7688);
+            VisionFonts.draw(g, mc.font, latency, 58, 5, SUBTLE);
         }
     }
 
@@ -167,13 +170,14 @@ final class VisionStatsHud {
         String status = ticks > 0 ? seconds(ticks, mc.level.tickRateManager().tickrate())
             : remaining > 0 ? "Зарядка" : !held ? "—" : mc.player.isBlocking() ? "Блок" : "Готов";
         int color = remaining > 0 ? ROSE : held ? MINT : 0xFFADB9D9;
+        int width = Math.max(84, 52 + VisionFonts.width(mc.font,status));
         try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.SHIELD,
-            g.guiWidth()-100, g.guiHeight()-90, 92, 24)) {
-            VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), color);
-            g.renderItem(shield, 4, 4);
-            VisionFonts.draw(g, mc.font, "Щит", 24, 5, TEXT);
-            VisionHudTheme.text(g, mc.font, status, 46, 5, 42, color);
-            VisionHudTheme.meter(g, 24, 16, 61, 3, 1-remaining, color);
+            g.guiWidth()-width-9, g.guiHeight()-88, width, 22)) {
+            panel(g, 0, 0, b.width(), b.height(), color);
+            g.renderItem(shield, 3, 3);
+            VisionFonts.draw(g, mc.font, "Щит", 21, 5, TEXT);
+            VisionFonts.draw(g, mc.font, status, width-7-VisionFonts.width(mc.font,status), 5, color);
+            meter(g, 21, 16, width-28, 2, 1-remaining, color);
         }
     }
 
@@ -252,14 +256,18 @@ final class VisionStatsHud {
         String range = mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity
             ? "До цели " + decimal(player.getEyePosition().distanceTo(hit.getLocation())) + " м"
             : "Радиус " + decimal(player.entityInteractionRange()) + " м";
+        String bonus = "+" + decimal(smashBonus(player)) + " HP";
+        String status = ready ? "Удар" : "> 1,5 м";
+        int width = 119;
         try (var b = VisionHudLayout.draw(g, VisionHudLayout.Widget.MACE,
-            g.guiWidth()-134, g.guiHeight()-129, 126, 33)) {
-            VisionHudTheme.panel(g, 0, 0, b.width(), b.height(), color);
-            VisionHudTheme.text(g, mc.font, "Падение " + decimal(player.fallDistance) + " м", 7, 5, 73, TEXT);
-            VisionHudTheme.text(g, mc.font, "+" + decimal(smashBonus(player)) + " HP", 81, 5, 41, color);
-            VisionHudTheme.text(g, mc.font, range, 7, 17, 74, SUBTLE);
-            VisionHudTheme.text(g, mc.font, ready ? "Удар" : "> 1,5 м", 81, 17, 41, color);
-            VisionHudTheme.meter(g, 7, 27, 112, 2, (float)player.fallDistance / MaceItem.SMASH_ATTACK_FALL_THRESHOLD, color);
+            g.guiWidth()-width-9, g.guiHeight()-124, width, 31)) {
+            panel(g, 0, 0, width, b.height(), color);
+            text(g, mc.font, "Падение " + decimal(player.fallDistance) + " м", 7, 4, 66, TEXT);
+            text(g, mc.font, range, 7, 15, 66, SUBTLE);
+            g.fill(74,5,75,22,0x43D4E1F7);
+            text(g, mc.font, bonus, 79, 4, 36, color);
+            text(g, mc.font, status, 79, 15, 36, color);
+            meter(g, 7, 25, width-14, 2, (float)player.fallDistance / MaceItem.SMASH_ATTACK_FALL_THRESHOLD, color);
         }
     }
 }

@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /** Consistent HUD surfaces. Fixed rectangle counts, no framebuffer effects. */
 public final class VisionHudTheme {
-    static final int TEXT=0xF5D7DCE7, SUBTLE=0xEDADB5C6, MINT=0xF099C7B5, ROSE=0xF4DA969F;
+    static final int TEXT=0xF5DEE4EF, SUBTLE=0xF1BCC6D6, MINT=0xF4A8D8C6, ROSE=0xF8E7A8AD;
     private VisionHudTheme(){}
     static int soften(int color){
         return VisionGeometry.blendRgb(color,0xFF81899A,.34f);
@@ -27,10 +27,12 @@ public final class VisionHudTheme {
         VisionGuiTheme.round(g,x,y,w,h,radius,color);
     }
     public static void panel(GuiGraphics g,int x,int y,int w,int h,int accent){
-        round(g,x-1,y,w+2,h+2,6,0x1C040710);
-        round(g,x,y,w,h,5,VisionGeometry.withAlpha(0xFF101621,VisionAppearance.opacity));
-        g.fill(x+7,y,x+w-7,y+1,VisionGeometry.withAlpha(soften(accent),48));
-        g.fill(x+1,y+7,x+2,y+h-7,VisionGeometry.withAlpha(soften(accent),82));
+        if(w<=0 || h<=0)return;
+        // A single, softly lit pane. Keep the saved HUD opacity and theme hues.
+        int r=Math.min(6,Math.min(w,h)/3);
+        int tint=VisionGeometry.blendRgb(0xFF080F1D,accent,.052f);
+        g.blit(VisionPipelines.KEY_GLASS,VisionGuiTheme.MARK,x,y,-w*.5f,-h*.5f,w,h,r,r,
+            VisionGeometry.withAlpha(tint,VisionAppearance.opacity*85/100));
     }
     public static void text(GuiGraphics g,Font font,String text,int x,int y,int width,int color){
         VisionFonts.fit(g,font,text,x,y,width,color);

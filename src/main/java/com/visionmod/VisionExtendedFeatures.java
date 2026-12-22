@@ -291,25 +291,38 @@ public final class VisionExtendedFeatures {
         }
         if(FLAGS[1]&&notificationTicks>0&&VisionCombatTracker.deathVisible()){
             float progress=1-notificationTicks/28f;
-            int alpha=(int)(255*Math.min(1,notificationTicks/8f));
-            int width=Math.min(w-24,Math.max(166,VisionFonts.width(mc.font,lastTarget)+32));
+            int alpha=(int)(238*Math.min(1,notificationTicks/8f));
+            String title="Цель устранена";
+            int titleWidth=VisionFonts.width(mc.font,title);
+            int width=Math.min(w-24,titleWidth+12+VisionFonts.width(mc.font,lastTarget));
             int lift=VisionAppearance.animations?(int)(5*(1-EffectMath.ease(progress))):0;
-            try(var box=VisionHudLayout.draw(g,VisionHudLayout.Widget.KILL,(w-width)/2,h/2-65-lift,width,42)){
-                VisionHudTheme.panel(g,box.x(),box.y(),box.width(),box.height(),VisionMenuTheme.PURPLE);
-                VisionFonts.draw(g,mc.font,"TARGET DOWN",box.x()+12,box.y()+8,VisionGeometry.withAlpha(VisionHudTheme.soften(VisionMenuTheme.PURPLE),alpha));
-                VisionHudTheme.text(g,mc.font,lastTarget,box.x()+12,box.y()+24,box.width()-24,VisionGeometry.withAlpha(VisionHudTheme.TEXT,alpha));
+            try(var box=VisionHudLayout.draw(g,VisionHudLayout.Widget.KILL,(w-width)/2,h/2-53-lift,width,14)){
+                int accent=VisionGeometry.blendRgb(VisionMenuTheme.PURPLE,VisionHudTheme.TEXT,.5f);
+                VisionHudTheme.floating(g,mc.font,title,0,3,VisionGeometry.withAlpha(accent,alpha));
+                g.fill(titleWidth+5,4,titleWidth+6,10,VisionGeometry.withAlpha(VisionHudTheme.TEXT,alpha/2));
+                int x=titleWidth+12;
+                VisionFonts.fit(g,mc.font,lastTarget,x,4,box.width()-x,VisionGeometry.withAlpha(0xFF090F1B,alpha*2/3));
+                VisionFonts.fit(g,mc.font,lastTarget,x,3,box.width()-x,VisionGeometry.withAlpha(VisionHudTheme.TEXT,alpha));
             }
         }
         if(FLAGS[5]){
             var visibleFriends=friendRows.stream().filter(NearbyPlayer::visible).toList();
-            boolean empty=visibleFriends.isEmpty();
-            int height=empty?22:30+visibleFriends.size()*14,width=empty?118:156;
+            int height=19+visibleFriends.size()*13,width=68;
+            for(var friend:visibleFriends){
+                int row=VisionFonts.width(mc.font,friend.name())+VisionFonts.width(mc.font,friend.distance()+" м")+23;
+                width=Math.max(width,Math.min(row,142));
+            }
             try(var box=VisionHudLayout.draw(g,VisionHudLayout.Widget.SOCIAL,w-width-12,h-height-18,width,height)){
-                VisionHudTheme.panel(g,box.x(),box.y(),box.width(),box.height(),0xFF96E2C2);
-                VisionFonts.draw(g,mc.font,empty?"ДРУЗЬЯ · 0":"ДРУЗЬЯ РЯДОМ",box.x()+10,box.y()+(empty?7:9),VisionHudTheme.MINT);
+                VisionHudTheme.panel(g,0,0,box.width(),box.height(),VisionHudTheme.MINT);
+                VisionFonts.draw(g,mc.font,"Друзья",7,5,VisionHudTheme.SUBTLE);
+                String total=Integer.toString(visibleFriends.size());
+                VisionFonts.draw(g,mc.font,total,width-7-VisionFonts.width(mc.font,total),5,VisionHudTheme.MINT);
                 for(int i=0;i<visibleFriends.size();i++){
                     NearbyPlayer friend=visibleFriends.get(i);
-                    VisionHudTheme.text(g,mc.font,friend.name()+"  ·  "+friend.distance()+" м",box.x()+10,box.y()+27+i*14,box.width()-20,VisionHudTheme.TEXT);
+                    String meters=friend.distance()+" м";
+                    int x=width-7-VisionFonts.width(mc.font,meters),y=18+i*13;
+                    VisionFonts.fit(g,mc.font,friend.name(),7,y,x-13,VisionHudTheme.TEXT);
+                    VisionFonts.draw(g,mc.font,meters,x,y,VisionHudTheme.SUBTLE);
                 }
             }
         }

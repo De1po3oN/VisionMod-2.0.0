@@ -17,12 +17,21 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
+import net.minecraft.util.FormattedCharSequence;
+import com.mojang.datafixers.util.Pair;
+import io.netty.buffer.Unpooled;
 import org.joml.Matrix4f;
 import static com.visionmod.GuiTestInput.check;
 
@@ -37,7 +46,11 @@ final class VisionNamesAnimGameTest {
         boolean totems = CombatModule.TOTEMS.enabled();
         boolean hiddenGui = c.computeOnClient(mc -> mc.options.hideGui);
         CameraType camera = c.computeOnClient(mc -> mc.options.getCameraType());
-        world.getServer().runCommand("tp @p 0.5 -60 0.5 0 0");
+        int[] screen = c.computeOnClient(mc -> new int[]{mc.getWindow().getScreenWidth(),mc.getWindow().getScreenHeight(),mc.options.guiScale().get()});
+        boolean target = VisionFeaturePack.enabled(2), range = VisionFeaturePack.enabled(3);
+        c.getInput().resizeWindow(1280,720);
+        c.runOnClient(mc -> mc.options.guiScale().set(2));
+        world.getServer().runCommand("tp @p 0.5 -60 0.5 0 -4");
         c.waitTicks(6);
         try {
             c.runOnClient(mc -> {
@@ -52,23 +65,44 @@ final class VisionNamesAnimGameTest {
                 avatar.setYRot(180);
                 avatar.setYHeadRot(180);
                 avatar.setHealth(17);
-                avatar.getAttribute(Attributes.ARMOR).setBaseValue(12);
+                avatar.getAttribute(Attributes.ARMOR).setBaseValue(19);
                 mc.level.addEntity(avatar);
                 try {
                     CombatModule.NAMETAGS.set(true);
                     VisionModClient.playerHearts = true;
                     List<String> labels = labels(mc, avatar);
-                    check(labels.size() == 2 && labels.get(1).contains("17/20") && labels.get(1).contains("Броня 12")
+                    check(labels.size() == 2 && labels.get(1).contains("17/20") && labels.get(1).contains("Броня 19")
                         && labels.get(1).contains("5 м"), "Missing or duplicate detailed label " + labels);
+                    var state = new AvatarRenderState();
+                    checkGear(mc,avatar,state);
+                    var head = worn(Items.DIAMOND_HELMET, 27);
+                    equip(mc,avatar,EquipmentSlot.HEAD,head);
+                    checkGear(mc,avatar,state,"27");
+                    equip(mc,avatar,EquipmentSlot.HEAD,worn(Items.DIAMOND_HELMET,26));
+                    checkGear(mc,avatar,state,"26");
+                    var unbreakable = new ItemStack(Items.DIAMOND_HELMET);
+                    unbreakable.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+                    equip(mc,avatar,EquipmentSlot.HEAD,unbreakable);
+                    checkGear(mc,avatar,state,"");
+                    equip(mc,avatar,EquipmentSlot.HEAD,ItemStack.EMPTY);
+                    checkGear(mc,avatar,state);
+                    equip(mc,avatar,EquipmentSlot.HEAD,head);
+                    equip(mc,avatar,EquipmentSlot.CHEST,worn(Items.NETHERITE_CHESTPLATE,417));
+                    equip(mc,avatar,EquipmentSlot.LEGS,worn(Items.IRON_LEGGINGS,193));
+                    equip(mc,avatar,EquipmentSlot.FEET,worn(Items.DIAMOND_BOOTS,302));
+                    checkGear(mc,avatar,state,"27","417","193","302");
                     VisionModClient.playerHearts = false;
                     check(labels(mc, avatar).equals(labels), "NameTags requires Player Hearts");
                     VisionAppearance.hideEntityNames = true;
+                    checkGear(mc,avatar,state);
                     check(labels(mc, avatar).isEmpty(), "Hide names leaked a label");
                     VisionAppearance.hideEntityNames = false;
                     avatar.setInvisible(true);
+                    checkGear(mc,avatar,state);
                     check(labels(mc, avatar).stream().noneMatch(s -> s.contains("Броня")), "Invisible stats leaked");
                     avatar.setInvisible(false);
                     CombatModule.NAMETAGS.set(false);
+                    checkGear(mc,avatar,state);
                     check(labels(mc, avatar).size() == 1, "Extra label while disabled");
                     CombatModule.NAMETAGS.set(true);
                     CombatModule.TOTEMS.set(true);
@@ -87,11 +121,43 @@ final class VisionNamesAnimGameTest {
                 }
             });
             c.waitTicks(4);
+            c.runOnClient(mc -> {mc.gui.getChat().clearMessages(false);mc.getToastManager().clear();});
             VisualWorldGameTest.capture(c, "123-names");
-            System.out.println("[VisionMod][NAMES_ANIM] PASS: tags, visibility, swing, equip, eat, drink, bow");
+            c.runOnClient(mc -> {
+                if(!VisionFeaturePack.enabled(2))VisionFeaturePack.toggle(2);
+                if(!VisionFeaturePack.enabled(3))VisionFeaturePack.toggle(3);
+                var other=(RemotePlayer)mc.level.getEntity(ID);
+                other.setPos(mc.player.getX(),mc.player.getY(),mc.player.getZ()+2.85);
+                other.setOldPosAndRot();
+                mc.player.setXRot(-3);
+            });
+            c.waitTicks(4);
+            VisualWorldGameTest.capture(c,"144-near");
+            c.runOnClient(mc -> {
+                var other=(RemotePlayer)mc.level.getEntity(ID);
+                equip(mc,other,EquipmentSlot.CHEST,ItemStack.EMPTY);
+                equip(mc,other,EquipmentSlot.HEAD,worn(Items.GOLDEN_HELMET,46));
+                other.getAttribute(Attributes.ARMOR).setBaseValue(10);
+            });
+            c.waitTicks(3);
+            VisualWorldGameTest.capture(c,"145-swap");
+            if ("hud".equals(System.getenv("VISIONMOD_COMBAT_ONLY"))) {
+                c.runOnClient(mc -> {
+                    var other = (RemotePlayer) mc.level.getEntity(ID);
+                    equip(mc, other, EquipmentSlot.HEAD, worn(Items.DIAMOND_HELMET, 27));
+                    equip(mc, other, EquipmentSlot.CHEST, worn(Items.NETHERITE_CHESTPLATE, 417));
+                    equip(mc, other, EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+                    other.getAttribute(Attributes.ARMOR).setBaseValue(19);
+                });
+                VisionHudPreviewGameTest.duel(c,world);
+            }
+            System.out.println("[VisionMod][NAMES_ANIM] PASS: tags, durability, unbreakable armor, removal, visibility, swing, equip, eat, drink, bow");
         } finally {
             c.runOnClient(mc -> {
                 mc.level.removeEntity(ID, Entity.RemovalReason.DISCARDED);
+                if(VisionFeaturePack.enabled(2)!=target)VisionFeaturePack.toggle(2);
+                if(VisionFeaturePack.enabled(3)!=range)VisionFeaturePack.toggle(3);
+                mc.options.guiScale().set(screen[2]);
                 mc.options.hideGui = hiddenGui;
                 mc.options.setCameraType(camera);
                 VisionWarnings.clear();
@@ -103,7 +169,43 @@ final class VisionNamesAnimGameTest {
                 VisionModClient.playerHearts = hearts;
                 VisionModClient.enabled = enabled;
             });
+            c.getInput().resizeWindow(screen[0],screen[1]);
         }
+    }
+
+    static ItemStack worn(Item item, int remaining) {
+        var stack = item.getDefaultInstance();
+        stack.setDamageValue(stack.getMaxDamage()-remaining);
+        return stack;
+    }
+
+    private static void equip(Minecraft mc, RemotePlayer avatar, EquipmentSlot slot, ItemStack stack) {
+        // Use the ordinary packet codec and client listener to exercise equipment updates.
+        var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), mc.level.registryAccess());
+        try {
+            var codec = ClientboundSetEquipmentPacket.STREAM_CODEC;
+            codec.encode(buf,new ClientboundSetEquipmentPacket(avatar.getId(),List.of(Pair.of(slot,stack))));
+            mc.getConnection().handleSetEquipment(codec.decode(buf));
+        } finally { buf.release(); }
+    }
+
+    private static void checkGear(Minecraft mc, RemotePlayer avatar, AvatarRenderState state, String... expected)
+            throws ReflectiveOperationException {
+        var renderer = mc.getEntityRenderDispatcher().getRenderer(avatar);
+        renderer.getClass().getMethod("extractRenderState",Avatar.class,AvatarRenderState.class,float.class)
+            .invoke(renderer,avatar,state,1f);
+        var submit = renderer.getClass().getDeclaredMethod("submitNameTag",AvatarRenderState.class,
+            PoseStack.class,SubmitNodeCollector.class,CameraRenderState.class);
+        submit.setAccessible(true);
+        var matrix = new PoseStack();
+        var icons = new ArrayList<Matrix4f>();
+        var values = new ArrayList<String>();
+        submit.invoke(renderer,state,matrix,collector(new ArrayList<>(),icons,values),new CameraRenderState());
+        // An empty string stands for an icon without a durability counter.
+        var counters = List.of(expected).stream().filter(n -> !n.isEmpty()).toList();
+        check(values.equals(counters) && icons.size() == expected.length,
+            "Armor icons " + icons.size() + " with durability " + values + ", expected " + List.of(expected));
+        check(matrix.last().pose().equals(new Matrix4f()),"Unbalanced name tag transforms");
     }
 
     private static List<String> labels(Minecraft mc, RemotePlayer avatar) throws ReflectiveOperationException {
@@ -149,10 +251,19 @@ final class VisionNamesAnimGameTest {
     }
 
     private static SubmitNodeCollector collector(List<String> labels, List<Matrix4f> matrices) {
+        return collector(labels,matrices,new ArrayList<>());
+    }
+
+    private static SubmitNodeCollector collector(List<String> labels, List<Matrix4f> matrices, List<String> values) {
         return (SubmitNodeCollector) Proxy.newProxyInstance(SubmitNodeCollector.class.getClassLoader(),
             new Class<?>[]{SubmitNodeCollector.class}, (proxy, method, args) -> {
                 if (method.getName().equals("order")) return proxy;
                 if (method.getName().equals("submitNameTag")) labels.add(((Component)args[3]).getString());
+                if (method.getName().equals("submitText")) {
+                    var value = new StringBuilder();
+                    ((FormattedCharSequence)args[3]).accept((idx,style,cp) -> {value.appendCodePoint(cp);return true;});
+                    values.add(value.toString());
+                }
                 if (method.getName().equals("submitItem")) matrices.add(new Matrix4f(((PoseStack)args[0]).last().pose()));
                 return null;
             });

@@ -14,7 +14,7 @@ public enum CombatModule {
     FPS("FPS & Ping","Частота кадров и задержка до сервера"),
     RECAP("Death Recap","Кто убил, сколько HP осталось и сколько урона ты нанёс"),
     DEATH("Death Coordinates","Сохранять точку смерти с временем и координатами"),
-    NAMETAGS("Advanced NameTags","HP, броня, расстояние и срабатывания тотемов над ником"),
+    NAMETAGS("Advanced NameTags","Над ником видны HP, расстояние, тотемы и прочность брони"),
     ANIMATIONS("Better Animations","Плавные движения рук с оружием, едой и луком"),
     TOTEM_WARNING("Totem Warning","После срабатывания показывает запас и подсвечивает тотем"),
     ARMOR_WARNING("Armor Warning","Изношенная вещь подрагивает и показывает прочность"),

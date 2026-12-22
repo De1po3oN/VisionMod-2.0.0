@@ -29,6 +29,11 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
                 if(all||combat.equals("names"))VisionNamesAnimGameTest.run(context,world);
                 if(all||combat.equals("bindings"))VisionBindingGameTest.run(context);
                 if(all||combat.equals("options"))VisionCombatOptionsGameTest.run(context);
+                if(combat.equals("hud")) {
+                    VisionNamesAnimGameTest.run(context,world);
+                    VisionHudPreviewGameTest.run(context,world);
+                }
+                if(combat.equals("scale"))VisionFeatureUpdateGameTest.run(context,world);
                 if(all||combat.equals("combat"))VisionCombatHudGameTest.run(context,world);
                 return;
             }

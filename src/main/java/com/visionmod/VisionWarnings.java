@@ -128,22 +128,21 @@ public final class VisionWarnings {
         LivingEntity target = VisionCombatTracker.crosshairTarget(mc);
         if (target == null || target.isSpectator() || target == mc.player) target = recent;
         if (target != null && (target.isInvisible() || target.isRemoved() || !target.isAlive())) target = null;
-        int w = 120;
+        String mine = "Я  " + pops(mc.player);
+        String count = target == null ? "—" : Integer.toString(counts.getOrDefault(target.getUUID(), 0));
+        String label = target == null ? "Цель" : target.getName().getString();
+        int divider = 28 + VisionFonts.width(mc.font, mine);
+        int right = 7 + VisionFonts.width(mc.font, count);
+        int w = Math.max(106, divider + 69 + right);
         try (var box = VisionHudLayout.draw(g, VisionHudLayout.Widget.TOTEMS,
-                g.guiWidth() - w - 9, 36, w, 33)) {
+                g.guiWidth() - w - 9, 36, w, 22)) {
             VisionHudTheme.panel(g, 0, 0, w, box.height(), GOLD);
-            g.renderItem(ICON, 6, 8);
-            VisionFonts.draw(g, mc.font, "Тотемы · я", 27, 6, GOLD);
-            right(g, mc, Integer.toString(pops(mc.player)), w - 7, 6, WHITE);
-            String n = target == null ? "—" : Integer.toString(counts.getOrDefault(target.getUUID(), 0));
-            String label = target == null ? "Цель" : target.getName().getString();
-            VisionHudTheme.text(g, mc.font, label, 27, 18, w - 40 - VisionFonts.width(mc.font, n), 0xEAC2CBDC);
-            right(g, mc, n, w - 7, 18, WHITE);
+            g.renderItem(ICON, 3, 3);
+            VisionFonts.draw(g, mc.font, mine, 21, 7, GOLD);
+            g.fill(divider, 6, divider + 1, 16, 0x46CFD6E4);
+            VisionHudTheme.text(g, mc.font, label, divider + 7, 7, w - divider - right - 11, 0xEAC2CBDC);
+            VisionFonts.draw(g, mc.font, count, w - right, 7, WHITE);
         }
-    }
-
-    private static void right(GuiGraphics g, Minecraft mc, String value, int x, int y, int color) {
-        VisionFonts.draw(g, mc.font, value, x - VisionFonts.width(mc.font, value), y, color);
     }
 
     private static void drawWarning(Minecraft mc, GuiGraphics g) {
@@ -153,14 +152,14 @@ public final class VisionWarnings {
             : "ряд " + (reserve / 9) + ", слот " + (reserve % 9 + 1);
         String detail = warningTicks == 0 ? "Запас и номер слота" : remaining == 0 ? "Тотемов больше нет" : "Осталось " + remaining + " · " + where;
         int accent = warningTicks > 0 && remaining == 0 ? RED : GOLD;
-        int w = Math.max(157, 36 + VisionFonts.width(mc.font, detail));
+        int w = Math.max(122, 32 + VisionFonts.width(mc.font, detail));
         try (var box = VisionHudLayout.draw(g, VisionHudLayout.Widget.TOTEM_WARNING,
-                (g.guiWidth() - w) / 2, 29, w, 36)) {
+                (g.guiWidth() - w) / 2, 27, w, 32)) {
             VisionHudTheme.panel(g, 0, 0, w, box.height(), accent);
-            g.renderItem(ICON, 7, 8);
-            VisionFonts.draw(g, mc.font, warningTicks == 0 ? "Totem Warning" : "Тотем сработал", 28, 5, accent);
-            VisionFonts.draw(g, mc.font, detail, 28, 17, WHITE);
-            VisionHudTheme.meter(g, 8, 30, w - 16, 2, warningTicks / (float) ALERT_TICKS, accent);
+            g.renderItem(ICON, 5, 7);
+            VisionFonts.draw(g, mc.font, warningTicks == 0 ? "Totem Warning" : "Тотем сработал", 25, 4, accent);
+            VisionFonts.draw(g, mc.font, detail, 25, 15, WHITE);
+            VisionHudTheme.meter(g, 7, 26, w - 14, 2, warningTicks / (float) ALERT_TICKS, accent);
         }
     }
 
