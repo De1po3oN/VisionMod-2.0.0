@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:chest",
+  "pools": [{
+    "rolls": 1,
+    "entries": [{
+      "type": "minecraft:item",
+      "name": "minecraft:book",
+      "functions": [{
+        "function": "minecraft:set_enchantments",
+        "enchantments": {"minecraft:wind_burst": 1}
+      }]
+    }]
+  }]
+}

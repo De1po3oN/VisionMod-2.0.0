@@ -10,7 +10,7 @@ public final class VisionVaultScreen extends VisionPanelScreen {
 
     public VisionVaultScreen() { super("ЗЛОВЕЩЕЕ ХРАНИЛИЩЕ"); }
 
-    private int gridTop() { return layout.bodyTop()+31; }
+    private int gridTop() { return layout.bodyTop()+43; }
     private int capacity() { return Math.max(1,(layout.bodyBottom()-gridTop())/ROW)*layout.columns(); }
     private int lastPage() { return (REWARDS.length-1)/capacity(); }
     private int left(int i) { return x+16+(i%layout.columns())*(layout.rowWidth()+10); }
@@ -18,22 +18,23 @@ public final class VisionVaultScreen extends VisionPanelScreen {
     @Override protected void build() { page = Math.min(page, lastPage()); }
 
     @Override protected void draw(GuiGraphics g, int mx, int my, float delta) {
-        String hint = "Наведи прицел с ключом в руке.";
-        VisionFonts.fit(g,font,"Итоговую добычу разыгрывает сервер.",x+16,layout.bodyTop()+13,w-32,VisionGuiTheme.MUTED);
+        String hint = "Наведи прицел с ключом в руке. Добычу выбирает сервер.";
+        VisionFonts.fit(g,font,VisionVault.targets(),x+16,layout.bodyTop(),w-32,VisionGuiTheme.WHITE);
+        VisionFonts.fit(g,font,"ЛКМ — одна цель · ПКМ — добавить или убрать",x+16,layout.bodyTop()+13,w-32,VisionGuiTheme.MUTED);
         for (int i=0; i<capacity() && page*capacity()+i<REWARDS.length; i++) {
             VaultReward reward=REWARDS[page*capacity()+i];
             int bx=left(i), by=top(i), bw=layout.rowWidth();
             boolean on=VisionVault.selected(reward);
             boolean hover = hit(mx,my,bx,by,bw,ROW-4);
             String label = reward.label();
-            if (hover) hint = label;
+            if (hover) hint = label + " · Добычу выбирает сервер.";
             motion.button(g,bx,by,bw,ROW-4,on,hover);
             g.renderItem(reward.icon(),bx+5,by+5);
             VisionFonts.fit(g,font,label,bx+26,by+10,bw-57,VisionGuiTheme.WHITE);
             VisionGuiTheme.round(g,bx+bw-24,by+9,18,9,4,on?VisionGuiTheme.accent():VisionGuiTheme.BORDER);
             VisionGuiTheme.round(g,bx+bw-(on?14:23),by+10,7,7,3,VisionGuiTheme.WHITE);
         }
-        VisionFonts.fit(g,font,hint,x+16,layout.bodyTop(),w-32,VisionGuiTheme.WHITE);
+        VisionFonts.fit(g,font,hint,x+16,layout.bodyTop()+26,w-32,VisionGuiTheme.MUTED);
         int bottom=y+h-29;
         motion.arrow(g,x+16,bottom,28,20,false,page>0,mx,my);
         motion.arrow(g,x+48,bottom,28,20,true,page<lastPage(),mx,my);
@@ -45,9 +46,13 @@ public final class VisionVaultScreen extends VisionPanelScreen {
             int bottom=y+h-29;
             if (hit(e.x(),e.y(),x+16,bottom,28,20)) { page=Math.max(0,page-1); return true; }
             if (hit(e.x(),e.y(),x+48,bottom,28,20)) { page=Math.min(lastPage(),page+1); return true; }
+        }
+        if (e.button()==0 || e.button()==1) {
             for (int i=0; i<capacity() && page*capacity()+i<REWARDS.length; i++) {
                 if (hit(e.x(),e.y(),left(i),top(i),layout.rowWidth(),ROW-4)) {
-                    VisionVault.toggle(REWARDS[page*capacity()+i]);
+                    VaultReward reward=REWARDS[page*capacity()+i];
+                    if (e.button()==0) VisionVault.selectOnly(reward);
+                    else VisionVault.toggle(reward);
                     return true;
                 }
             }

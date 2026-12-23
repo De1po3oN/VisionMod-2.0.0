@@ -51,7 +51,8 @@
     "FireFovAccess",
     "LowFireMixin",
     "TotemAnimationMixin",
-    "ShulkerGridMixin"
+    "ShulkerGridMixin",
+    "ShulkerSummaryMixin"
   ],
   "injectors": {
     "defaultRequire": 1

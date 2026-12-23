@@ -5,17 +5,24 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.Container;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -149,9 +156,60 @@ final class VisionShulkerGameTest {
             var advanced = inspect(mc);
             check(advanced.parts.get(1) instanceof VisionShulkerGrid && advanced.text.size() > 2,
                 "F3+H info lost");
+            var vanilla = Screen.getTooltipFromItem(mc, mc.player.getInventory().getItem(8));
+            check(vanilla.size() == advanced.text.size() + 6
+                && vanilla.subList(7, vanilla.size()).equals(advanced.text.subList(1, advanced.text.size())),
+                "Advanced details changed or suppression leaked outside the hovered slot");
             mc.options.advancedItemTooltips = false;
         });
         c.setScreen(() -> null);
-        System.out.println("[VisionMod][SHULKER] PASS: one tooltip, title, grid, lore, gaps, count, F3+H, empty, hidden, ordinary and both toggles");
+        chest(c, world);
+        System.out.println("[VisionMod][SHULKER] PASS: inventory and chest, one tooltip, wrapped lines, title, grid, lore, gaps, count, F3+H, empty, hidden, ordinary and both toggles");
+    }
+
+    private static void chest(ClientGameTestContext c, TestSingleplayerContext world) throws Exception {
+        c.getInput().resizeWindow(1280,720);
+        c.runOnClient(mc -> {
+            mc.options.guiScale().set(3);
+            // A tooltip formatter can turn even the vanilla summary into nested components.
+            ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+                if (!stack.is(Items.PURPLE_SHULKER_BOX) || !"Боевой набор".equals(stack.getHoverName().getString())) return;
+                lines.replaceAll(line -> Component.empty().withStyle(ChatFormatting.GRAY).append(line));
+                lines.add(Component.literal("Из хранилища").withStyle(ChatFormatting.DARK_AQUA));
+            });
+        });
+        world.getServer().runCommand("tp @p 0 -60 0");
+        world.getServer().runCommand("setblock 2 -60 0 minecraft:chest");
+        world.getServer().runOnServer(server -> {
+            var chest = (Container)server.overworld().getBlockEntity(new BlockPos(2,-60,0));
+            chest.setItem(0, box());
+            var hidden = box();
+            hidden.set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.CONTAINER, true));
+            chest.setItem(1, hidden);
+            server.getPlayerList().getPlayers().getFirst().openMenu((MenuProvider)chest);
+        });
+        c.waitFor(mc -> mc.screen instanceof ContainerScreen screen
+            && screen.getMenu().getSlot(0).getItem().is(Items.PURPLE_SHULKER_BOX), 100);
+        c.runOnClient(mc -> mc.gui.getChat().clearMessages(false));
+        slot(c,0);
+        c.waitTicks(4);
+        VisualWorldGameTest.capture(c,"155-shulker-chest");
+        c.runOnClient(mc -> {
+            var p = inspect(mc);
+            check(p.text.stream().map(Component::getString).toList().equals(
+                List.of("Боевой набор", "Запас на вторую дуэль", "Из хранилища")), "Wrapped tooltip: " + p.text);
+            check(p.parts.size() == 4 && p.parts.get(1) instanceof VisionShulkerGrid, "Missing chest grid");
+            VisionAdvanced.shulkerGrid = false;
+            var vanilla = inspect(mc);
+            check(vanilla.text.size() == 9 && vanilla.parts.size() == 9, "Wrapped vanilla list lost");
+            VisionAdvanced.shulkerGrid = true;
+        });
+        slot(c,1);
+        c.waitTicks(3);
+        c.runOnClient(mc -> {
+            var p = inspect(mc);
+            check(p.text.size() == 3 && p.parts.size() == 3, "Hidden chest contents revealed");
+            mc.player.closeContainer();
+        });
     }
 }

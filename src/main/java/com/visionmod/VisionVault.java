@@ -11,7 +11,9 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.VaultBlock;
@@ -21,17 +23,24 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /** Use the held key on the targeted, eligible vault once a selected display item appears. */
-final class VisionVault {
+public final class VisionVault {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("visionmod/ominous-vault.properties");
     private static EnumSet<VaultReward> rewards = EnumSet.noneOf(VaultReward.class);
     private static boolean enabled;
     private static ClientLevel level;
     private static BlockPos attempted;
     private static long nextUse;
+    private record Match(VaultBlockEntity vault, InteractionHand hand, VaultReward reward) {}
+    private static Match pending;
 
     static boolean enabled() { return enabled; }
     static boolean selected(VaultReward reward) { return rewards.contains(reward); }
     static String selection() { return rewards.stream().map(Enum::name).collect(Collectors.joining(",")); }
+    static String targets() {
+        if (rewards.isEmpty()) return "Выбери цель";
+        if (rewards.size() == 1) return "Цель · " + rewards.iterator().next().label();
+        return "Выбрано " + rewards.size() + " · " + rewards.stream().map(VaultReward::label).collect(Collectors.joining(", "));
+    }
 
     static EnumSet<VaultReward> parse(String text) {
         var result = EnumSet.noneOf(VaultReward.class);
@@ -42,18 +51,37 @@ final class VisionVault {
     static void configure(boolean on, EnumSet<VaultReward> selection) {
         enabled = on;
         rewards = selection.clone();
+        pending = null;
         save();
     }
 
     static void toggle() {
         enabled = !enabled;
         attempted = null;
+        pending = null;
         save();
+    }
+
+    static void selectOnly(VaultReward reward) {
+        configure(enabled, EnumSet.of(reward));
     }
 
     static void toggle(VaultReward reward) {
         if (!rewards.remove(reward)) rewards.add(reward);
+        pending = null;
         save();
+    }
+
+    private static boolean armed() {
+        return VisionModClient.enabled && enabled && !rewards.isEmpty();
+    }
+
+    // Only Minecraft's regular right-click path (including Tape Mouse). The checked
+    // interaction below calls useItemOn directly and never enters this guard.
+    public static boolean handlesKey(LocalPlayer player, InteractionHand hand, BlockHitResult hit) {
+        if (!armed() || !player.getItemInHand(hand).is(Items.OMINOUS_TRIAL_KEY)) return false;
+        var state = player.level().getBlockState(hit.getBlockPos());
+        return state.getBlock() instanceof VaultBlock && state.getValue(VaultBlock.OMINOUS);
     }
 
     static void init() {
@@ -81,13 +109,15 @@ final class VisionVault {
     }
 
     private static void tick(Minecraft mc) {
+        Match previous = pending;
+        pending = null; // Any missed check breaks the consecutive match.
         if (level != mc.level) {
             level = mc.level;
             attempted = null;
             nextUse = 0;
         }
-        if (!VisionModClient.enabled || !enabled || rewards.isEmpty() || level == null || mc.player == null
-            || mc.gameMode == null || mc.screen != null || !mc.isWindowActive() || mc.isPaused()
+        if (!armed() || level == null || mc.player == null
+            || mc.gameMode == null || mc.screen != null || mc.getOverlay() != null || !mc.isWindowActive() || mc.isPaused()
             || !mc.player.isAlive() || mc.player.isSpectator() || mc.player.isUsingItem()
             || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             attempted = null;
@@ -113,11 +143,19 @@ final class VisionVault {
         if (!((Object)shared instanceof VaultSharedAccess access)
             || !access.visionmod$connectedPlayers().contains(mc.player.getUUID())) return;
         var display = shared.getDisplayItem();
-        if (display.isEmpty() || rewards.stream().noneMatch(reward -> reward.matches(display))) return;
+        if (display.isEmpty()) return;
+        var reward = rewards.stream().filter(candidate -> candidate.matches(display)).findFirst().orElse(null);
+        if (reward == null) return;
+        var current = new Match(vault, hand, reward);
+        if (!current.equals(previous)) {
+            pending = current;
+            return;
+        }
 
         attempted = pos.immutable();
         nextUse = level.getGameTime() + 10;
         var result = mc.gameMode.useItemOn(mc.player, hand, hit);
         if (result.consumesAction()) mc.player.swing(hand);
+        mc.player.displayClientMessage(Component.literal("Автоключ · " + reward.label()), true);
     }
 }

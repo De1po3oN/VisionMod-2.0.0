@@ -1,15 +1,15 @@
 package com.visionmod;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.ShulkerBoxBlock;
 /** An item image inside the inventory tooltip. Minecraft measures and places it with the text. */
 public final class VisionShulkerGrid implements TooltipComponent, ClientTooltipComponent {
     private static final int COLUMNS = 9, ROWS = 3, CELL = 18;
+    private static final ThreadLocal<DataComponentGetter> PREVIEW = new ThreadLocal<>();
     private final NonNullList<ItemStack> slots = NonNullList.withSize(COLUMNS * ROWS, ItemStack.EMPTY);
 
     public static void init() {
@@ -40,16 +41,21 @@ public final class VisionShulkerGrid implements TooltipComponent, ClientTooltipC
         return new VisionShulkerGrid(stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY));
     }
 
-    public static List<Component> withoutSummary(List<Component> lines) {
-        // Keep the actual title (even if renamed), lore, advanced info and other mods' lines.
-        var kept = new ArrayList<Component>(lines.size());
-        for (var line : lines) {
-            if (!kept.isEmpty() && line.getContents() instanceof TranslatableContents text
-                    && ("item.container.item_count".equals(text.getKey())
-                        || "item.container.more_items".equals(text.getKey()))) continue;
-            kept.add(line);
+    // ItemStack passes its component map to each tooltip provider. Scope the exclusion to
+    // this particular hover so other stacks and ordinary tooltip queries remain untouched.
+    public static List<Component> withoutSummary(ItemStack stack, Supplier<List<Component>> tooltip) {
+        var previous = PREVIEW.get();
+        PREVIEW.set(stack.getComponents());
+        try {
+            return tooltip.get();
+        } finally {
+            if (previous == null) PREVIEW.remove();
+            else PREVIEW.set(previous);
         }
-        return kept;
+    }
+
+    public static boolean replacesSummary(DataComponentGetter components) {
+        return components != null && components == PREVIEW.get();
     }
 
     @Override public int getWidth(Font font) { return COLUMNS * CELL; }

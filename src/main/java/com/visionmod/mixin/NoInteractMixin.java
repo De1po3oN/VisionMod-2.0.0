@@ -3,6 +3,7 @@ package com.visionmod.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.visionmod.VisionFilter;
+import com.visionmod.VisionVault;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
@@ -19,7 +20,7 @@ abstract class NoInteractMixin {
         target="Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;useItemOn(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
     private InteractionResult visionmod$useBlock(MultiPlayerGameMode gameMode,LocalPlayer player,InteractionHand hand,
                                                  BlockHitResult hit,Operation<InteractionResult> original){
-        if(VisionFilter.skipBlock(player,hit))return InteractionResult.PASS;
+        if(VisionVault.handlesKey(player,hand,hit) || VisionFilter.skipBlock(player,hit))return InteractionResult.PASS;
         return original.call(gameMode,player,hand,hit);
     }
 }

@@ -54,7 +54,6 @@ enum VaultReward {
         return switch (this) {
             case CREATOR -> Component.translatable("jukebox_song.minecraft.creator").getString();
             case FLOW_TRIM -> Component.translatable("trim_pattern.minecraft.flow").getString();
-            case FLOW_BANNER -> Component.translatable("item.minecraft.flow_banner_pattern.new").getString();
             default -> icon.getHoverName().getString();
         };
     }
