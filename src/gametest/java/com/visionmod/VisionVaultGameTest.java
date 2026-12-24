@@ -4,13 +4,18 @@ import java.util.EnumSet;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.VaultBlock;
 import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
@@ -34,6 +39,56 @@ final class VisionVaultGameTest {
             && mc.level.getBlockEntity(POS) instanceof VaultBlockEntity vault
             && vault.getBlockState().getValue(VaultBlock.STATE)==VaultState.ACTIVE
             && reward.matches(vault.getSharedData().getDisplayItem()), 200);
+    }
+
+    private static ItemStack book(ClientLevel level, ResourceKey<Enchantment> enchantment) {
+        var stack = new ItemStack(Items.ENCHANTED_BOOK);
+        stack.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment),1);
+        return stack;
+    }
+
+    // Independent examples from reward_ominous_common, rare and unique. The menu
+    // icons aren't suitable here because the eight books have identical icons.
+    private static void checkTargets(ClientLevel level) {
+        var rewards = VaultReward.values();
+        for (var shown : rewards) {
+            var stack = switch (shown) {
+                case WIND_BURST -> book(level,Enchantments.WIND_BURST);
+                case BREACH -> book(level,Enchantments.BREACH);
+                case DENSITY -> book(level,Enchantments.DENSITY);
+                case KNOCKBACK -> book(level,Enchantments.KNOCKBACK);
+                case PUNCH -> book(level,Enchantments.PUNCH);
+                case SMITE -> book(level,Enchantments.SMITE);
+                case LOOTING -> book(level,Enchantments.LOOTING);
+                case MULTISHOT -> book(level,Enchantments.MULTISHOT);
+                case FLOW_BANNER -> new ItemStack(Items.FLOW_BANNER_PATTERN);
+                case FLOW_TRIM -> new ItemStack(Items.FLOW_ARMOR_TRIM_SMITHING_TEMPLATE);
+                case CREATOR -> new ItemStack(Items.MUSIC_DISC_CREATOR);
+                case HEAVY_CORE -> new ItemStack(Items.HEAVY_CORE);
+                case ENCHANTED_GOLDEN_APPLE -> new ItemStack(Items.ENCHANTED_GOLDEN_APPLE);
+                case GOLDEN_APPLE -> new ItemStack(Items.GOLDEN_APPLE);
+                case DIAMOND_AXE -> new ItemStack(Items.DIAMOND_AXE);
+                case DIAMOND_CHESTPLATE -> new ItemStack(Items.DIAMOND_CHESTPLATE);
+                case CROSSBOW -> new ItemStack(Items.CROSSBOW);
+                case EMERALD -> new ItemStack(Items.EMERALD,3);
+                case DIAMOND -> new ItemStack(Items.DIAMOND);
+                case EMERALD_BLOCK -> new ItemStack(Items.EMERALD_BLOCK);
+                case DIAMOND_BLOCK -> new ItemStack(Items.DIAMOND_BLOCK);
+                case IRON_BLOCK -> new ItemStack(Items.IRON_BLOCK);
+                case WIND_CHARGE -> new ItemStack(Items.WIND_CHARGE,4);
+                case SLOWNESS_ARROW -> PotionContents.createItemStack(Items.TIPPED_ARROW,Potions.STRONG_SLOWNESS);
+                case OMINOUS_BOTTLE -> new ItemStack(Items.OMINOUS_BOTTLE);
+            };
+            for (var target : rewards)
+                check(target.matches(stack)==(target==shown),"Selected "+target+" but displayed "+shown);
+        }
+        for (var invalid : new ItemStack[]{ItemStack.EMPTY, new ItemStack(Items.ENCHANTED_BOOK),
+                new ItemStack(Items.GUSTER_BANNER_PATTERN), book(level,Enchantments.MENDING),
+                PotionContents.createItemStack(Items.TIPPED_ARROW,Potions.SLOWNESS)}) {
+            for (var target : rewards) check(!target.matches(invalid),"Unexpected "+target+" match for "+invalid);
+        }
+        System.out.println("[VisionMod][VAULT_FILTER] PASS: "+rewards.length*rewards.length
+            +" selection/display pairs and "+5*rewards.length+" non-target checks");
     }
 
     static void run(ClientGameTestContext context, TestSingleplayerContext world) throws Exception {
@@ -60,11 +115,8 @@ final class VisionVaultGameTest {
             context.runOnClient(mc -> {
                 check(VisionVault.selection().equals("HEAVY_CORE,FLOW_BANNER"), "Right click did not add a second target");
                 check(!VaultReward.FLOW_BANNER.label().startsWith("item.minecraft."), "Banner has an untranslated label");
-                check(VaultReward.values().length==25 && !VaultReward.WIND_BURST.matches(new ItemStack(Items.ENCHANTED_BOOK)),
-                    "Missing reward choices or a book matched without its enchantment");
-                var wrong = new ItemStack(Items.ENCHANTED_BOOK);
-                wrong.enchant(mc.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.BREACH),1);
-                check(VaultReward.BREACH.matches(wrong) && !VaultReward.WIND_BURST.matches(wrong), "Wrong enchantment");
+                check(VaultReward.values().length==25, "Missing reward choices");
+                checkTargets(mc.level);
                 for (var item : new Item[]{Items.FLOW_BANNER_PATTERN, Items.GUSTER_BANNER_PATTERN,
                         Items.WIND_CHARGE, Items.FLOW_ARMOR_TRIM_SMITHING_TEMPLATE}) {
                     var fake = new ItemStack(item);
