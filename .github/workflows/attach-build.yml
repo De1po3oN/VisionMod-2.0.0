@@ -19,11 +19,11 @@ jobs:
       - name: Verify the tested JAR, its ZIP and the destination draft
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v2.0.0-beta.20261223
+          TAG: v2.0.0-beta.20261225
         run: |
           set -euo pipefail
           sha256sum --check SHA256SUMS.txt
-          echo '0f8acd4eb79fb791e49ff154a45d4b58e7522c9e36bdda9dd482e6feca89938d  visionmod-2.0.0.jar' | sha256sum --check
+          echo '8c0b6d0eeb52d7a639532e40f6204d6ed0a47e5caceffc95f4c01641c0520ed7  visionmod-2.0.0.jar' | sha256sum --check
           unzip -p visionmod-2.0.0.zip visionmod-2.0.0.jar | cmp - visionmod-2.0.0.jar
           test "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" = true
           gh release upload "$TAG" visionmod-2.0.0.jar visionmod-2.0.0.zip SHA256SUMS.txt
