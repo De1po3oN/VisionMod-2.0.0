@@ -96,6 +96,8 @@ public final class VisualWorldGameTest implements FabricClientGameTest {
             capture(context,"01-first-person");
             context.runOnClient(mc->{mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);mc.options.hideGui=true;});
             context.waitTicks(10);assertRenderers(context);capture(context,"02-pet-hat-target");
+            // The HUD fixture must not blow a crater under the later 64-block ore sightline.
+            world.getServer().runCommand("kill @e[type=minecraft:tnt]");
             world.getServer().runCommand("kill @e[type=minecraft:armor_stand]");
             world.getServer().runCommand("tp @p 4 -60 0 0 12");
             context.waitTicks(3);
