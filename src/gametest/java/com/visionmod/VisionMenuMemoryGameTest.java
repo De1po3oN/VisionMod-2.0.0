@@ -9,6 +9,8 @@ import static com.visionmod.GuiTestInput.*;
 final class VisionMenuMemoryGameTest {
     static void run(ClientGameTestContext context)throws java.io.IOException{
         context.getInput().resizeWindow(640,480);context.waitTicks(2);
+        // Previous scenarios may have left a nested editor as the last visited screen.
+        context.runOnClient(mc -> VisionMenuSession.entered(new VisionDashboardScreen()));
         open(context);
         VisionDashboardScreen dashboard=context.computeOnClient(mc->(VisionDashboardScreen)mc.screen);
         DashboardLayout layout=context.computeOnClient(mc->DashboardLayout.of(mc.screen.width,mc.screen.height));
